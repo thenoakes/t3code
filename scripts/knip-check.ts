@@ -148,7 +148,8 @@ export const knipCheck = Effect.fn("knipCheck")(function* (input: {
   }
 
   const preprocessorOptions = yield* encodeJson({
-    exportWorkspaces: EXPORT_WORKSPACES,
+    // Fork: packages keep exports whose only consumers were removed, so only apps are checked.
+    exportWorkspaces: EXPORT_WORKSPACES.filter((dir) => dir.startsWith("apps/")),
     ...(Option.isSome(current) ? { verdicts: path.join(cacheDir, "schemas.json") } : {}),
   });
   const exitCode = yield* Effect.scoped(
