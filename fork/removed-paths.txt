@@ -1,0 +1,12 @@
+# Paths this fork deletes from upstream. fork/sync-upstream.sh removes them again after each
+# upstream merge, which resolves modify/delete conflicts and drops files upstream adds under them.
+# One git pathspec per line; globs are allowed.
+
+apps/mobile
+apps/marketing
+.agents/skills/test-t3-mobile
+scripts/mobile-*
+scripts/metrics/mobile
+.github/actions/eas-local-build
+.github/workflows/mobile-*
+.github/scripts/mirror-play-apk.cjs
