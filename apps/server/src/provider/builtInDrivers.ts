@@ -16,6 +16,9 @@ import type {
 } from "@t3tools/provider-core/server/driver";
 import { KiroDriver, type KiroDriverEnv } from "@t3tools/provider-kiro/server";
 
+// Fork: only these drivers are offered. The rest stay in the tree so upstream merges apply cleanly.
+const FORK_ENABLED_DRIVERS: ReadonlySet<string> = new Set(["codex", "claudeAgent"]);
+
 export type BuiltInDriversEnv =
   | AcpRegistryDriverEnv
   | AntigravityDriverEnv
@@ -39,7 +42,7 @@ export const BUILT_IN_DRIVERS: ReadonlyArray<AnyProviderDriver<BuiltInDriversEnv
   PiDriver,
   MuseDriver,
   AcpRegistryDriver,
-];
+].filter((driver) => FORK_ENABLED_DRIVERS.has(driver.driverKind));
 
 export type BuiltInUsageReadersEnv =
   | ProviderUsageReaderEnv<typeof ClaudeDriver>

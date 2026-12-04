@@ -250,6 +250,8 @@ export function isManagedDriverAllowed(
   summary: ManagedPolicySummary | undefined,
   driver: ProviderDriverKind,
 ): boolean {
+  // Fork: only Claude and Codex are offered, whatever the policy says.
+  if (driver !== "claudeAgent" && driver !== "codex") return false;
   const allowed = summary?.limits?.providers?.allowedDrivers;
   return allowed === undefined || allowed.includes(driver);
 }
