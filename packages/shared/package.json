@@ -706,6 +706,10 @@
     "./assistantInsights": {
       "types": "./src/assistantInsights.ts",
       "import": "./src/assistantInsights.ts"
+    },
+    "./forkBrand": {
+      "types": "./src/forkBrand.ts",
+      "import": "./src/forkBrand.ts"
     }
   },
   "scripts": {
