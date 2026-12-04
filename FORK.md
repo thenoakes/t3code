@@ -24,11 +24,12 @@ Upstream is merged, never rebased, so each conflict is resolved once and `git re
 
 ## What is removed
 
-| What                                            | How                                                                                                                                                                                                                                                                                                    |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Mobile app, its scripts, skill and CI workflows | Deleted (`fork/removed-paths.txt`)                                                                                                                                                                                                                                                                     |
-| Marketing site                                  | Deleted                                                                                                                                                                                                                                                                                                |
-| Providers other than Claude and Codex           | Unregistered: `FORK_ENABLED_DRIVERS` in `apps/server/src/provider/builtInDrivers.ts`, and `isManagedDriverAllowed` in `packages/contracts/src/managedPolicy.ts` hides them, and the ACP Registry, everywhere a provider is offered. Their usage readers stay registered; they only read local history. |
+| What                                                                  | How                                                                                                                                                                                                                                                                                                    |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Mobile app, its scripts and skill                                     | Deleted (`fork/removed-paths.txt`)                                                                                                                                                                                                                                                                     |
+| Marketing site                                                        | Deleted                                                                                                                                                                                                                                                                                                |
+| GitHub Actions workflows, composite actions and workflow-only scripts | Deleted. `.github/scripts/ci-changes.cjs` stays because `vp run check:changed` imports it.                                                                                                                                                                                                             |
+| Providers other than Claude and Codex                                 | Unregistered: `FORK_ENABLED_DRIVERS` in `apps/server/src/provider/builtInDrivers.ts`, and `isManagedDriverAllowed` in `packages/contracts/src/managedPolicy.ts` hides them, and the ACP Registry, everywhere a provider is offered. Their usage readers stay registered; they only read local history. |
 
 Kept on purpose: non-GitHub source control hosts stay registered. They only activate for a
 repository whose remote is on that host, and removing them breaks dozens of upstream tests.
@@ -36,15 +37,17 @@ repository whose remote is on that host, and removing them breaks dozens of upst
 ## Edits that keep tooling working without the removed code
 
 - `pnpm-workspace.yaml`: `allowUnusedPatches: true`, so patches for removed packages can stay
-  listed exactly as upstream has them.
+  listed exactly as upstream has them, and the `allowBuilds` entry for mobile's markdown tarball
+  is dropped.
 - `scripts/knip-check.ts`: unused exports are checked in `apps/*` only. Shared packages keep
   exports whose only consumers were removed.
 - `scripts/i18n-check.ts`, `scripts/i18n-untranslated.ts`, `vite.config.ts`: `apps/mobile`
   dropped from their lists.
+- `scripts/build-desktop-artifact.test.ts`: the case that read a deleted workflow is removed.
 
 Root `package.json` scripts such as `mobile:*` and `dev:marketing` are left in place, unused, to
-avoid conflicts in that file. `scripts/release-smoke.ts` and the release workflows are untouched
-and are not expected to work in this fork.
+avoid conflicts in that file. The remaining release scripts, such as
+`scripts/release-smoke.ts`, are untouched and are not expected to work in this fork.
 
 ## Syncing upstream
 

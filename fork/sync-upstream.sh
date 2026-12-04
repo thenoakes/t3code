@@ -28,10 +28,13 @@ else
   echo "Merge reported conflicts; re-applying removals before listing what is left."
 fi
 
+specs=()
 while IFS= read -r spec; do
   case "$spec" in "" | \#*) continue ;; esac
-  git rm -rq --ignore-unmatch -- "$spec"
+  specs+=("$spec")
 done < fork/removed-paths.txt
+# One call, so :! exclusions apply to the other pathspecs.
+git rm -rq --ignore-unmatch -- "${specs[@]}"
 
 # The lockfile is regenerated rather than merged.
 if git ls-files --unmerged -- pnpm-lock.yaml | grep -q .; then
