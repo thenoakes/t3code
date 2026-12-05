@@ -52,6 +52,21 @@
         // Keep this small boot-time copy in sync with the built-in palettes so
         // the selected theme is visible before the app has mounted.
         const BUILT_IN_THEME_PALETTES = {
+          // Fork: the Nexus theme (packages/shared/src/forkTheme.ts).
+          nexus: {
+            light: {
+              background: "oklch(0.982474 0.001559 345)",
+              foreground: "oklch(0.199238 0.011879 345)",
+              accent: "oklch(0.515831 0.192395 356.614)",
+              chrome: "oklch(0.982474 0.001559 345)",
+            },
+            dark: {
+              background: "oklch(0.183155 0.040436 295.99)",
+              foreground: "oklch(0.950874 0.025885 322)",
+              accent: "oklch(0.619695 0.199972 3.161)",
+              chrome: "oklch(0.183155 0.040436 295.99)",
+            },
+          },
           "t3-chat": {
             light: {
               background: "oklch(0.982446 0.010114 325.653)",

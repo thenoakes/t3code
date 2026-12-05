@@ -87,3 +87,10 @@ the script.
 `fork/brand/nexus-x.svg` (the figure alone, traced from `x-figure-source.webp`) are the vector
 marks. The web app inlines them: `NexusWordmark` in the sidebar and standalone pages, and the X in
 upstream's `T3Wordmark`, so every place upstream shows its mark shows the figure.
+
+## Theme
+
+`packages/shared/src/forkTheme.ts` is the Nexus theme (dark plum, magenta accent, orange send
+button, gold search highlights, with a light variant). It is listed first among the built-in
+themes in `packages/shared/src/themePalettes.ts`, and `apps/web/index.html` carries its boot
+colours so the splash matches before the app mounts.
