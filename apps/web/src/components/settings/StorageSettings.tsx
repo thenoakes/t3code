@@ -3,6 +3,7 @@ import type {
   StorageCleanupSettings,
   WorktreeCleanupRules,
 } from "@t3tools/contracts";
+import { FORK_USES_UPSTREAM_IDENTITY } from "@t3tools/shared/forkBrand";
 import { resolvePastedPath } from "@t3tools/shared/path";
 import { resolveWorktreeCleanup } from "@t3tools/shared/projectSettings";
 import { useRef, useState } from "react";
@@ -73,7 +74,12 @@ export function WorktreesDirectoryRow() {
   return (
     <SettingsRow
       {...setting("storage-worktrees-location")}
-      description={gt`Folder where new worktrees are created, on any drive, such as D:\\worktrees or ~/worktrees. Existing worktrees stay where they are. Leave empty to use the T3 home folder.`}
+      description={
+        FORK_USES_UPSTREAM_IDENTITY
+          ? gt`Folder where new worktrees are created, on any drive, such as D:\\worktrees or ~/worktrees. Existing worktrees stay where they are. Leave empty to use the T3 home folder.`
+          : // oxlint-disable-next-line t3code/no-untranslated-copy -- Fork: names Nexus's real default folder.
+            "Folder where new worktrees are created, on any drive, such as D:\\worktrees or ~/worktrees. Existing worktrees stay where they are. Leave empty to use ~/.nexus/worktrees."
+      }
       serverScoped
       settingKeys={["worktreesDirectory"]}
       resetAction={

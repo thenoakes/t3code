@@ -74,7 +74,7 @@ background service's launchd label. Under the test runner it returns upstream's 
 tests pass unchanged. Linux-only names (desktop entry, executable, capture helpers) still use
 upstream's.
 
-"T3 Code" in copy becomes "Nexus" at build time, so upstream's source strings stay untouched:
+"T3 Code" in copy becomes "Nexus" (and "T3 home" becomes "Nexus home") at build time, so upstream's source strings stay untouched:
 `apps/web/vite/forkBrand.ts` for the web app, `scripts/lib/fork-brand-plugin.ts` for the bundled
 server and desktop main process, and a replace over the staged package.json in
 `scripts/build-desktop-artifact.ts` for packaged metadata and macOS permission prompts. Running
