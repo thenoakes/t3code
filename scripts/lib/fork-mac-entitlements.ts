@@ -1,0 +1,22 @@
+// Fork: entitlements for a signed Nexus Mac build. Upstream's signed builds also carry T3's
+// passkey sign-in (Associated Domains, provisioning profile), which Nexus does not use; these
+// are the hardened-runtime keys from renderMacPasskeyEntitlements in build-desktop-artifact.ts.
+export const FORK_MAC_ENTITLEMENTS = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+  <dict>
+    <key>com.apple.security.cs.allow-jit</key>
+    <true/>
+    <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
+    <true/>
+    <key>com.apple.security.cs.disable-library-validation</key>
+    <true/>
+    <key>com.apple.security.automation.apple-events</key>
+    <true/>
+    <key>com.apple.security.device.camera</key>
+    <true/>
+    <key>com.apple.security.device.audio-input</key>
+    <true/>
+  </dict>
+</plist>
+`;

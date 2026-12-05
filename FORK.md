@@ -114,3 +114,19 @@ Upstream sends pseudonymous product analytics to T3's ingest server and, with T3
 traces. Nexus defaults both off (`AnalyticsService.ts`, `isRelayTracingEnabled` in
 `otelEnvironment.ts`). Set `T3CODE_TELEMETRY_ENABLED=1` on the server to turn them back on. Tests
 keep upstream's default through `FORK_USES_UPSTREAM_IDENTITY`.
+
+## Building the Mac app
+
+Signed Nexus builds skip upstream's passkey setup (provisioning profile, Associated Domains), which
+only serves T3's own sign-in. They sign with the hardened-runtime entitlements in
+`scripts/lib/fork-mac-entitlements.ts`. The resource monitor needs Rust 1.85 or later.
+
+Store notarization credentials once, using an app-specific password:
+
+    xcrun notarytool store-credentials nexus-notary --apple-id <apple-id> --team-id 4DD68MB2CS
+
+Then build the signed, notarized DMG into `release/`:
+
+    APPLE_KEYCHAIN_PROFILE=nexus-notary node scripts/build-desktop-artifact.ts --platform mac --target dmg --arch arm64 --signed
+
+Leave out `--signed` and the profile for an unsigned build.
