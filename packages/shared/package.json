@@ -39,6 +39,10 @@
       "types": "./src/themePalettes.ts",
       "import": "./src/themePalettes.ts"
     },
+    "./forkTheme": {
+      "types": "./src/forkTheme.ts",
+      "import": "./src/forkTheme.ts"
+    },
     "./themeCss": {
       "types": "./src/themeCss.ts",
       "import": "./src/themeCss.ts"

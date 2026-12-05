@@ -54,8 +54,11 @@ import {
 } from "./ThemePreviewCircles";
 import { ThemeWireframe } from "./ThemeWireframe";
 import { T, useGT, plural, part } from "gt-react";
+import { NEXUS_THEME } from "@t3tools/shared/forkTheme";
 
+// Fork: the Nexus theme leads the list.
 const MAINTAINER_THEMES: ReadonlyArray<ThemeDefinition> = [
+  NEXUS_THEME,
   T3_CHAT_THEME,
   GROVE_THEME,
   OCEAN_THEME,

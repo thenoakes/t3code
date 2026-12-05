@@ -234,7 +234,10 @@
         };
 
         try {
-          const storedTheme = window.localStorage.getItem("t3code:theme");
+          // Fork: Nexus is the default theme, following the system appearance.
+          const storedThemeRaw = window.localStorage.getItem("t3code:theme");
+          const isDefaultTheme = storedThemeRaw === null;
+          const storedTheme = storedThemeRaw ?? "nexus";
           const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
           const LEGACY_THEME_IDS = {
             "t3-chat-dark": "t3-chat",
@@ -277,7 +280,7 @@
               ? "system"
               : storedFollowSystem === "false"
                 ? preferenceMode
-                : theme === "system"
+                : theme === "system" || isDefaultTheme
                   ? "system"
                   : preferenceMode;
           // A valid mix half for the wanted appearance takes over: it decides

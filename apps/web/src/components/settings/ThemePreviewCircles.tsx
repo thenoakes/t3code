@@ -13,6 +13,7 @@ import {
   type ThemeDefinition,
 } from "../../themePalette";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { FORK_USES_UPSTREAM_IDENTITY } from "@t3tools/shared/forkBrand";
 
 const THEME_PREVIEW_ROLES = [
   "sidebar",
@@ -59,7 +60,9 @@ const STANDARD_THEME_PREVIEW_COLORS: Record<
 export const STANDARD_THEME_CARDS: ReadonlyArray<ThemeCardDefinition> = [
   {
     id: "default",
-    label: "T3 Code",
+    // Fork: upstream's stock look, named so the product rename does not call it "Nexus".
+    // oxlint-disable-next-line t3code/no-untranslated-copy -- theme name, like the product name it replaces
+    label: FORK_USES_UPSTREAM_IDENTITY ? "T3 Code" : "Classic",
     previews: (["light", "dark"] as const).map((mode) => ({
       mode,
       colors: STANDARD_THEME_PREVIEW_COLORS[mode],

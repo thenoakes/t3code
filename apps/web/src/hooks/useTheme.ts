@@ -25,6 +25,7 @@ import {
   type ThemeHalves,
   type ThemePreferenceMode,
 } from "../themePalette";
+import { FORK_USES_UPSTREAM_IDENTITY } from "@t3tools/shared/forkBrand";
 
 type Theme = ThemePreference;
 type ThemeSnapshot = {
@@ -40,8 +41,9 @@ type DesktopThemeBridge = Pick<DesktopBridge, "setTheme">;
 
 const STORAGE_KEY = "t3code:theme";
 const MEDIA_QUERY = "(prefers-color-scheme: dark)";
+// Fork: Nexus is the default theme. With nothing stored it follows the system appearance.
 const DEFAULT_THEME_SNAPSHOT: ThemeSnapshot = {
-  theme: "system",
+  theme: FORK_USES_UPSTREAM_IDENTITY ? "system" : "nexus",
   resolvedTheme: "light",
   systemDark: false,
   followSystem: true,
@@ -152,7 +154,7 @@ function readStoredFollowSystem(theme: Theme): boolean {
     if (raw === "false") return false;
   } catch {}
 
-  return theme === "system";
+  return theme === "system" || theme === DEFAULT_THEME_SNAPSHOT.theme;
 }
 
 function isThemePreferenceMode(value: string | null): value is ThemePreferenceMode {

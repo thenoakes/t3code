@@ -91,6 +91,9 @@ upstream's `T3Wordmark`, so every place upstream shows its mark shows the figure
 ## Theme
 
 `packages/shared/src/forkTheme.ts` is the Nexus theme (dark plum, magenta accent, orange send
-button, gold search highlights, with a light variant). It is listed first among the built-in
-themes in `packages/shared/src/themePalettes.ts`, and `apps/web/index.html` carries its boot
-colours so the splash matches before the app mounts.
+button, gold search highlights, with a light variant). It leads the built-in themes
+(`packages/shared/src/themePalettes.ts`) and the settings list (`MAINTAINER_THEMES` in
+`ThemeSettings.tsx`), and is the default when nothing is stored, following the system appearance:
+`DEFAULT_THEME_SNAPSHOT` in `apps/web/src/hooks/useTheme.ts` and the boot script in
+`apps/web/index.html`, which also carries its boot colours. Upstream's stock look is listed as
+"Classic", since the build-time rename would otherwise show it as "Nexus".
