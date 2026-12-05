@@ -351,6 +351,11 @@ contextBridge.exposeInMainWorld("desktopBridge", {
     uninstall: () => ipcRenderer.invoke(IpcChannels.CLI_COMMAND_UNINSTALL_CHANNEL),
     addToPath: () => ipcRenderer.invoke(IpcChannels.CLI_COMMAND_ADD_TO_PATH_CHANNEL),
   },
+  // Fork: the Nexus wordmark popover.
+  nexusBuild: {
+    getStatus: () => ipcRenderer.invoke(IpcChannels.NEXUS_BUILD_GET_STATUS_CHANNEL),
+    update: () => ipcRenderer.invoke(IpcChannels.NEXUS_BUILD_UPDATE_CHANNEL),
+  },
   onUpdateState: (listener) => {
     const wrappedListener = (_event: Electron.IpcRendererEvent, state: unknown) => {
       if (typeof state !== "object" || state === null) return;

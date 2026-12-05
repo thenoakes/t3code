@@ -50,6 +50,7 @@ import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Config from "effect/Config";
 import * as Duration from "effect/Duration";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
@@ -976,6 +977,9 @@ interface StagePackageJson {
   readonly buildVersion: string;
   readonly t3codeCommitHash: string;
   readonly t3codeWebAuthn?: MacWebAuthnEntitlements;
+  // Fork: the checkout and time of a Nexus build, for its wordmark popover.
+  readonly nexusSourceRoot?: string;
+  readonly nexusBuiltAt?: string;
   readonly private: true;
   readonly packageManager: string;
   readonly description: string;
@@ -4026,6 +4030,13 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     t3codeCommitHash: commitHash,
     // Read by apps/desktop/src/preview/Passkeys.ts; must match the signed entitlements.
     ...(macWebAuthn ? { t3codeWebAuthn: macWebAuthn } : {}),
+    // Fork: read by apps/desktop/src/fork/NexusBuild.ts for the wordmark popover.
+    ...(FORK_USES_UPSTREAM_IDENTITY
+      ? {}
+      : {
+          nexusSourceRoot: repoRoot,
+          nexusBuiltAt: DateTime.formatIso(yield* DateTime.now),
+        }),
     private: true,
     packageManager: rootPackageJson.packageManager,
     description:

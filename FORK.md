@@ -131,6 +131,12 @@ browser's passkeys still need a Developer ID provisioning profile for `com.theno
 passkeys follow from the profile; system passkeys (iCloud Keychain) also need Apple's "Web Browser
 Public Key Credential Requests" capability on the App ID. The build log says which are enabled.
 
+The sidebar wordmark opens a popover in the desktop app (`apps/desktop/src/fork/NexusBuild.ts`,
+`NexusBuildPopover.tsx`): when the build was made, how many commits behind the checkout's `nexus`
+branch it is, and an Update button that runs `fork/install-mac.sh` there. Builds record their
+checkout in the app's `package.json`. Update needs that checkout on `nexus` with no uncommitted
+changes. While it builds, the X in the wordmark takes the accent colour.
+
 Notarizing needs credentials stored once, with an app-specific password:
 
     xcrun notarytool store-credentials nexus-notary --apple-id <apple-id> --team-id 4DD68MB2CS

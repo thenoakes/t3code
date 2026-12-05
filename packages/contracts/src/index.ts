@@ -79,3 +79,5 @@ export * from "./agentFeedback.ts";
 export * from "./secretReference.ts";
 export * from "./settingsSecretValue.ts";
 export * from "./clientRpcPermissions.ts";
+// Fork: Nexus build status for the wordmark popover.
+export * from "./forkNexusBuild.ts";
