@@ -118,7 +118,13 @@ function BuildDetails({ status }: { status: NexusBuildStatus }) {
   );
 }
 
-export function NexusBuildPopover({ className }: { className: string }) {
+export function NexusBuildPopover({
+  className,
+  onBackdrop,
+}: {
+  className: string;
+  onBackdrop: boolean;
+}) {
   const query = useEnvironmentQuery(nexusBuildStatusAtom);
   const status = query.data;
   const building = status?.updating === true;
@@ -146,7 +152,19 @@ export function NexusBuildPopover({ className }: { className: string }) {
               ? "Nexus build, updates available"
               : "Nexus build"
         }
-        render={<button type="button" className={cn(className, "gap-1.5")} />}
+        render={
+          <button
+            type="button"
+            className={cn(
+              className,
+              // Padding for the hover background, pulled left so the wordmark stays in place.
+              "ml-[calc(var(--workspace-titlebar-content-left)-0.375rem)] gap-1.5 px-1.5 transition-colors",
+              onBackdrop
+                ? "hover:bg-white/10 data-[popup-open]:bg-white/10"
+                : "hover:bg-accent data-[popup-open]:bg-accent",
+            )}
+          />
+        }
       >
         <span className="inline-flex min-w-0 items-center py-1 text-sm">
           <NexusWordmark

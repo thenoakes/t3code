@@ -177,7 +177,7 @@ function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
     onBackdrop ? "text-white" : "text-foreground",
   );
   // Fork: in Nexus's desktop app the wordmark opens this build's details instead of going home.
-  if (hasNexusBuild()) return <NexusBuildPopover className={className} />;
+  if (hasNexusBuild()) return <NexusBuildPopover className={className} onBackdrop={onBackdrop} />;
   return (
     <Link aria-label={gt`T3 Code home`} className={className} to="/">
       <SidebarBrandMark />
