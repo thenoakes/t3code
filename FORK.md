@@ -65,6 +65,15 @@ The repository needs the Node version in `package.json` `engines` (also written 
 `.node-version`, which mise reads). Under an older Node, `vp i` silently skips native bindings
 such as oxfmt's and the pre-commit hook fails.
 
+## Identity
+
+`packages/shared/src/forkBrand.ts` holds the names that let Nexus run beside an installed T3 Code:
+the `nexus` CLI and desktop CLI shim, the `~/.nexus` data directory, the `Nexus` product name, the
+`com.thenoakes.nexus` app id, the `nexus://` URL scheme, the desktop Chromium profile folder and the
+background service's launchd label. Under the test runner it returns upstream's values, so upstream
+tests pass unchanged. Linux-only names (desktop entry, executable, capture helpers) still use
+upstream's.
+
 ## Icons
 
 `fork/brand/icon-source.webp` is the source for every app and web icon. Run

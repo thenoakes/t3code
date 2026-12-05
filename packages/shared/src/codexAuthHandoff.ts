@@ -2,6 +2,7 @@ import { EnvironmentId, ProviderInstanceId } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { oauthCallbackUrl } from "./oauthCallback.ts";
 import { providerAuthReturnUrl } from "./providerAuthReturnUrl.ts";
+import { FORK_URL_SCHEME } from "./forkBrand.ts";
 
 export const CodexAuthHandoff = Schema.Struct({
   authorizationUrl: Schema.String.check(Schema.isMaxLength(16_384)),
@@ -65,7 +66,8 @@ export function codexCallbackUrl(value: string, redirectUri: string, state: stri
 }
 
 export function codexAuthHandoffUrl(input: CodexAuthHandoff, development = false) {
-  const url = new URL(`${development ? "t3code-dev" : "t3code"}://auth/codex`);
+  // Fork: the fork's URL scheme.
+  const url = new URL(`${development ? `${FORK_URL_SCHEME}-dev` : FORK_URL_SCHEME}://auth/codex`);
   url.searchParams.set("request", encodeHandoff(input));
   return url.toString();
 }
@@ -75,7 +77,7 @@ export function readCodexAuthHandoff(value: string, development: boolean) {
     const url = new URL(value);
     if (
       value.length > 32_768 ||
-      url.protocol !== (development ? "t3code-dev:" : "t3code:") ||
+      url.protocol !== (development ? `${FORK_URL_SCHEME}-dev:` : `${FORK_URL_SCHEME}:`) ||
       url.host !== "auth" ||
       url.pathname !== "/codex" ||
       url.username ||

@@ -11,10 +11,12 @@ import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 
 import * as Electron from "electron";
+import { FORK_URL_SCHEME } from "@t3tools/shared/forkBrand";
 
 export const DESKTOP_HOST = "app";
-const DESKTOP_PRODUCTION_SCHEME = "t3code";
-const DESKTOP_DEVELOPMENT_SCHEME = "t3code-dev";
+// Fork: Nexus registers its own scheme so links never open an installed T3 Code.
+const DESKTOP_PRODUCTION_SCHEME = FORK_URL_SCHEME;
+const DESKTOP_DEVELOPMENT_SCHEME = `${FORK_URL_SCHEME}-dev`;
 
 export function getDesktopScheme(isDevelopment: boolean): string {
   return isDevelopment ? DESKTOP_DEVELOPMENT_SCHEME : DESKTOP_PRODUCTION_SCHEME;

@@ -1,4 +1,5 @@
 import { ORCHESTRATION_PROTOCOL_HEADER } from "@t3tools/contracts";
+import { FORK_URL_SCHEME } from "@t3tools/shared/forkBrand";
 
 export const browserApiCorsAllowedMethods = ["GET", "POST", "OPTIONS"] as const;
 export const browserApiCorsAllowedHeaders = [
@@ -10,7 +11,11 @@ export const browserApiCorsAllowedHeaders = [
   ORCHESTRATION_PROTOCOL_HEADER,
 ] as const;
 
-export const DESKTOP_RENDERER_ORIGINS = ["t3code://app", "t3code-dev://app"] as const;
+// Fork: the desktop renderer's origin follows the fork's URL scheme.
+export const DESKTOP_RENDERER_ORIGINS = [
+  `${FORK_URL_SCHEME}://app`,
+  `${FORK_URL_SCHEME}-dev://app`,
+] as const;
 
 /** MCP refuses every browser Origin with 403, so the browser CORS layer must not answer for it. */
 export const MCP_HTTP_PATH = "/mcp";

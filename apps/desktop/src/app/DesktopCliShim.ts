@@ -6,6 +6,7 @@ import * as Random from "effect/Random";
 
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 import { makeComponentLogger } from "./DesktopObservability.ts";
+import { FORK_CLI_NAME } from "@t3tools/shared/forkBrand";
 
 // AppImage mounts change each run; the launcher must mount the image itself.
 const { logInfo, logWarning } = makeComponentLogger("desktop-cli-shim");
@@ -144,7 +145,8 @@ export const launcherPath = (environment: DesktopEnvironment.DesktopEnvironment[
   environment.path.join(
     environment.baseDir,
     "bin",
-    environment.platform === "win32" ? "t3.cmd" : "t3",
+    // Fork: the CLI is installed as `nexus`.
+    environment.platform === "win32" ? `${FORK_CLI_NAME}.cmd` : FORK_CLI_NAME,
   );
 
 export const install = Effect.gen(function* () {
