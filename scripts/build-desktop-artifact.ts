@@ -40,7 +40,7 @@ import {
   findInlinedExternalPackages,
   selectCliRuntimeExternalDependencies,
 } from "./lib/cli-external-packages.ts";
-import { FORK_MAC_ENTITLEMENTS } from "./lib/fork-mac-entitlements.ts";
+import { type ForkMacPasskeys, renderForkMacEntitlements } from "./lib/fork-mac-entitlements.ts";
 import { loadRepoEnv } from "./lib/public-config.ts";
 import { selectDesktopRuntimeExternalDependencies } from "./lib/desktop-external-packages.ts";
 import { resolveCatalogDependencies } from "./lib/resolve-catalog.ts";
@@ -3971,8 +3971,34 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     options.platform === "mac" && options.signed && !FORK_USES_UPSTREAM_IDENTITY
       ? path.join(stageAppDir, "entitlements.mac.plist")
       : undefined;
+  const forkProvisioningProfile = forkMacEntitlementsPath
+    ? loadRepoEnv({ repoRoot }).T3CODE_MACOS_PROVISIONING_PROFILE?.trim() || undefined
+    : undefined;
+  const forkProvisioningProfilePath = forkProvisioningProfile
+    ? path.resolve(repoRoot, forkProvisioningProfile)
+    : undefined;
   if (forkMacEntitlementsPath) {
-    yield* fs.writeFileString(forkMacEntitlementsPath, FORK_MAC_ENTITLEMENTS);
+    let passkeys: ForkMacPasskeys | undefined;
+    if (forkProvisioningProfilePath) {
+      if (!(yield* fs.exists(forkProvisioningProfilePath))) {
+        return yield* new MacProvisioningProfileNotFoundError({
+          provisioningProfilePath: forkProvisioningProfilePath,
+        });
+      }
+      const teamId = loadRepoEnv({ repoRoot }).T3CODE_APPLE_TEAM_ID?.trim().toUpperCase() ?? "";
+      if (!APPLE_TEAM_ID_PATTERN.test(teamId)) {
+        return yield* Effect.die(new InvalidAppleTeamIdError({ teamId }));
+      }
+      macWebAuthn = resolveMacWebAuthnEntitlements(
+        yield* fs.readFileString(forkProvisioningProfilePath),
+        { appId: DESKTOP_APP_ID, teamId },
+      );
+      passkeys = { teamId, appId: DESKTOP_APP_ID, ...macWebAuthn };
+    }
+    yield* Effect.log(
+      `[desktop-artifact] In-app browser passkeys: Touch ID ${macWebAuthn?.touchIdKeychainAccessGroup ? "enabled" : "disabled"}, browser passkeys ${macWebAuthn?.browserPasskeys ? "enabled" : "disabled"}${forkProvisioningProfilePath ? "" : " (no T3CODE_MACOS_PROVISIONING_PROFILE)"}.`,
+    );
+    yield* fs.writeFileString(forkMacEntitlementsPath, renderForkMacEntitlements(passkeys));
   }
 
   const stageDependencies =
@@ -4021,7 +4047,12 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
             provisioningProfilePath: macPasskeySigning.provisioningProfilePath,
           }
         : forkMacEntitlementsPath
-          ? { entitlementsPath: forkMacEntitlementsPath }
+          ? {
+              entitlementsPath: forkMacEntitlementsPath,
+              ...(forkProvisioningProfilePath
+                ? { provisioningProfilePath: forkProvisioningProfilePath }
+                : {}),
+            }
           : undefined,
       bundlesWslRuntime({ platform: options.platform, runtimeArchivePath: options.wslRuntime }),
       options.arch,

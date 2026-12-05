@@ -117,16 +117,20 @@ keep upstream's default through `FORK_USES_UPSTREAM_IDENTITY`.
 
 ## Building the Mac app
 
-Signed Nexus builds skip upstream's passkey setup (provisioning profile, Associated Domains), which
-only serves T3's own sign-in. They sign with the hardened-runtime entitlements in
-`scripts/lib/fork-mac-entitlements.ts`. The resource monitor needs Rust 1.85 or later.
+**Install Nexus** in the project's scripts menu (`fork/install-mac.sh`) builds a signed app from
+the current checkout and replaces `/Applications/Nexus.app`. A detached helper quits Nexus, swaps
+the app and reopens it, because quitting Nexus ends the terminal the script runs in. Quitting stops
+any agent turn in progress. `--skip-build` installs the newest build in `release/`; `--notarize`
+also notarizes, which only matters for sharing the app with other Macs. The helper logs to
+`~/Library/Logs/Nexus/install.log`. The resource monitor needs Rust 1.85 or later.
 
-Store notarization credentials once, using an app-specific password:
+Signed Nexus builds skip upstream's passkey sign-in setup (Associated Domains for T3's Clerk,
+which only trusts T3's app) and sign with `scripts/lib/fork-mac-entitlements.ts`. The in-app
+browser's passkeys still need a Developer ID provisioning profile for `com.thenoakes.nexus`; set
+`T3CODE_MACOS_PROVISIONING_PROFILE` (path to it) and `T3CODE_APPLE_TEAM_ID` in `.env`. Touch ID
+passkeys follow from the profile; system passkeys (iCloud Keychain) also need Apple's "Web Browser
+Public Key Credential Requests" capability on the App ID. The build log says which are enabled.
+
+Notarizing needs credentials stored once, with an app-specific password:
 
     xcrun notarytool store-credentials nexus-notary --apple-id <apple-id> --team-id 4DD68MB2CS
-
-Then build the signed, notarized DMG into `release/`:
-
-    APPLE_KEYCHAIN_PROFILE=nexus-notary node scripts/build-desktop-artifact.ts --platform mac --target dmg --arch arm64 --signed
-
-Leave out `--signed` and the profile for an unsigned build.
