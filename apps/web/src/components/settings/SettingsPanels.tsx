@@ -2544,9 +2544,12 @@ export function AboutSettingsPanel() {
         <SettingsRow
           {...setting("privacy-policy")}
           description={
-            telemetryOff === undefined
-              ? gt`How we handle your data, including the pseudonymous product usage data T3 Code collects.`
-              : gt`How we handle your data. ${{ telemetryOff }}`
+            telemetryOff !== undefined
+              ? gt`How we handle your data. ${{ telemetryOff }}`
+              : FORK_USES_UPSTREAM_IDENTITY
+                ? gt`How we handle your data, including the pseudonymous product usage data T3 Code collects.`
+                : // oxlint-disable-next-line t3code/no-untranslated-copy -- Fork: Nexus-only copy; analytics are off unless the server opts in.
+                  "Upstream's privacy policy. Nexus sends no usage data unless the server sets T3CODE_TELEMETRY_ENABLED."
           }
           control={
             <Button

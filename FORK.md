@@ -107,3 +107,10 @@ button, gold search highlights, with a light variant). It leads the built-in the
 `DEFAULT_THEME_SNAPSHOT` in `apps/web/src/hooks/useTheme.ts` and the boot script in
 `apps/web/index.html`, which also carries its boot colours. Upstream's stock look is listed as
 "Classic", since the build-time rename would otherwise show it as "Nexus".
+
+## Usage data
+
+Upstream sends pseudonymous product analytics to T3's ingest server and, with T3 Connect, relay
+traces. Nexus defaults both off (`AnalyticsService.ts`, `isRelayTracingEnabled` in
+`otelEnvironment.ts`). Set `T3CODE_TELEMETRY_ENABLED=1` on the server to turn them back on. Tests
+keep upstream's default through `FORK_USES_UPSTREAM_IDENTITY`.
