@@ -74,6 +74,16 @@ background service's launchd label. Under the test runner it returns upstream's 
 tests pass unchanged. Linux-only names (desktop entry, executable, capture helpers) still use
 upstream's.
 
+"T3 Code" in copy becomes "Nexus" at build time, so upstream's source strings stay untouched:
+`apps/web/vite/forkBrand.ts` for the web app, `scripts/lib/fork-brand-plugin.ts` for the bundled
+server and desktop main process, and a replace over the staged package.json in
+`scripts/build-desktop-artifact.ts` for packaged metadata and macOS permission prompts. Running
+the server from source (dev) still prints upstream's name. Identifiers such as the `t3-code` MCP
+server name are not copy and stay as upstream has them.
+
+T3 Code's phone app is not offered (Settings, Welcome, settings search): it pairs through
+`t3code://` links, which Nexus does not use.
+
 ## Icons
 
 `fork/brand/icon-source.webp` is the source for every app and web icon. Run

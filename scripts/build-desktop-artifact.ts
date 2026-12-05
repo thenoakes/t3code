@@ -4019,7 +4019,14 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
   };
 
   const stagePackageJsonString = yield* encodeJsonString(stagePackageJson);
-  yield* fs.writeFileString(path.join(stageAppDir, "package.json"), `${stagePackageJsonString}\n`);
+  // Fork: the product name in the packaged app's metadata and macOS permission prompts.
+  const brandedStagePackageJsonString = FORK_USES_UPSTREAM_IDENTITY
+    ? stagePackageJsonString
+    : stagePackageJsonString.replaceAll("T3 Code", FORK_PRODUCT_NAME);
+  yield* fs.writeFileString(
+    path.join(stageAppDir, "package.json"),
+    `${brandedStagePackageJsonString}\n`,
+  );
   const stageWorkspaceConfig = createStageWorkspaceConfig({
     platform: options.platform,
     arch: options.arch,

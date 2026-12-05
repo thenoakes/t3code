@@ -16,6 +16,7 @@ import { writeLocalStorageValue } from "../../hooks/useLocalStorage";
 import type { MessageResolver } from "../../i18n/messages";
 import { commandLabel } from "./KeybindingsSettings.logic";
 import type { ResolvedSettingsScope } from "./settingsScope";
+import { FORK_USES_UPSTREAM_IDENTITY } from "@t3tools/shared/forkBrand";
 
 export type SettingsPath =
   | "/settings/projects"
@@ -1733,7 +1734,9 @@ export function filterAvailableSettingsSearchItems(
         availability.hasFastWorktreeCheckoutEnvironment === true) &&
       (!item.agentFeedbackOnly || availability.hasAgentFeedbackEnvironment === true) &&
       (!item.textGeneratorsOnly || availability.hasTextGeneratorsEnvironment === true) &&
-      (!item.secretProvidersOnly || availability.hasSecretProvidersEnvironment === true),
+      (!item.secretProvidersOnly || availability.hasSecretProvidersEnvironment === true) &&
+      // Fork: T3 Code's phone app cannot pair with Nexus links, so it is not offered.
+      (FORK_USES_UPSTREAM_IDENTITY || item.id !== "mobile-app"),
   );
 }
 

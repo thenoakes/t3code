@@ -118,6 +118,7 @@ import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { cn } from "../../lib/utils";
 import { formatRelativeTime } from "../../timestampFormat";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { FORK_CLI_NAME, FORK_USES_UPSTREAM_IDENTITY } from "@t3tools/shared/forkBrand";
 
 const AGENT_ONBOARDING_THREAD_ID = ThreadId.make("onboarding-agent-setup");
 const SCAN_LIMIT_MESSAGE = msg(
@@ -148,12 +149,14 @@ export function WelcomePage({
   // The same access Settings → Sharing & access checks.
   const canReadRelay = useEnvironmentScope(environmentId, AuthRelayReadScope);
   const canWriteRelay = useEnvironmentScope(environmentId, AuthRelayWriteScope);
-  const showPhone = welcomeOffersPhone({
-    isPrimary,
-    cloud: hasCloudPublicConfig(),
-    canShare: canReadRelay && canWriteRelay,
-    policy: useManagedPolicy(environmentId),
-  });
+  // Fork: T3 Code's phone app cannot pair with Nexus links, so it is not offered.
+  const showPhone =
+    welcomeOffersPhone({
+      isPrimary,
+      cloud: hasCloudPublicConfig(),
+      canShare: canReadRelay && canWriteRelay,
+      policy: useManagedPolicy(environmentId),
+    }) && FORK_USES_UPSTREAM_IDENTITY;
   const [storedSelection, storeSelection] = useLocalStorage(
     welcomeImportSelectionKey(environmentId),
     null,
@@ -2149,13 +2152,20 @@ function CliPathSetup() {
       <p className="min-w-0 flex-1 text-sm text-muted-foreground">
         {setup.added ? (
           <T>
+            {/* Fork: the CLI's own name. */}
             Added to <Var>{setup.file}</Var>. Open a new terminal to use{" "}
-            <code className="font-mono">t3</code>.
+            <code className="font-mono">
+              <Var>{FORK_CLI_NAME}</Var>
+            </code>
+            .
           </T>
         ) : (
           <T>
-            Use <code className="font-mono">t3</code> from any terminal. Adds one line to{" "}
-            <Var>{setup.file}</Var>.
+            Use{" "}
+            <code className="font-mono">
+              <Var>{FORK_CLI_NAME}</Var>
+            </code>{" "}
+            from any terminal. Adds one line to <Var>{setup.file}</Var>.
           </T>
         )}
       </p>

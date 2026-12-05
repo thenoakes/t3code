@@ -16,6 +16,7 @@ import {
   isExternalCliDependency,
   shouldBundleCliDependency,
 } from "../../scripts/lib/cli-external-packages.ts";
+import { forkBrandBundlePlugin } from "../../scripts/lib/fork-brand-plugin.ts";
 
 export { shouldBundleCliDependency };
 
@@ -99,6 +100,8 @@ export default mergeConfig(
     },
     pack: {
       plugins: [
+        // Fork: the product name in the server's copy.
+        forkBrandBundlePlugin(),
         {
           // Every server module reads its version from this manifest import.
           name: "t3code:build-version",
