@@ -28,6 +28,8 @@ import {
 } from "../../composer-list-continuation";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 
+const DOUBLE_TAB_SEND_WINDOW_MS = 600;
+
 /**
  * The composer's key handling inside the editor: send shortcuts, the slash/mention menu,
  * prompt history on ArrowUp/ArrowDown, plan-mode toggle, prompt suggestions on Tab, and list continuation.
@@ -90,6 +92,8 @@ export function composerCommandKeyHandler(input: {
   /** Predicted next prompt that Tab fills into an empty composer; Escape dismisses it. */
   readonly promptSuggestion: string | null;
   readonly dismissPromptSuggestion: () => void;
+  /** The suggestion the last Tab filled in; a second Tab soon after, on the unedited draft, sends it. */
+  readonly acceptedPromptSuggestionRef: RefObject<{ text: string; at: number } | null>;
 }) {
   const {
     keybindings,
@@ -126,6 +130,7 @@ export function composerCommandKeyHandler(input: {
     submitComposer,
     promptSuggestion,
     dismissPromptSuggestion,
+    acceptedPromptSuggestionRef,
   } = input;
 
   // The composer persists across threads. A recall from thread A must not
@@ -275,19 +280,41 @@ export function composerCommandKeyHandler(input: {
       }
     }
     const acceptedSuggestion = promptSuggestionToAccept(promptSuggestion, promptRef.current);
-    if (
+    const isPlainTab =
       key === "Tab" &&
-      acceptedSuggestion !== null &&
       !menuIsActive &&
       !event.shiftKey &&
       !event.altKey &&
       !event.metaKey &&
       !event.ctrlKey &&
       !event.isComposing &&
-      event.keyCode !== 229
+      event.keyCode !== 229;
+    const justAccepted = acceptedPromptSuggestionRef.current;
+    acceptedPromptSuggestionRef.current = null;
+    if (
+      isPlainTab &&
+      justAccepted !== null &&
+      Date.now() - justAccepted.at <= DOUBLE_TAB_SEND_WINDOW_MS &&
+      promptRef.current === justAccepted.text
     ) {
+      submitComposer(
+        undefined,
+        resolveComposerDispatchMode({
+          running: phase === "running" || phase === "connecting",
+          alternateModifier: false,
+          activeTurnDefault: followUpBehavior,
+          canSteer,
+        }),
+        "foreground",
+      );
+      return true;
+    }
+    if (isPlainTab && acceptedSuggestion !== null) {
       // The typing guard must see this draft, so an approval that lands next is not answered with it.
-      return applyPromptReplacement(0, 0, acceptedSuggestion);
+      const applied = applyPromptReplacement(0, 0, acceptedSuggestion);
+      if (applied)
+        acceptedPromptSuggestionRef.current = { text: acceptedSuggestion, at: Date.now() };
+      return applied;
     }
     if ((key === "ArrowUp" || key === "ArrowDown") && submissionIntent === null) {
       return navigatePromptHistory(key === "ArrowUp" ? "backward" : "forward", event);

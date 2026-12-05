@@ -66,6 +66,7 @@ function setup(prompt: string, composerRichTextEnabled: boolean) {
     submitComposer,
     promptSuggestion: null,
     dismissPromptSuggestion: vi.fn(),
+    acceptedPromptSuggestionRef: { current: null },
   };
   return {
     input,
@@ -156,4 +157,45 @@ it("loads at most one earlier history page per ArrowUp", async () => {
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+describe("double Tab on a prompt suggestion", () => {
+  it("accepts on the first Tab and sends on the second", () => {
+    const { input, applyPromptReplacement, submitComposer } = setup("", true);
+    const press = () =>
+      composerCommandKeyHandler({ ...input, promptSuggestion: "Run the tests" })(
+        "Tab",
+        keyEvent("Tab", false),
+      );
+
+    press();
+    expect(applyPromptReplacement).toHaveBeenCalledWith(0, 0, "Run the tests");
+    expect(submitComposer).not.toHaveBeenCalled();
+
+    input.promptRef.current = "Run the tests";
+    press();
+    expect(submitComposer).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not send when the draft was edited or the window passed", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(0);
+    try {
+      const { input, submitComposer } = setup("", true);
+      const press = () => composerCommandKeyHandler(input)("Tab", keyEvent("Tab", false));
+
+      input.acceptedPromptSuggestionRef.current = { text: "Run the tests", at: 0 };
+      input.promptRef.current = "Run the tests!";
+      press();
+      expect(submitComposer).not.toHaveBeenCalled();
+
+      input.acceptedPromptSuggestionRef.current = { text: "Run the tests", at: 0 };
+      input.promptRef.current = "Run the tests";
+      vi.advanceTimersByTime(1000);
+      press();
+      expect(submitComposer).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

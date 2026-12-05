@@ -1162,6 +1162,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     position: ComposerPromptHistoryPosition;
   } | null>(null);
   const pendingPromptHistoryRef = useRef<{ targetKey: string } | null>(null);
+  const acceptedPromptSuggestionRef = useRef<{ text: string; at: number } | null>(null);
   const [composerHighlightedSearchKey, setComposerHighlightedSearchKey] = useState<string | null>(
     null,
   );
@@ -2733,6 +2734,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         submitComposer(event, mode, intent, { fromShortcut: true }),
       promptSuggestion: offeredPromptSuggestion,
       dismissPromptSuggestion,
+      acceptedPromptSuggestionRef,
     })(key, event, isTaskItem);
   };
 
