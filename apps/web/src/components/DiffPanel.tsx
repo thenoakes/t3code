@@ -91,6 +91,7 @@ import {
 } from "../state/entities";
 import { useClientSettings, updateClientSettings } from "../hooks/useSettings";
 import { formatRelativeTimeLabel, formatShortTimestamp } from "../timestampFormat";
+import { DiffFileOpenButton } from "./DiffFileOpenButton";
 import { DiffFilePathCopyButton } from "./DiffFilePathCopyButton";
 import { DiffPanelLoadingState, DiffPanelShell, type DiffPanelMode } from "./DiffPanelShell";
 import { useDiffWorkerPool, useDiffWorkerPoolReady } from "./DiffWorkerPoolProvider";
@@ -222,6 +223,7 @@ const DiffFileHeaderSuffix = memo(function DiffFileHeaderSuffix({
   error,
   truncated,
   onRetry,
+  onOpen,
 }: {
   filePath: string;
   workspaceRoot: string | undefined;
@@ -229,11 +231,13 @@ const DiffFileHeaderSuffix = memo(function DiffFileHeaderSuffix({
   error: boolean;
   truncated: boolean;
   onRetry: (path: string) => void;
+  onOpen: (path: string) => void;
 }) {
   return (
     <>
-      <span data-diff-copy-path className="inline-flex">
+      <span data-diff-header-actions className="inline-flex">
         <DiffFilePathCopyButton filePath={filePath} workspaceRoot={workspaceRoot} />
+        <DiffFileOpenButton onOpen={() => onOpen(filePath)} />
       </span>
       {hasStat && (error || truncated) ? (
         <DiffFileStatus error={error} retry={() => onRetry(filePath)} />
@@ -1041,6 +1045,7 @@ export default function DiffPanel({
       },
     });
   };
+  const openDiffFileStable = useStableCallback(openDiffFile);
   const toggleDiffFileCollapsed = useStableCallback((fileKey: string) => {
     const file = renderableFileEntries.find((file) => file.fileKey === fileKey);
     if (lazySource && file) requestFile(resolveFileDiffPath(file.fileDiff));
@@ -1804,8 +1809,7 @@ export default function DiffPanel({
                   className="min-h-0 min-w-0 flex-1"
                   onClickCapture={(event) => {
                     const action = getDiffHeaderClickAction(event.nativeEvent);
-                    if (action?.type === "open") openDiffFile(action.filePath);
-                    else if (action?.type === "toggle") toggleDiffFileCollapsed(action.fileKey);
+                    if (action) toggleDiffFileCollapsed(action.fileKey);
                   }}
                   onContextMenuCapture={(event) => {
                     const composedPath = event.nativeEvent.composedPath?.() ?? [];
@@ -1859,6 +1863,7 @@ export default function DiffPanel({
                           error={state?.error ?? false}
                           truncated={state?.truncated ?? false}
                           onRetry={retry}
+                          onOpen={openDiffFileStable}
                         />
                       );
                     }}

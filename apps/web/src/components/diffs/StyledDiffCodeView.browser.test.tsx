@@ -34,11 +34,9 @@ function captureWorkerPools() {
 function RepeatedDiffs({
   entries,
   viewerRef,
-  onOpen,
 }: {
   entries: ReturnType<typeof buildFileDiffEntries>;
   viewerRef: Ref<CodeViewHandle<undefined, undefined>>;
-  onOpen: (path: string) => void;
 }) {
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const toggle = (key: string) =>
@@ -52,8 +50,7 @@ function RepeatedDiffs({
     <div
       onClickCapture={(event) => {
         const action = getDiffHeaderClickAction(event.nativeEvent);
-        if (action?.type === "open") onOpen(action.filePath);
-        else if (action?.type === "toggle") toggle(action.fileKey);
+        if (action) toggle(action.fileKey);
       }}
     >
       <StyledDiffCodeView
@@ -98,7 +95,6 @@ describe("repeated diff blocks", () => {
     using captured = captureWorkerPools();
     const { pools } = captured;
     const entries = buildFileDiffEntries(parsed.files);
-    const onOpen = vi.fn();
     let viewer: CodeViewHandle<undefined, undefined> | null = null;
     await using _screen = await render(
       <RepeatedDiffs
@@ -106,7 +102,6 @@ describe("repeated diff blocks", () => {
         viewerRef={(value) => {
           viewer = value;
         }}
-        onOpen={onOpen}
       />,
       // This viewer fixture does not navigate or read router state.
       { router: false },
@@ -142,7 +137,8 @@ describe("repeated diff blocks", () => {
     await click(blocks()[1]!.shadowRoot!.querySelector("[data-diffs-header]")!);
     await expectExpanded([true, false, true]);
     await click(blocks()[1]!.shadowRoot!.querySelector("[data-title] bdi")!);
-    expect(onOpen).toHaveBeenCalledExactlyOnceWith("same.ts");
+    await expectExpanded([true, true, true]);
+    await click(blocks()[1]!.shadowRoot!.querySelector("[data-title] bdi")!);
     await expectExpanded([true, false, true]);
     await click(blocks()[1]!.querySelector("button")!);
     await expectExpanded([true, true, true]);

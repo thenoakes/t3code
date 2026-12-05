@@ -1353,9 +1353,9 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   box-shadow: none;
 }
 
-/* A diff header's copy button shows on file hover or focus. */
+/* A diff header's copy and open buttons show on file hover or focus. */
 @media (hover: hover) {
-  diffs-container:not(:hover) [data-diff-copy-path]:not(:focus-within) {
+  diffs-container:not(:hover) [data-diff-header-actions]:not(:focus-within) {
     opacity: 0;
   }
 }

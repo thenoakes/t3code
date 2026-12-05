@@ -4,11 +4,6 @@ export function getDiffHeaderClickAction(event: MouseEvent) {
   for (const node of path) {
     if (node instanceof HTMLButtonElement || node instanceof HTMLAnchorElement) return null;
   }
-  const title = path.find(
-    (node): node is HTMLElement => node instanceof HTMLElement && node.hasAttribute("data-title"),
-  );
-  if (title?.textContent) return { type: "open" as const, filePath: title.textContent };
-
   const header = path.find(
     (node): node is HTMLElement =>
       node instanceof HTMLElement && node.hasAttribute("data-diffs-header"),
