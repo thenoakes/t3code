@@ -64,3 +64,12 @@ lists any conflicts left. Resolve them, typecheck, commit, then merge `thin` int
 The repository needs the Node version in `package.json` `engines` (also written to
 `.node-version`, which mise reads). Under an older Node, `vp i` silently skips native bindings
 such as oxfmt's and the pre-commit hook fails.
+
+## Icons
+
+`fork/brand/icon-source.webp` is the source for every app and web icon. Run
+`node fork/brand/export-icons.mjs` after changing it: it overwrites the files upstream's build
+reads from `assets/` and `apps/web/public`, so no build code changes. Upstream's
+`vp run icons:export` and `icons:check` work from its Icon Composer projects and do not apply to
+this fork. After an upstream merge that touches those files, keep this fork's versions or re-run
+the script.
