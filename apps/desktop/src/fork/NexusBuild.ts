@@ -112,7 +112,13 @@ const make = Effect.gen(function* () {
     const log =
       commit === null
         ? Option.none()
-        : yield* git(sourceRoot, "log", `--max-count=${PENDING_LIMIT}`, "--format=%h%x1f%s", range);
+        : yield* git(
+            sourceRoot,
+            "log",
+            `--max-count=${PENDING_LIMIT}`,
+            "--format=%h%x1f%s%x1f%an%x1f%aI%x1f%b%x1e",
+            range,
+          );
     const changes = yield* git(sourceRoot, "status", "--porcelain", "--untracked-files=no");
     const updateUnavailable: NexusBuildUpdateUnavailable | null = !environment.isPackaged
       ? "development"
@@ -127,12 +133,15 @@ const make = Effect.gen(function* () {
         onNone: () => null,
         onSome: (count) => Number.parseInt(count, 10),
       }),
+      // Records end in \x1e, since a commit's body spans lines; fields are split by \x1f.
       pending: Option.getOrElse(log, () => "")
-        .split("\n")
-        .filter((line) => line !== "")
-        .map((line) => {
-          const [hash = "", subject = ""] = line.split("\u001f");
-          return { hash, subject };
+        .split("\u001e")
+        .map((record) => record.trim())
+        .filter((record) => record !== "")
+        .map((record) => {
+          const [hash = "", subject = "", author = "", date = "", body = ""] =
+            record.split("\u001f");
+          return { hash, subject, author, date, body: body.trim() };
         }),
       updateUnavailable,
     } satisfies NexusBuildStatus;

@@ -15,6 +15,7 @@ import { formatRelativeTimeLabel } from "~/timestampFormat";
 import { NexusWordmark } from "../NexusWordmark";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { PreviewCard, PreviewCardPopup, PreviewCardTrigger } from "../ui/preview-card";
 
 const UNAVAILABLE_REASONS: Record<NonNullable<NexusBuildStatus["updateUnavailable"]>, string> = {
   development: "This is a development build; it reloads as you edit.",
@@ -24,6 +25,37 @@ const UNAVAILABLE_REASONS: Record<NonNullable<NexusBuildStatus["updateUnavailabl
 };
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+/** A row that shows the commit's whole message, author and date on hover. */
+function PendingCommit({ commit }: { commit: NexusBuildStatus["pending"][number] }) {
+  return (
+    <PreviewCard>
+      <PreviewCardTrigger
+        delay={250}
+        closeDelay={120}
+        render={<li className="flex min-w-0 cursor-default gap-2 rounded-sm hover:bg-accent" />}
+      >
+        <code className="shrink-0 font-mono text-muted-foreground">{commit.hash}</code>
+        <span className="truncate">{commit.subject}</span>
+      </PreviewCardTrigger>
+      <PreviewCardPopup side="right" align="start" className="w-96 max-w-[calc(100vw-2rem)]">
+        <div className="flex max-h-96 flex-col gap-2 overflow-y-auto p-3 text-xs">
+          <div className="font-medium text-sm">{commit.subject}</div>
+          {commit.body ? (
+            <div className="whitespace-pre-wrap break-words text-muted-foreground">
+              {commit.body}
+            </div>
+          ) : null}
+          <div className="text-muted-foreground">
+            <code className="font-mono">{commit.hash}</code>
+            {commit.author ? ` · ${commit.author}` : ""}
+            {commit.date ? ` · ${formatRelativeTimeLabel(commit.date)}` : ""}
+          </div>
+        </div>
+      </PreviewCardPopup>
+    </PreviewCard>
+  );
+}
 
 function BuildDetails({ status }: { status: NexusBuildStatus }) {
   const [requested, setRequested] = useState(false);
@@ -76,10 +108,7 @@ function BuildDetails({ status }: { status: NexusBuildStatus }) {
         {status.pending.length > 0 ? (
           <ul className="flex flex-col gap-1 text-xs">
             {status.pending.map((commit) => (
-              <li key={commit.hash} className="flex min-w-0 gap-2">
-                <code className="shrink-0 font-mono text-muted-foreground">{commit.hash}</code>
-                <span className="truncate">{commit.subject}</span>
-              </li>
+              <PendingCommit key={commit.hash} commit={commit} />
             ))}
             {behind !== null && behind > status.pending.length ? (
               <li className="text-muted-foreground">

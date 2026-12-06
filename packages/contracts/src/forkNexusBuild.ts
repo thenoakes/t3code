@@ -18,7 +18,17 @@ export const NexusBuildStatusSchema = Schema.Struct({
   /** Commits on the checkout's nexus branch that this build lacks; null when unknown. */
   behind: Schema.NullOr(Schema.Number),
   /** The newest of those commits, newest first. */
-  pending: Schema.Array(Schema.Struct({ hash: Schema.String, subject: Schema.String })),
+  pending: Schema.Array(
+    Schema.Struct({
+      hash: Schema.String,
+      subject: Schema.String,
+      /** The message after the subject line. */
+      body: Schema.String,
+      author: Schema.String,
+      /** ISO 8601, when the commit was authored. */
+      date: Schema.String,
+    }),
+  ),
   updateUnavailable: Schema.NullOr(NexusBuildUpdateUnavailable),
   updating: Schema.Boolean,
   lastError: Schema.NullOr(Schema.String),
