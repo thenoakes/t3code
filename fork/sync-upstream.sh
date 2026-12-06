@@ -33,8 +33,9 @@ while IFS= read -r spec; do
   case "$spec" in "" | \#*) continue ;; esac
   specs+=("$spec")
 done < fork/removed-paths.txt
-# One call, so :! exclusions apply to the other pathspecs.
-git rm -rq --ignore-unmatch -- "${specs[@]}"
+# One call, so :! exclusions apply to the other pathspecs. -f because files upstream adds under
+# a removed path arrive staged, which plain `git rm` refuses to delete.
+git rm -rqf --ignore-unmatch -- "${specs[@]}"
 
 # The lockfile is regenerated rather than merged.
 if git ls-files --unmerged -- pnpm-lock.yaml | grep -q .; then

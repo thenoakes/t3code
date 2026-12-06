@@ -3,6 +3,7 @@
 # One git pathspec per line; globs and :! exclusions are allowed.
 
 apps/mobile
+apps/mobile-nitro
 apps/marketing
 .agents/skills/test-t3-mobile
 scripts/mobile-*
