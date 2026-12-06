@@ -85,6 +85,7 @@ import {
   MCP_APP_OUTPUT_KEY,
   mcpAppToolResourceUri,
 } from "@t3tools/shared/mcpApp";
+import * as ProcessOwners from "../../resourceTelemetry/ProcessOwners.ts";
 import { AgentScope } from "@t3tools/shared/AgentScope";
 import * as LaunchedChild from "../../process/launchedChild.ts";
 import * as ProviderProcesses from "../../process/providerProcesses.ts";
@@ -1966,6 +1967,8 @@ export const layerQueryRunner: Layer.Layer<
           child.stderr.setEncoding("utf8").on("data", (chunk: string) => options.stderr?.(chunk));
           return child;
         });
+      // Fork: the memory indicator attributes the CLI and its children to this thread.
+      const processOwners = yield* ProcessOwners.ProcessOwners;
       let spawnedProcess: ClaudeSpawnedProcess | undefined;
       let processExited = false;
       let processExit: Promise<void> | undefined;
@@ -1976,6 +1979,15 @@ export const layerQueryRunner: Layer.Layer<
         const releaseAgent = portDiscovery.trackAgent();
         child.once("exit", releaseAgent);
         child.on("error", releaseAgent);
+        // An off-thread spawn's child may not expose a pid; then nothing is claimed.
+        const pid: unknown = Reflect.get(child, "pid");
+        const releaseOwner = processOwners.claim(typeof pid === "number" ? pid : undefined, {
+          kind: "agent",
+          threadId: input.threadId,
+          provider: "claude",
+        });
+        child.once("exit", releaseOwner);
+        child.on("error", releaseOwner);
         processExited = child.exitCode !== null || child.signalCode != null;
         processExit = new Promise<void>((resolve) => {
           if (processExited) resolve();

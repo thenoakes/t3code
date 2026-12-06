@@ -22050,5 +22050,22 @@
   "8608ec5b6db0a065": [["remoteBranch"], " と同期済み"],
   "23d4f128be98b54f": "コミット日時",
   "cb2a1dd90ee1753a": "マージを展開",
-  "dbb028fb267225df": "マージを折りたたむ"
+  "dbb028fb267225df": "マージを折りたたむ",
+  "949acd570d5a49dc": "Main window",
+  "dda90c265a250aee": [["provider"], " (shared)"],
+  "6586562bdb0a4d0e": "Serves several threads",
+  "130bfebf7b9bb95b": "Browser tab",
+  "27dc673c4b2d7e4c": "Server, windows and helpers",
+  "6490ae634431b71c": ["Started by ", ["product"]],
+  "58d46be99e5b4f9e": ["and ", { "i": 1, "v": "v" }, " smaller processes"],
+  "fdaf1d1de0dbf627": "Critical",
+  "fcc403b62c7d38ff": "Elevated",
+  "e2c861ad176aadec": "Normal",
+  "a2e6b6c07f827b70": "RAM",
+  "2af555dd0552a51b": [["percent"], "% of ", ["total"]],
+  "52c931a177c5ec54": "Pressure",
+  "29918fb389458519": "Swap",
+  "a309d533bcc3f0ae": "Measure",
+  "32a636c345db305d": "Footprint",
+  "31c57b05258896af": "Resident"
 }

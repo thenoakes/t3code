@@ -57,6 +57,7 @@ import {
 } from "@t3tools/contracts";
 import { imageMimeTypeFromBytes } from "@t3tools/shared/image";
 import { SKILL_MENTION_PATTERN } from "@t3tools/shared/composerInlineTokens";
+import * as ProcessOwners from "../../resourceTelemetry/ProcessOwners.ts";
 import { AgentScope } from "@t3tools/shared/AgentScope";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
@@ -2147,6 +2148,18 @@ export const layerAppServerClientFactory: Layer.Layer<
         // Its shells carry each thread's T3CODE_THREAD_ID, so port discovery reads listeners' threads.
         yield* Effect.acquireRelease(Effect.sync(portDiscovery.trackAgent), (release) =>
           Effect.sync(release),
+        );
+        // Fork: the memory indicator attributes the app-server and its children to this thread.
+        const processOwners = yield* ProcessOwners.ProcessOwners;
+        yield* Effect.acquireRelease(
+          Effect.sync(() =>
+            processOwners.claim(handle.pid, {
+              kind: "agent",
+              threadId: input.threadId,
+              provider: "codex",
+            }),
+          ),
+          (release) => Effect.sync(release),
         );
         const protocolLogger = makeCodexAppServerProtocolLogger({
           nativeEventLogger,

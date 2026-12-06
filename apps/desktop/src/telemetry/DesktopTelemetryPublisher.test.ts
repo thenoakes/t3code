@@ -20,6 +20,7 @@ import * as ElectronPowerMonitor from "../electron/ElectronPowerMonitor.ts";
 import * as DesktopTelemetryPublisher from "./DesktopTelemetryPublisher.ts";
 import * as DesktopRendererHistory from "./DesktopRendererHistory.ts";
 import * as DesktopShellEnvironment from "../shell/DesktopShellEnvironment.ts";
+import * as PreviewManager from "../preview/Manager.ts";
 
 const layerHistory = Layer.succeed(DesktopRendererHistory.DesktopRendererHistory, {
   register: () => Effect.void,
@@ -122,6 +123,58 @@ describe("DesktopTelemetryPublisher", () => {
 
         assert.isDefined(closeFiber.pollUnsafe());
       }),
+  );
+});
+
+describe("DesktopTelemetryPublisher renderer surfaces", () => {
+  it.effect("names the renderer behind each surface in every sample", () =>
+    Effect.gen(function* () {
+      const layer = DesktopTelemetryPublisher.layer.pipe(
+        Layer.provide(
+          Layer.mergeAll(
+            layerElectronApp([]),
+            Layer.succeed(
+              ElectronPowerMonitor.ElectronPowerMonitor,
+              ElectronPowerMonitor.ElectronPowerMonitor.of({
+                isOnBatteryPower: Effect.succeed(false),
+                getSystemIdleTime: Effect.succeed(0),
+                getSystemIdleState: () => Effect.succeed("active"),
+                getCurrentThermalState: Effect.succeed("nominal"),
+                onSimpleEvent: () => Effect.void,
+                onThermalStateChange: () => Effect.void,
+                onSpeedLimitChange: () => Effect.void,
+              }),
+            ),
+            layerHistory,
+            Layer.succeed(DesktopShellEnvironment.DesktopShellEnvironment, {
+              installIntoProcess: Effect.succeed(true),
+              awaitDiscovery: Effect.succeed(true),
+              awaitUserShellDiscovery: Effect.succeed(true),
+              discoveryFinished: Effect.succeed(true),
+              updates: Stream.empty,
+            }),
+            Layer.mock(PreviewManager.PreviewManager)({
+              isBrowserPartition: () => false,
+              rendererSurfaces: Effect.succeed([
+                { kind: "main-window", pid: 41 },
+                { kind: "preview-tab", pid: 42, tabId: "tab-1", threadId: "thread-1" },
+              ]),
+            }),
+          ),
+        ),
+      );
+      yield* Effect.gen(function* () {
+        const publisher = yield* DesktopTelemetryPublisher.DesktopTelemetryPublisher;
+        const wanted = yield* publisher.changes.pipe(Stream.runHead);
+        assert.isTrue(Option.isSome(wanted));
+        if (Option.isSome(wanted)) {
+          assert.deepStrictEqual(wanted.value.rendererSurfaces, [
+            { kind: "main-window", pid: 41 },
+            { kind: "preview-tab", pid: 42, tabId: "tab-1", threadId: "thread-1" },
+          ]);
+        }
+      }).pipe(Effect.provide(layer));
+    }),
   );
 });
 

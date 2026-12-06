@@ -140,7 +140,29 @@ What the code alone does not explain:
 Not built yet: per-project server settings, and showing a server's status (starting, loading,
 failed) in the panes that use it.
 
-## Theme
+## Memory indicator
+
+The figure in the sidebar footer is how much memory Nexus and everything it started are using on
+this machine, with a dot that follows macOS's own memory pressure level. Its popover lists each
+owner, largest first: each thread's agent, each terminal, each browser tab, the app itself, and
+process trees the server started that nothing claimed. Agents offer Stop (upstream's force stop,
+which ends the agent's process) and terminals and tabs offer Close, through upstream's own actions.
+
+What the code alone does not explain:
+
+- Upstream ties processes to threads only on Linux, through each agent's control group. Nexus
+  keeps a process-owner registry (`apps/server/src/resourceTelemetry/ProcessOwners.ts`) that the
+  Claude adapter, the Codex app-server and the terminal manager claim pids in as they spawn.
+  `buildMemoryReport` gives every other process to its nearest claimed ancestor.
+- The report samples every 30 seconds, only while a client shows the figure, with a one-off
+  `refresh`. The live telemetry stream behind the diagnostics page samples every second and is
+  too heavy to keep on for a sidebar figure.
+- Memory is macOS's physical footprint, as Activity Monitor shows, read by the resource monitor
+  (`native/resource-monitor`). The server prefers a release build of the monitor over a debug
+  one, so after changing it, rebuild with `cargo build --release` or a stale build stays in use.
+- The desktop app names the renderer behind the main window and each tab in every telemetry
+  sample (`PreviewManager.rendererSurfaces`), so renderers are attributed without the
+  diagnostics page open.
 
 `packages/shared/src/forkTheme.ts` is the Nexus theme (dark plum, magenta accent, orange send
 button, gold search highlights, with a light variant). It leads the built-in themes

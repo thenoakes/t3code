@@ -24,6 +24,7 @@ import * as Stream from "effect/Stream";
 import * as DesktopTelemetryReceiver from "./DesktopTelemetryReceiver.ts";
 import {
   emptyTelemetryCounters,
+  hostMemorySnapshot,
   mergeProcesses,
   type ProcessState,
   type TelemetryCounters,
@@ -309,6 +310,13 @@ export const make = Effect.fn("resourceTelemetry.resourceTelemetry.make")(functi
             desktop: desktopHealth,
             nativeSnapshot,
           }),
+          // Fork: host memory, for the memory indicator.
+          ...Option.match(
+            Option.flatMap(nativeSnapshot, (native) =>
+              Option.fromUndefinedOr(hostMemorySnapshot(native.hostMemory)),
+            ),
+            { onNone: () => ({}), onSome: (hostMemory) => ({ hostMemory }) },
+          ),
         };
         yield* Ref.set(state, {
           nativeSnapshot,

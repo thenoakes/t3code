@@ -191,10 +191,20 @@ export const ResourceMonitorProcessSample = Schema.Struct({
   cpuPercent: Schema.Number,
   cpuTimeMs: NonNegativeInt,
   residentBytes: NonNegativeInt,
+  /** Fork: macOS physical footprint, as Activity Monitor shows; absent elsewhere and from older monitors. */
+  footprintBytes: Schema.optionalKey(NonNegativeInt),
   virtualBytes: NonNegativeInt,
   ioReadBytes: NonNegativeInt,
   ioWriteBytes: NonNegativeInt,
   ioSemantics: Schema.Literals(["storage", "all-io"]),
+});
+// Fork: the host's memory, read with each snapshot.
+export const ResourceMonitorHostMemory = Schema.Struct({
+  totalBytes: NonNegativeInt,
+  swapTotalBytes: NonNegativeInt,
+  swapUsedBytes: NonNegativeInt,
+  /** macOS `kern.memorystatus_vm_pressure_level`: 1 normal, 2 warning, 4 critical. */
+  pressureLevel: Schema.optionalKey(NonNegativeInt),
 });
 export type ResourceMonitorProcessSample = typeof ResourceMonitorProcessSample.Type;
 
@@ -302,6 +312,8 @@ export const ResourceMonitorSnapshotEvent = Schema.Struct({
   requestId: Schema.optionalKey(TrimmedNonEmptyString),
   externalProcesses: Schema.optionalKey(Schema.Array(ResourceMonitorExternalProcess)),
   processes: Schema.Array(ResourceMonitorProcessSample),
+  /** Fork: absent from older monitors. */
+  hostMemory: Schema.optionalKey(ResourceMonitorHostMemory),
 });
 export type ResourceMonitorSnapshotEvent = typeof ResourceMonitorSnapshotEvent.Type;
 
@@ -391,6 +403,19 @@ const DesktopHostPowerSnapshot = Schema.Struct({
   updatedAt: Schema.DateTimeUtcFromString,
 });
 
+/** Fork: what an Electron renderer process shows, so its memory can be attributed. */
+export const DesktopRendererSurface = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("main-window"), pid: PositiveInt }),
+  Schema.Struct({
+    kind: Schema.Literal("preview-tab"),
+    pid: PositiveInt,
+    tabId: TrimmedNonEmptyString,
+    /** Set for a tab the server opened for a thread. */
+    threadId: Schema.optionalKey(TrimmedNonEmptyString),
+  }),
+]);
+export type DesktopRendererSurface = typeof DesktopRendererSurface.Type;
+
 export const DesktopHostTelemetrySnapshot = Schema.Struct({
   version: Schema.Literal(1),
   type: Schema.Literal("desktopTelemetry"),
@@ -400,6 +425,8 @@ export const DesktopHostTelemetrySnapshot = Schema.Struct({
   power: DesktopHostPowerSnapshot,
   speedLimitPercent: Schema.OptionFromNullOr(Schema.Number),
   electronProcesses: Schema.Array(DesktopElectronProcessMetric),
+  /** Fork: sent with every sample; absent from older desktop apps. */
+  rendererSurfaces: Schema.optionalKey(Schema.Array(DesktopRendererSurface)),
 });
 export type DesktopHostTelemetrySnapshot = typeof DesktopHostTelemetrySnapshot.Type;
 
@@ -556,6 +583,8 @@ export const ResourceTelemetryProcess = Schema.Struct({
   cpuTimeMs: NonNegativeInt,
   residentBytes: NonNegativeInt,
   peakResidentBytes: NonNegativeInt,
+  /** Fork: macOS physical footprint; absent where the monitor can't read it. */
+  footprintBytes: Schema.optionalKey(NonNegativeInt),
   virtualBytes: NonNegativeInt,
   ioReadBytes: NonNegativeInt,
   ioWriteBytes: NonNegativeInt,
@@ -628,6 +657,19 @@ export const ResourceAttributionSnapshot = Schema.Struct({
 });
 export type ResourceAttributionSnapshot = typeof ResourceAttributionSnapshot.Type;
 
+/** Fork: the host's memory, as macOS reports its own pressure. */
+export const HostMemoryPressure = Schema.Literals(["normal", "warning", "critical"]);
+export type HostMemoryPressure = typeof HostMemoryPressure.Type;
+
+export const HostMemorySnapshot = Schema.Struct({
+  totalBytes: NonNegativeInt,
+  swapTotalBytes: NonNegativeInt,
+  swapUsedBytes: NonNegativeInt,
+  /** Null where the OS doesn't report a pressure level, as off macOS. */
+  pressure: Schema.NullOr(HostMemoryPressure),
+});
+export type HostMemorySnapshot = typeof HostMemorySnapshot.Type;
+
 export const ResourceTelemetrySnapshot = Schema.Struct({
   readAt: Schema.DateTimeUtc,
   sampleIntervalMs: NonNegativeInt,
@@ -637,6 +679,8 @@ export const ResourceTelemetrySnapshot = Schema.Struct({
   speedLimitPercent: Schema.Option(Schema.Number),
   attribution: ResourceAttributionSnapshot,
   health: ResourceTelemetryHealth,
+  /** Fork: absent until the native monitor reports it. */
+  hostMemory: Schema.optionalKey(HostMemorySnapshot),
 });
 export type ResourceTelemetrySnapshot = typeof ResourceTelemetrySnapshot.Type;
 

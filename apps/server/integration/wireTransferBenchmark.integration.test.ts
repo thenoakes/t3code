@@ -113,6 +113,7 @@ import * as RemoteOpenTargets from "../src/environment/RemoteOpenTargets.ts";
 import * as ServerEnvironment from "../src/environment/ServerEnvironment.ts";
 import * as EnvironmentTheme from "../src/environmentTheme.ts";
 import * as LanguageServerManager from "../src/languageServer/LanguageServerManager.ts";
+import * as MemoryReports from "../src/resourceTelemetry/MemoryReports.ts";
 import { eventStreamResponse } from "../src/eventStreamResponse.ts";
 import * as FeedbackStore from "../src/feedback/FeedbackStore.ts";
 import * as GitWorkflowService from "../src/git/GitWorkflowService.ts";
@@ -1314,6 +1315,8 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(DocumentText.DocumentText)({}),
         // Fork: Nexus code navigation's language servers.
         Layer.mock(LanguageServerManager.LanguageServerManager)({}),
+        // Fork: the memory indicator's report.
+        Layer.mock(MemoryReports.MemoryReports)({}),
         Layer.mock(ServerSecretStore.ServerSecretStore)({}),
         Layer.mock(SecretCheck.SecretCheck)({}),
         Layer.mock(WorkspacePaths.WorkspacePaths)({}),

@@ -1,6 +1,8 @@
 import type {
   DesktopElectronProcessMetric,
   DesktopHostTelemetrySnapshot,
+  HostMemoryPressure,
+  HostMemorySnapshot,
   ResourceMonitorProcessSample,
   ResourceMonitorSnapshotEvent,
   ResourceTelemetryAggregate,
@@ -560,6 +562,8 @@ export function mergeProcesses(input: MergeProcessesInput): MergeProcessesResult
       cpuPercent: finiteNonNegative(cpuPercent),
       cpuTimeMs: process.cpuTimeMs,
       residentBytes: process.residentBytes,
+      // Fork: macOS physical footprint, for the memory indicator.
+      ...(process.footprintBytes === undefined ? {} : { footprintBytes: process.footprintBytes }),
       peakResidentBytes: Math.max(
         process.residentBytes,
         electronMetric?.peakWorkingSetBytes ?? 0,
@@ -630,5 +634,27 @@ export function mergeProcesses(input: MergeProcessesInput): MergeProcessesResult
       allT3: aggregate(ordered, counters.allT3),
     },
     deltas: processDeltas,
+  };
+}
+
+const MEMORY_PRESSURE_LEVELS: Record<number, HostMemoryPressure> = {
+  1: "normal",
+  2: "warning",
+  4: "critical",
+};
+
+/** Fork: the monitor's host memory block, with macOS's pressure level named. */
+export function hostMemorySnapshot(
+  memory: ResourceMonitorSnapshotEvent["hostMemory"],
+): HostMemorySnapshot | undefined {
+  if (memory === undefined) return undefined;
+  return {
+    totalBytes: memory.totalBytes,
+    swapTotalBytes: memory.swapTotalBytes,
+    swapUsedBytes: memory.swapUsedBytes,
+    pressure:
+      memory.pressureLevel === undefined
+        ? null
+        : (MEMORY_PRESSURE_LEVELS[memory.pressureLevel] ?? null),
   };
 }

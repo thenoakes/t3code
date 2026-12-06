@@ -8,6 +8,7 @@ import {
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
 } from "@t3tools/contracts";
 import type {
+  DesktopRendererSurface,
   DesktopPreviewAnnotationTheme,
   DesktopPreviewAnnotationVoiceConfig,
   DesktopPreviewAnnotationVoiceState,
@@ -3918,6 +3919,33 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
     setCaptureDrawn,
     setColorScheme,
     setMainWindow,
+    // Fork: which renderer process backs the main window and each tab, for the memory indicator.
+    rendererSurfaces: Effect.gen(function* () {
+      const surfaces: Array<DesktopRendererSurface> = [];
+      const processOf = (id: number | null | undefined) => {
+        const contents = id == null ? undefined : webContents.fromId(id);
+        const pid =
+          contents === undefined || contents.isDestroyed() ? 0 : contents.getOSProcessId();
+        return pid > 0 ? pid : undefined;
+      };
+      const mainWindow = yield* Ref.get(mainWindowRef);
+      const mainPid =
+        Option.isSome(mainWindow) && !mainWindow.value.isDestroyed()
+          ? processOf(mainWindow.value.webContents.id)
+          : undefined;
+      if (mainPid !== undefined) surfaces.push({ kind: "main-window", pid: mainPid });
+      for (const tab of (yield* SynchronizedRef.get(tabsRef)).values()) {
+        const pid = processOf(tab.webContentsId);
+        if (pid === undefined) continue;
+        surfaces.push({
+          kind: "preview-tab",
+          pid,
+          tabId: tab.tabId,
+          ...(tab.serverTab ? { threadId: tab.serverTab.threadId } : {}),
+        });
+      }
+      return surfaces;
+    }),
     setForwardedShortcuts: (shortcuts: ReadonlyArray<PreviewForwardedShortcut>) =>
       Effect.sync(() => {
         forwardedShortcuts = shortcuts;
@@ -4104,6 +4132,8 @@ export class PreviewManager extends Context.Service<
   PreviewManager,
   {
     readonly setMainWindow: (window: BrowserWindow) => Effect.Effect<void, PreviewManagerError>;
+    /** Fork: the renderer process behind the main window and each tab. */
+    readonly rendererSurfaces: Effect.Effect<ReadonlyArray<DesktopRendererSurface>>;
     readonly setForwardedShortcuts: (
       shortcuts: ReadonlyArray<PreviewForwardedShortcut>,
     ) => Effect.Effect<void>;
@@ -4281,6 +4311,7 @@ export const make = Effect.gen(function* PreviewManagerMake() {
 
   return PreviewManager.of({
     setMainWindow: operations.setMainWindow,
+    rendererSurfaces: operations.rendererSurfaces,
     setForwardedShortcuts: operations.setForwardedShortcuts,
     getBrowserSession: Effect.fn("PreviewManager.getBrowserSession")(
       function* (scope, persistent, namespace) {

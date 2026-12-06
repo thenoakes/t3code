@@ -196,6 +196,7 @@ import * as StorageCleanup from "./storageCleanup.ts";
 import * as DatabaseStorage from "./persistence/DatabaseStorage.ts";
 import * as TerminalManager from "./terminal/Manager.ts";
 import * as LanguageServerManager from "./languageServer/LanguageServerManager.ts";
+import * as MemoryReports from "./resourceTelemetry/MemoryReports.ts";
 import * as ThreadLaunchService from "./orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadSearch from "./orchestration-v2/ThreadSearch.ts";
 import * as UsageLimitSources from "./usage/UsageLimitSources.ts";
@@ -1694,6 +1695,8 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(TerminalManager.TerminalManager)({}),
   // Fork: Nexus code navigation.
   Layer.mock(LanguageServerManager.LanguageServerManager)({}),
+  // Fork: the memory indicator's report.
+  Layer.mock(MemoryReports.MemoryReports)({}),
   Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
   Layer.mock(ThreadManagement.ThreadManagementService)({}),
   Layer.mock(ThreadSearch.ThreadSearch)({}),

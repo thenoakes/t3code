@@ -178,6 +178,10 @@ struct ProcessSample {
     cpu_percent: f32,
     cpu_time_ms: u64,
     resident_bytes: u64,
+    /// Fork: macOS physical footprint, as Activity Monitor's Memory column: resident, compressed
+    /// and swapped-out pages the process owns. None elsewhere.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    footprint_bytes: Option<u64>,
     virtual_bytes: u64,
     io_read_bytes: u64,
     io_write_bytes: u64,
@@ -311,6 +315,20 @@ struct SnapshotEvent {
     request_id: Option<String>,
     external_processes: Vec<ExternalProcess>,
     processes: Vec<ProcessSample>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    host_memory: Option<HostMemory>,
+}
+
+// Fork: the host's memory, read with each snapshot.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct HostMemory {
+    total_bytes: u64,
+    swap_total_bytes: u64,
+    swap_used_bytes: u64,
+    /// macOS `kern.memorystatus_vm_pressure_level`: 1 normal, 2 warning, 4 critical.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pressure_level: Option<u32>,
 }
 
 impl SnapshotEvent {
@@ -776,6 +794,7 @@ impl Collector {
                     cpu_percent: process.cpu_usage(),
                     cpu_time_ms: process.accumulated_cpu_time(),
                     resident_bytes: details.memory(),
+                    footprint_bytes: physical_footprint(pid),
                     virtual_bytes: details.virtual_memory(),
                     io_read_bytes: disk_usage.total_read_bytes,
                     io_write_bytes: disk_usage.total_written_bytes,
@@ -786,6 +805,14 @@ impl Collector {
         drop(process_details);
         processes.sort_by_key(|process| process.pid);
         self.sequence = self.sequence.saturating_add(1);
+        // Fork: host memory for the memory indicator.
+        self.system.refresh_memory();
+        let host_memory = HostMemory {
+            total_bytes: self.system.total_memory(),
+            swap_total_bytes: self.system.total_swap(),
+            swap_used_bytes: self.system.used_swap(),
+            pressure_level: memory_pressure_level(),
+        };
 
         SnapshotEvent {
             version: PROTOCOL_VERSION,
@@ -802,6 +829,7 @@ impl Collector {
             request_id,
             external_processes,
             processes,
+            host_memory: Some(host_memory),
         }
     }
 }
@@ -1124,6 +1152,36 @@ fn memory_pressure_level() -> Option<u32> {
     None
 }
 
+/// Fork: `ri_phys_footprint` from `proc_pid_rusage(RUSAGE_INFO_V2)`. Only processes this user owns
+/// can be read, which covers everything T3 starts.
+#[cfg(target_os = "macos")]
+fn physical_footprint(pid: u32) -> Option<u64> {
+    use std::ffi::{c_int, c_void};
+    const RUSAGE_INFO_V2: c_int = 2;
+    // `struct rusage_info_v2`: a 16-byte uuid, then 18 u64 fields; `ri_phys_footprint` is the 8th.
+    #[repr(C)]
+    struct RusageInfoV2 {
+        uuid: [u8; 16],
+        fields: [u64; 18],
+    }
+    unsafe extern "C" {
+        fn proc_pid_rusage(pid: c_int, flavor: c_int, buffer: *mut c_void) -> c_int;
+    }
+    let mut info = RusageInfoV2 {
+        uuid: [0; 16],
+        fields: [0; 18],
+    };
+    let pid = c_int::try_from(pid).ok()?;
+    // SAFETY: `info` matches the layout of `rusage_info_v2`, which this flavor writes.
+    let status = unsafe { proc_pid_rusage(pid, RUSAGE_INFO_V2, (&raw mut info).cast()) };
+    (status == 0).then_some(info.fields[7])
+}
+
+#[cfg(not(target_os = "macos"))]
+fn physical_footprint(_pid: u32) -> Option<u64> {
+    None
+}
+
 fn write_event<T: Serialize>(writer: &mut impl Write, event: &T) -> io::Result<()> {
     serde_json::to_writer(&mut *writer, event)?;
     writer.write_all(b"\n")?;
@@ -1417,6 +1475,18 @@ mod tests {
     }
 
     #[test]
+    fn reads_the_physical_footprint_only_on_macos() {
+        let footprint = physical_footprint(std::process::id());
+        if cfg!(target_os = "macos") {
+            assert!(matches!(footprint, Some(bytes) if bytes > 0));
+            // A pid that cannot exist is unreadable rather than zero.
+            assert_eq!(physical_footprint(u32::MAX >> 1), None);
+        } else {
+            assert_eq!(footprint, None);
+        }
+    }
+
+    #[test]
     fn selects_roots_and_all_descendants() {
         let rows = vec![
             (10, 1, 1_000),
@@ -1692,6 +1762,7 @@ mod tests {
                     start_time_ms: Some(1_000),
                 }],
                 processes: Vec::new(),
+                host_memory: None,
             });
         }
 
@@ -1730,6 +1801,7 @@ mod tests {
             request_id: None,
             external_processes: Vec::new(),
             processes: Vec::new(),
+            host_memory: None,
         };
         history.record(&snapshot);
 
@@ -1763,6 +1835,7 @@ mod tests {
             cpu_percent: 0.0,
             cpu_time_ms: 0,
             resident_bytes: 0,
+            footprint_bytes: None,
             virtual_bytes: 0,
             io_read_bytes: 0,
             io_write_bytes: 0,
@@ -1788,6 +1861,7 @@ mod tests {
                         start_time_ms: sequence * 1_000,
                         ..process.clone()
                     }],
+                    host_memory: None,
                 },
                 3,
                 3,
@@ -1824,6 +1898,7 @@ mod tests {
             request_id: None,
             external_processes,
             processes: Vec::new(),
+            host_memory: None,
         };
         let snapshot_bytes = snapshot.estimated_history_bytes();
         let snapshot_entries = snapshot.retained_entry_count();

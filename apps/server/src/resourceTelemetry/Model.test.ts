@@ -8,7 +8,12 @@ import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 
-import { emptyTelemetryCounters, mergeProcesses, type MergeProcessesResult } from "./Model.ts";
+import {
+  emptyTelemetryCounters,
+  hostMemorySnapshot,
+  mergeProcesses,
+  type MergeProcessesResult,
+} from "./Model.ts";
 
 const SERVER_PID = 100;
 const BASE_TIME_MS = DateTime.toEpochMillis(DateTime.makeUnsafe("2026-06-17T12:00:00.000Z"));
@@ -288,5 +293,31 @@ describe("resource telemetry process model", () => {
     expect(second.groups.backend.cpuTimeMs).toBe(250);
     expect(second.groups.backend.ioReadBytes).toBe(2_000);
     expect(second.groups.backend.ioWriteBytes).toBe(3_000);
+  });
+
+  it("carries the footprint only where the monitor read one", () => {
+    const result = merge({
+      native: nativeSnapshot(BASE_TIME_MS, [
+        processSample({ pid: SERVER_PID, ppid: 1, startTimeMs: 1_000, footprintBytes: 4_096 }),
+        processSample({ pid: 200, ppid: SERVER_PID, startTimeMs: 2_000 }),
+      ]),
+    });
+    const byPid = new Map(result.processes.map((process) => [process.identity.pid, process]));
+    expect(byPid.get(SERVER_PID)?.footprintBytes).toBe(4_096);
+    expect(byPid.get(200)).not.toHaveProperty("footprintBytes");
+  });
+
+  it("names macOS's pressure levels and leaves the rest unknown", () => {
+    const memory = { totalBytes: 16, swapTotalBytes: 8, swapUsedBytes: 2 };
+    expect(hostMemorySnapshot(undefined)).toBeUndefined();
+    expect(hostMemorySnapshot({ ...memory, pressureLevel: 4 })).toEqual({
+      totalBytes: 16,
+      swapTotalBytes: 8,
+      swapUsedBytes: 2,
+      pressure: "critical",
+    });
+    expect(hostMemorySnapshot({ ...memory, pressureLevel: 2 })?.pressure).toBe("warning");
+    expect(hostMemorySnapshot(memory)?.pressure).toBeNull();
+    expect(hostMemorySnapshot({ ...memory, pressureLevel: 3 })?.pressure).toBeNull();
   });
 });

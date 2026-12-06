@@ -43,10 +43,12 @@ import {
   ClaudeSettings,
   CodexSettings,
   ProviderInstanceId,
+  ThreadId,
 } from "@t3tools/contracts";
 import { makeKeyedCoalescingWorker } from "@t3tools/shared/KeyedCoalescingWorker";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { AgentScope } from "@t3tools/shared/AgentScope";
+import * as ProcessOwners from "../resourceTelemetry/ProcessOwners.ts";
 import { stripAppImageRuntimeEnv } from "@t3tools/shared/appImageRuntimeEnv";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { SpawnExecutableResolution, mergePathEntries } from "@t3tools/shared/shell";
@@ -2107,6 +2109,8 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
   const platform = yield* HostProcess.Platform;
   const architecture = yield* HostProcess.Architecture;
   const agentScope = yield* AgentScope;
+  // Fork: claims terminal shells for the memory indicator.
+  const processOwners = yield* ProcessOwners.ProcessOwners;
   const resolveExecutable = yield* SpawnExecutableResolution;
   // Inherit the full environment minus createTerminalSpawnEnv's blocklist; allowlists silently drop user tooling variables.
   const baseEnv = options.env ?? process.env;
@@ -3399,6 +3403,8 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
     });
 
     let ptyProcess: PtyAdapter.PtyProcess | null = null;
+    // Fork: the memory indicator's claim on the shell, released when it exits or fails to start.
+    let releaseOwner = () => {};
     let startedShell: string | null = null;
 
     const startResult = yield* Effect.result(
@@ -3461,6 +3467,11 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
             startedShell = spawnResult.shellLabel;
 
             const processPid = ptyProcess.pid;
+            releaseOwner = processOwners.claim(processPid, {
+              kind: "terminal",
+              threadId: ThreadId.make(session.threadId),
+              terminalId: session.terminalId,
+            });
             let eventsActivated = false;
 
             let eventStamp: ReturnType<typeof advanceEventSequence> = {
@@ -3480,6 +3491,7 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
                 if (eventsActivated) runFork(drainProcessEvents(session, processPid));
               });
               session.unsubscribeExit = spawnResult.process.onExit((event) => {
+                releaseOwner();
                 if (!enqueueProcessEvent(session, processPid, { type: "exit", event })) {
                   return;
                 }
@@ -3516,6 +3528,7 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
       if (ptyProcess) {
         yield* startKillEscalation(ptyProcess, session.threadId, session.terminalId);
       }
+      releaseOwner();
 
       yield* modifyManagerState((state) => {
         cleanupProcessHandles(session);

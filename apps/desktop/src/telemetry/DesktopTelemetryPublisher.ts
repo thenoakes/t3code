@@ -25,6 +25,7 @@ import * as ElectronApp from "../electron/ElectronApp.ts";
 import * as ElectronPowerMonitor from "../electron/ElectronPowerMonitor.ts";
 import * as DesktopRendererHistory from "./DesktopRendererHistory.ts";
 import * as DesktopShellEnvironment from "../shell/DesktopShellEnvironment.ts";
+import * as PreviewManager from "../preview/Manager.ts";
 
 const LIVE_SAMPLE_INTERVAL = Duration.seconds(1);
 const BATTERY_SAMPLE_INTERVAL = Duration.seconds(5);
@@ -148,6 +149,8 @@ export const make = Effect.fn("desktop.telemetryPublisher.make")(function* () {
   const powerMonitor = yield* ElectronPowerMonitor.ElectronPowerMonitor;
   const rendererHistory = yield* DesktopRendererHistory.DesktopRendererHistory;
   const shellEnvironment = yield* DesktopShellEnvironment.DesktopShellEnvironment;
+  // Fork: renderer surfaces for the memory indicator; absent where previews aren't wired.
+  const previewManager = yield* Effect.serviceOption(PreviewManager.PreviewManager);
   yield* electronApp.whenReady;
 
   const initialPowerState: PowerState = {
@@ -220,6 +223,11 @@ export const make = Effect.fn("desktop.telemetryPublisher.make")(function* () {
         );
         // One Electron sampler preserves the shared CPU measurement interval.
         yield* rendererHistory.recordMetrics(metrics);
+        // A handful of entries, so every sample carries them; the memory indicator samples without
+        // diagnostics demand.
+        const rendererSurfaces = Option.isSome(previewManager)
+          ? yield* previewManager.value.rendererSurfaces
+          : undefined;
         const polledLocked =
           systemIdleState === "unknown"
             ? currentPower.locked
@@ -288,6 +296,7 @@ export const make = Effect.fn("desktop.telemetryPublisher.make")(function* () {
             workingSetBytes: Math.max(0, Math.round(metric.memory.workingSetSize * 1024)),
             peakWorkingSetBytes: Math.max(0, Math.round(metric.memory.peakWorkingSetSize * 1024)),
           })),
+          ...(rendererSurfaces === undefined ? {} : { rendererSurfaces }),
         };
 
         yield* Ref.set(latest, Option.some(snapshot));

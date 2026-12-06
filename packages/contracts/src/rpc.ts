@@ -365,6 +365,8 @@ import {
   LanguageServerLocations,
   LanguageServerQueryInput,
 } from "./languageServer.ts";
+// Fork: the memory indicator.
+import { MemoryReport } from "./forkMemoryReport.ts";
 import {
   DiscoveredLocalServerList,
   ConfiguredLocalServerUrls,
@@ -807,6 +809,8 @@ export const WS_METHODS = {
   subscribeServerLifecycle: "subscribeServerLifecycle",
   subscribeAuthAccess: "subscribeAuthAccess",
   subscribeResourceTelemetry: "subscribeResourceTelemetry",
+  // Fork: the memory indicator.
+  subscribeMemoryReport: "subscribeMemoryReport",
 } as const;
 
 const WsServerUpsertKeybindingRpc = Rpc.make(WS_METHODS.serverUpsertKeybinding, {
@@ -2728,6 +2732,14 @@ const WsSubscribeResourceTelemetryRpc = Rpc.make(WS_METHODS.subscribeResourceTel
   stream: true,
 });
 
+// Fork: what is using memory, every 30 seconds while subscribed.
+const WsSubscribeMemoryReportRpc = Rpc.make(WS_METHODS.subscribeMemoryReport, {
+  payload: Schema.Struct({}),
+  success: MemoryReport,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
 export class RpcScopeAuthorization extends RpcMiddleware.Service<RpcScopeAuthorization>()(
   "t3/contracts/RpcScopeAuthorization",
   { error: EnvironmentAuthorizationError },
@@ -2990,6 +3002,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsSubscribeServerLifecycleRpc,
   WsSubscribeAuthAccessRpc,
   WsSubscribeResourceTelemetryRpc,
+  WsSubscribeMemoryReportRpc,
   WsOrchestrationV2DispatchCommandRpc,
   WsOrchestrationV2GetWorkflowScriptRpc,
   WsOrchestrationV2GetNativeChildWorkRpc,

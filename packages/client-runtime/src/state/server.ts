@@ -2258,6 +2258,12 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.subscribeResourceTelemetry,
       idleTtlMs: 0,
     }),
+    // Fork: the memory indicator; subscribed only while it is mounted.
+    memoryReport: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:server:memory-report",
+      tag: WS_METHODS.subscribeMemoryReport,
+      idleTtlMs: 0,
+    }),
     resourceTelemetryHistory: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:server:resource-telemetry-history",
       tag: WS_METHODS.serverGetResourceTelemetryHistory,
