@@ -11,7 +11,9 @@ import {
 } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
 import {
+  CheckIcon,
   ChevronDownIcon,
+  CopyIcon,
   ExternalLinkIcon,
   PlayIcon,
   RotateCwIcon,
@@ -24,6 +26,7 @@ import { useState } from "react";
 import { toastManager } from "../ui/toast";
 
 import { useOpenLink } from "~/browser/useOpenLink";
+import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { isElectron } from "~/env";
 import { cn } from "~/lib/utils";
 import { localEnvironmentIdAtom } from "~/state/primaryEnvironment";
@@ -386,6 +389,9 @@ function HubRowItem(props: {
   const gt = useGT();
   const { row } = props;
   const { server } = row;
+  const { copyToClipboard, isCopied } = useCopyToClipboard({
+    onError: () => toastManager.add({ type: "error", title: gt`Could not copy the address.` }),
+  });
   return (
     <li className="px-3 py-2">
       <div className="flex items-center gap-2">
@@ -401,6 +407,12 @@ function HubRowItem(props: {
             onClick={props.onOpen}
           >
             <ExternalLinkIcon className="size-3.5" />
+          </RowAction>
+          <RowAction
+            label={isCopied ? gt`Copied` : gt`Copy address`}
+            onClick={() => copyToClipboard(server.url, undefined)}
+          >
+            {isCopied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
           </RowAction>
           {server.identity ? (
             <RowAction
