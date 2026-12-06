@@ -341,6 +341,11 @@ import {
   TerminalWriteInput,
 } from "./terminal.ts";
 import {
+  LanguageServerError,
+  LanguageServerLocations,
+  LanguageServerQueryInput,
+} from "./languageServer.ts";
+import {
   DiscoveredLocalServerList,
   ConfiguredLocalServerUrls,
   HtmlPreviewTheme,
@@ -573,6 +578,10 @@ export const WS_METHODS = {
   reviewGetBranchCommits: "review.getBranchCommits",
   reviewGetDiffPreview: "review.getDiffPreview",
   reviewGetDiffFileContents: "review.getDiffFileContents",
+
+  // Fork: Nexus code navigation.
+  languageServerDefinition: "languageServer.definition",
+  languageServerReferences: "languageServer.references",
 
   terminalOpen: "terminal.open",
   terminalAttach: "terminal.attach",
@@ -2058,6 +2067,19 @@ const WsReviewGetDiffFileContentsRpc = Rpc.make(WS_METHODS.reviewGetDiffFileCont
   error: Schema.Union([ReviewDiffPreviewError, EnvironmentAuthorizationError]),
 });
 
+// Fork: Nexus code navigation.
+const WsLanguageServerDefinitionRpc = Rpc.make(WS_METHODS.languageServerDefinition, {
+  payload: LanguageServerQueryInput,
+  success: LanguageServerLocations,
+  error: Schema.Union([LanguageServerError, EnvironmentAuthorizationError]),
+});
+
+const WsLanguageServerReferencesRpc = Rpc.make(WS_METHODS.languageServerReferences, {
+  payload: LanguageServerQueryInput,
+  success: LanguageServerLocations,
+  error: Schema.Union([LanguageServerError, EnvironmentAuthorizationError]),
+});
+
 const WsTerminalOpenRpc = Rpc.make(WS_METHODS.terminalOpen, {
   payload: TerminalOpenInput,
   success: TerminalSessionSnapshot,
@@ -2815,6 +2837,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsReviewGetBranchCommitsRpc,
   WsReviewGetDiffPreviewRpc,
   WsReviewGetDiffFileContentsRpc,
+  WsLanguageServerDefinitionRpc,
+  WsLanguageServerReferencesRpc,
   WsTerminalOpenRpc,
   WsTerminalAttachRpc,
   WsTerminalObserveRpc,

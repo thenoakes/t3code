@@ -16,6 +16,7 @@ import { NumberField, NumberFieldGroup, NumberFieldInput } from "../ui/number-fi
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
 import { commitNumberFieldOnEnter } from "./commitNumberFieldOnEnter";
+import { CodeNavigationSettingsRow } from "./CodeNavigationSettings";
 import { ScopedSwitch } from "./ScopedSwitch";
 import {
   SettingResetButton,
@@ -48,6 +49,10 @@ export function LabsSettingsPanel() {
         <SimlockHostsRow />
         <FastWorktreeCheckoutRow />
         <AgentFeedbackRow />
+      </SettingsSection>
+      {/* Fork: Nexus code navigation. */}
+      <SettingsSection id="code-navigation" title={gt`Code navigation`}>
+        <CodeNavigationSettingsRow />
       </SettingsSection>
     </SettingsPageContainer>
   );

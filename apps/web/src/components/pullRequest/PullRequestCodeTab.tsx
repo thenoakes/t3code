@@ -161,6 +161,8 @@ import {
 
 import { changeRequestTermKind } from "./changeRequestTerm";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { useDiffCodeNavigation } from "../codeNavigation/useDiffCodeNavigation";
+import { useProject } from "~/state/entities";
 
 interface ReviewAnnotationGroup {
   readonly threads: ReadonlyArray<PullRequestReviewThread>;
@@ -697,6 +699,15 @@ function PullRequestCodeTab({
     reference,
     commit,
     cacheKey: `pull-request:${referenceKey}:${detail.updatedAt}:${commit ?? "all"}`,
+  });
+  // Fork: Nexus code navigation. Partial patches are looked up against the head's full files.
+  const project = useProject({ environmentId, projectId: detail.projectId });
+  const codeNavigation = useDiffCodeNavigation({
+    environmentId,
+    threadRef,
+    cwd: detail.workspaceRoot,
+    repositoryRoot: project?.repositoryIdentity?.rootPath,
+    loadDiffFiles,
   });
   const completionScope = pullRequestCompletionScope(detail, environmentId, reference);
   const hostReview = detail.capabilities.review;
@@ -1269,6 +1280,7 @@ function PullRequestCodeTab({
       );
       if (withheldFiles.size > 0) markCutLineNotes(fileContainer);
     },
+    ...codeNavigation.options,
     onItemCollapsedChange: (
       _item: CodeViewItem<ReviewAnnotationGroup>,
       nextItem: CodeViewItem<ReviewAnnotationGroup>,
@@ -2070,6 +2082,7 @@ function PullRequestCodeTab({
           onTouchStartCapture={codeViewReveal.cancel}
           onPointerDownCapture={codeViewReveal.cancel}
           onKeyDownCapture={codeViewReveal.cancel}
+          onContextMenuCapture={(event) => codeNavigation.onContextMenuCapture(event.nativeEvent)}
           // Headers live in shadow DOM; composedPath crosses that boundary.
           onClickCapture={(event) => {
             const composedPath = event.nativeEvent.composedPath?.() ?? [];

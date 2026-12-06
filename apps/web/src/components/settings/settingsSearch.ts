@@ -602,6 +602,18 @@ export const SETTINGS_SEARCH_ITEMS = [
     scope: "environment",
     searchTerms: [msg("beta tab autocomplete predict next message claude codex ghost text")],
   },
+  // Fork: Nexus code navigation.
+  {
+    id: "code-navigation",
+    title: msg("Language servers"),
+    to: "/settings/labs",
+    scope: "environment",
+    searchTerms: [
+      msg(
+        "code navigation lsp go to definition find references symbol typescript gopls rust python",
+      ),
+    ],
+  },
   {
     id: "simlock-hosts",
     title: msg("Simlock device hosts (alpha)"),

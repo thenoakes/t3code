@@ -619,6 +619,10 @@
       "types": "./src/mcpApps/host.ts",
       "default": "./src/mcpApps/host.ts"
     },
+    "./state/language-server": {
+      "types": "./src/state/languageServer.ts",
+      "default": "./src/state/languageServer.ts"
+    },
     "./state/mcp-apps": {
       "types": "./src/state/mcpApps.ts",
       "default": "./src/state/mcpApps.ts"

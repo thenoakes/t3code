@@ -92,6 +92,7 @@ import {
 import { useClientSettings, updateClientSettings } from "../hooks/useSettings";
 import { formatRelativeTimeLabel, formatShortTimestamp } from "../timestampFormat";
 import { DiffFileOpenButton } from "./DiffFileOpenButton";
+import { useDiffCodeNavigation } from "./codeNavigation/useDiffCodeNavigation";
 import { DiffFilePathCopyButton } from "./DiffFilePathCopyButton";
 import { DiffPanelLoadingState, DiffPanelShell, type DiffPanelMode } from "./DiffPanelShell";
 import { useDiffWorkerPool, useDiffWorkerPoolReady } from "./DiffWorkerPoolProvider";
@@ -1046,6 +1047,14 @@ export default function DiffPanel({
     });
   };
   const openDiffFileStable = useStableCallback(openDiffFile);
+  // Fork: Nexus code navigation.
+  const codeNavigation = useDiffCodeNavigation({
+    environmentId: activeThread?.environmentId ?? null,
+    threadRef: panelThreadRef,
+    cwd: activeCwd,
+    repositoryRoot: diffPathRepositoryRoot,
+    loadDiffFiles: currentLoadDiffFiles,
+  });
   const toggleDiffFileCollapsed = useStableCallback((fileKey: string) => {
     const file = renderableFileEntries.find((file) => file.fileKey === fileKey);
     if (lazySource && file) requestFile(resolveFileDiffPath(file.fileDiff));
@@ -1812,6 +1821,7 @@ export default function DiffPanel({
                     if (action) toggleDiffFileCollapsed(action.fileKey);
                   }}
                   onContextMenuCapture={(event) => {
+                    if (codeNavigation.onContextMenuCapture(event.nativeEvent)) return;
                     const composedPath = event.nativeEvent.composedPath?.() ?? [];
                     const title = composedPath.find(
                       (node): node is HTMLElement =>
@@ -1911,6 +1921,7 @@ export default function DiffPanel({
                       stickyHeaders: true,
                       onPostRender: flushCodeView,
                       ...(currentLoadDiffFiles ? { loadDiffFiles } : {}),
+                      ...codeNavigation.options,
                     }}
                   />
                 </div>

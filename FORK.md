@@ -98,6 +98,42 @@ the script.
 marks. The web app inlines them: `NexusWordmark` in the sidebar and standalone pages, and the X in
 upstream's `T3Wordmark`, so every place upstream shows its mark shows the figure.
 
+## Nexus settings
+
+A setting Nexus adds passes `nexus` to its `SettingsRow`, which shows the X figure beside the title
+with an "Added by Nexus" tooltip (`NexusSettingMark` in `apps/web/src/components/NexusMark.tsx`).
+Upstream's settings that Nexus only renames or rewords are not marked.
+
+## Code navigation
+
+Settings → Labs → Code navigation sets up language servers, globally for now. With one set up,
+Cmd-click (Ctrl-click) on a symbol in the Diff panel, the pull request Code tab or the File tab goes
+to its definition, right-click also finds references, and holding Cmd underlines a symbol once the
+server has found its definition. Agents in a thread get the same lookups through the
+`t3_code_lookup` MCP tool. The server side is `apps/server/src/languageServer/`, the wire contract
+`packages/contracts/src/languageServer.ts`, the client `apps/web/src/components/codeNavigation/`
+and the tool `apps/server/src/mcp/toolkits/codeNavigation/`. Edits to upstream files carry
+`Fork:` comments.
+
+What the code alone does not explain:
+
+- A project can be one folder of a monorepo while its diffs cover the whole repository. Files
+  outside the project folder are looked up with the repository root as the server's workspace.
+- Pull request patches are partial and the checkout may be on another branch, so lookups send
+  the head's full file, fetched with the Code tab's own loader. A file that can't be fetched is
+  not looked up rather than asked about the wrong text.
+- Results outside the workspace, such as `node_modules`, open read-only in the File tab by
+  absolute path, which upstream's File tab already supports. The pull requests page has no
+  thread and so no File tab; results there open in the preferred editor.
+- The TypeScript preset finds `tsserver` in the nearest `node_modules` up the tree, or the first
+  `tsserver` on PATH that resolves to a real install; version-manager shims (mise) don't.
+- The tool's text is counted in `apps/server/src/provider/agentContextBudget.json`. After an
+  upstream merge, re-measure it with `AgentContextBudget.test.ts` rather than taking upstream's
+  numbers. Its eval cases are `evals/mcp-tool-use/cases/code-navigation.ndjson`.
+
+Not built yet: per-project server settings, and showing a server's status (starting, loading,
+failed) in the panes that use it.
+
 ## Theme
 
 `packages/shared/src/forkTheme.ts` is the Nexus theme (dark plum, magenta accent, orange send

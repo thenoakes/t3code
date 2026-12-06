@@ -246,6 +246,9 @@ const RPC_AGGREGATES = {
   [WS_METHODS.reviewGetBranchCommits]: "review",
   [WS_METHODS.reviewGetDiffPreview]: "review",
   [WS_METHODS.reviewGetDiffFileContents]: "review",
+  // Fork: Nexus code navigation.
+  [WS_METHODS.languageServerDefinition]: "workspace",
+  [WS_METHODS.languageServerReferences]: "workspace",
   [WS_METHODS.terminalOpen]: "terminal",
   [WS_METHODS.terminalAttach]: "terminal",
   [WS_METHODS.terminalObserve]: "terminal",

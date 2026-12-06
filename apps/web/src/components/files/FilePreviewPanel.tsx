@@ -42,6 +42,7 @@ import {
 import { EditProvider, File, Virtualizer } from "@pierre/diffs/react";
 import { DiffWorkerPoolProvider } from "../DiffWorkerPoolProvider";
 import { useEditableAfterHighlight } from "./useEditableAfterHighlight";
+import { useProject } from "~/state/entities";
 import { useFilesystemReadAccess } from "~/state/filesystem";
 import {
   isAtomCommandInterrupted,
@@ -128,6 +129,7 @@ import {
   FileSurfaceLoading,
 } from "./fileSurfaceChrome";
 import SourceFilePreview from "./ReadOnlySourcePreview";
+import { useFileCodeNavigation } from "../codeNavigation/useFileCodeNavigation";
 import LargeFilePreview from "./LargeFilePreview";
 import { FULL_TEXT_MAX_BYTES } from "./largeTextProtocol";
 import { resolveCenteredFileLineScrollTop } from "./fileLineReveal";
@@ -917,6 +919,7 @@ interface EditableFileSurfaceProps {
   onPostRender: FilePostRender;
   onPendingChange: (relativePath: string, pending: boolean) => void;
   onEditorChange: (editor: FileEditor | null) => void;
+  codeNavigationOptions?: ReturnType<typeof useFileCodeNavigation>["options"];
 }
 
 interface FileSelectionOverride {
@@ -937,6 +940,7 @@ function EditableFileSurface({
   onPostRender,
   onPendingChange,
   onEditorChange,
+  codeNavigationOptions,
 }: EditableFileSurfaceProps) {
   const diffThemeName = useDiffThemeName(resolvedTheme);
   const messages = useMessages();
@@ -1159,6 +1163,7 @@ function EditableFileSurface({
               themeType: resolvedTheme,
               unsafeCSS: FILE_LINK_REVEAL_UNSAFE_CSS,
               onPostRender: handlePostRender,
+              ...codeNavigationOptions,
             }}
             selectedLines={selectedRange}
             lineAnnotations={lineAnnotations}
@@ -1358,6 +1363,16 @@ function FilePreviewPanelContent({
     attachment === undefined && relativePath !== null,
     m,
   );
+  // Fork: Nexus code navigation.
+  const project = useProject(projectId ? { environmentId, projectId } : null);
+  const codeNavigation = useFileCodeNavigation({
+    environmentId,
+    threadRef,
+    cwd,
+    repositoryRoot: project?.repositoryIdentity?.rootPath,
+    path: attachment === undefined ? relativePath : null,
+    contents: file.data?.contents,
+  });
   const [fileRefreshRevision, setFileRefreshRevision] = useState(0);
   const attemptedPath = file.readError?.resolvedPath ?? file.readError?.operationPath;
   // Folder links fail file reads; retain mutation refresh to detect conversion to files. Host folders own
@@ -1993,31 +2008,47 @@ function FilePreviewPanelContent({
               file.data.readOnly === true ||
               isHostFile ||
               !canWriteFiles ? (
-              <SourceFilePreview
-                key={`${threadRef.threadId}:${relativePath}`}
-                name={relativePath}
-                text={file.data.contents}
-                cacheKey={projectFileCacheKey(cwd, relativePath, file.data.contents)}
-                onPostRender={fileLineReveal("codeView")}
-                wordWrap={wordWrap}
-              />
+              <div
+                className="contents"
+                onContextMenuCapture={(event) =>
+                  codeNavigation.onContextMenuCapture(event.nativeEvent)
+                }
+              >
+                <SourceFilePreview
+                  key={`${threadRef.threadId}:${relativePath}`}
+                  name={relativePath}
+                  text={file.data.contents}
+                  cacheKey={projectFileCacheKey(cwd, relativePath, file.data.contents)}
+                  onPostRender={fileLineReveal("codeView")}
+                  wordWrap={wordWrap}
+                  codeNavigationOptions={codeNavigation.options}
+                />
+              </div>
             ) : (
               <DiffWorkerPoolProvider>
-                <EditableFileSurface
-                  key={`${threadRef.threadId}:${relativePath}:${resolvedTheme}`}
-                  environmentId={environmentId}
-                  projectId={projectId}
-                  cwd={cwd}
-                  relativePath={relativePath}
-                  composerDraftTarget={composerDraftTarget}
-                  contents={file.data.contents}
-                  resolvedTheme={resolvedTheme}
-                  revealRequestId={revealRequestId}
-                  wordWrap={wordWrap}
-                  onPostRender={fileLineReveal("virtualizer")}
-                  onPendingChange={onPendingChange}
-                  onEditorChange={handleEditorChangeStable}
-                />
+                <div
+                  className="contents"
+                  onContextMenuCapture={(event) =>
+                    codeNavigation.onContextMenuCapture(event.nativeEvent)
+                  }
+                >
+                  <EditableFileSurface
+                    key={`${threadRef.threadId}:${relativePath}:${resolvedTheme}`}
+                    environmentId={environmentId}
+                    projectId={projectId}
+                    cwd={cwd}
+                    relativePath={relativePath}
+                    composerDraftTarget={composerDraftTarget}
+                    contents={file.data.contents}
+                    resolvedTheme={resolvedTheme}
+                    revealRequestId={revealRequestId}
+                    wordWrap={wordWrap}
+                    onPostRender={fileLineReveal("virtualizer")}
+                    onPendingChange={onPendingChange}
+                    onEditorChange={handleEditorChangeStable}
+                    codeNavigationOptions={codeNavigation.options}
+                  />
+                </div>
               </DiffWorkerPoolProvider>
             )
           ) : null}

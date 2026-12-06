@@ -9,6 +9,7 @@ import { useDiffThemeName } from "~/lib/diffRendering";
 import { PREFERRED_HIGHLIGHTER } from "~/lib/syntaxHighlighting";
 
 import { FILE_LINK_REVEAL_UNSAFE_CSS, isScopedSelectAllEvent } from "./fileSurfaceChrome";
+import type { useFileCodeNavigation } from "../codeNavigation/useFileCodeNavigation";
 import { SourceSelection } from "./sourceSelection";
 
 function isEditableElement(node: EventTarget) {
@@ -47,6 +48,8 @@ export default function ReadOnlySourcePreview(props: {
   readonly wordWrap?: boolean;
   /** Files with more lines than this render without highlighting; omitted keeps Pierre's limit. */
   readonly tokenizeMaxLength?: number;
+  /** Fork: Nexus code navigation's token handlers. */
+  readonly codeNavigationOptions?: ReturnType<typeof useFileCodeNavigation>["options"];
 }) {
   const resolvedTheme = useRenderedAppearance();
   const diffThemeName = useDiffThemeName(resolvedTheme);
@@ -162,6 +165,7 @@ export default function ReadOnlySourcePreview(props: {
             : { tokenizeMaxLength: props.tokenizeMaxLength }),
           themeType: resolvedTheme,
           onPostRender: drawSelection,
+          ...props.codeNavigationOptions,
         }}
       />
     </div>

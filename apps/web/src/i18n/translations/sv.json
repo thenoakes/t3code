@@ -22268,5 +22268,50 @@
         "other": [["count"], " till väntar utanför det här filtret."]
       }
     ]
-  ]
+  ],
+  "cb592bc192bb067a": [
+    "Added to ",
+    { "i": 1, "v": "v" },
+    ". Open a new terminal to use",
+    " ",
+    { "t": "code", "i": 2, "c": { "i": 3, "v": "v" } },
+    "."
+  ],
+  "9d1fd2e9419d2d04": [
+    "Use",
+    " ",
+    { "t": "code", "i": 1, "c": { "i": 2, "v": "v" } },
+    " ",
+    "from any terminal. Adds one line to ",
+    { "i": 3, "v": "v" },
+    "."
+  ],
+  "96700e7e60edc368": "Cmd-click (Ctrl-click) a symbol in the Diff, pull request and file tabs to go to its definition, or find its references. Each server runs in the thread's workspace, from the project's node_modules when it has its own copy.",
+  "8a1642d4321c4add": ["Use ", ["name"]],
+  "955c936d26b366d0": "Remove",
+  "4658a9b457042399": "Add language server",
+  "51ff7721ce6d8472": "Edit language server",
+  "27b44316eab62b46": "Add server",
+  "3ea96c722d70972f": "Other language server…",
+  "2b1382a6ff905b94": "The command runs in the thread's workspace and is spoken to over standard input. Install the server yourself, in the project or on your PATH.",
+  "5772a96c29d1b1e0": "Arguments",
+  "813b6b137a5b68d1": "Separated by spaces.",
+  "941dff4f87c7571f": "File extensions",
+  "bf7cb3daec5a2432": "The first enabled server that lists a file's extension answers for it.",
+  "c48b1191d274965b": "Save server",
+  "01f81542cdc9475e": "Code navigation",
+  "880da46af12828bc": "Language servers",
+  "ecaff507577a452f": "code navigation lsp go to definition find references symbol typescript gopls rust python",
+  "9dbf917dfdea46b5": "Definitions",
+  "7186d3d42dbe6acd": ["First ", ["count"], " references"],
+  "97718ab1dc4c03dc": ["References: ", ["count"]],
+  "584c953ce838e618": "Couldn't go to definition",
+  "3fd761aeb58eb8b3": "Couldn't find references",
+  "f45605e590e1297b": "The language server is still loading this project. Try again in a moment.",
+  "bfe87d83229caeba": "No definition found",
+  "e960ce15aac00a65": "No references found",
+  "a7356bd74ec7709a": "Go to definition",
+  "8081ac80c2dfef60": "Find references",
+  "5b282ed60e45c4f2": "This file is outside the project",
+  "c5bf94dcba964d18": "Couldn't open the file in your editor"
 }
