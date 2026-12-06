@@ -37,8 +37,9 @@ repository whose remote is on that host, and removing them breaks dozens of upst
 ## Edits that keep tooling working without the removed code
 
 - `pnpm-workspace.yaml`: `allowUnusedPatches: true`, so patches for removed packages can stay
-  listed exactly as upstream has them, and the `allowBuilds` entry for mobile's markdown tarball
-  is dropped.
+  listed exactly as upstream has them, the `allowBuilds` entry for mobile's markdown tarball
+  is dropped, and so is the `apps/mobile-nitro/Modules/*` package pattern, which
+  `vp run check:changed` would otherwise fail to read.
 - `scripts/knip-check.ts`: unused exports are checked in `apps/*` only. Shared packages keep
   exports whose only consumers were removed.
 - `scripts/i18n-check.ts`, `scripts/i18n-untranslated.ts`, `vite.config.ts`: `apps/mobile`

@@ -1,6 +1,6 @@
 packages:
   - apps/*
-  - apps/mobile-nitro/Modules/*
+  # Fork: apps/mobile-nitro is removed, so its native modules are not workspace packages.
   - evals
   - infra/*
   - oxlint-plugin-t3code
