@@ -1,0 +1,24 @@
+// Fork: Nexus features someone turns on for their own setup. Each section leads with the
+// feature's switch, and its settings show only while it is on.
+import { useGT } from "gt-react";
+
+import { CodeNavigationSettingsRow, CodeNavigationSwitchRow } from "./CodeNavigationSettings";
+import { ServerHubIdentityRow, ServerHubSwitchRow, ServerHubUrlRow } from "./ServerHubSettings";
+import { SettingsPageContainer, SettingsSection } from "./settingsLayout";
+
+export function OptionalFeaturesSettingsPanel() {
+  const gt = useGT();
+  return (
+    <SettingsPageContainer>
+      <SettingsSection id="code-navigation-section" title={gt`Code navigation`}>
+        <CodeNavigationSwitchRow />
+        <CodeNavigationSettingsRow />
+      </SettingsSection>
+      <SettingsSection id="server-hub-section" title={gt`Server hub`}>
+        <ServerHubSwitchRow />
+        <ServerHubUrlRow />
+        <ServerHubIdentityRow />
+      </SettingsSection>
+    </SettingsPageContainer>
+  );
+}

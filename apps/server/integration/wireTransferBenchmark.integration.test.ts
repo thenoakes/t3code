@@ -188,6 +188,8 @@ import * as ResourceTelemetry from "../src/resourceTelemetry/ResourceTelemetry.t
 import * as ReviewService from "../src/review/ReviewService.ts";
 // Fork: the Git graph panel.
 import * as GitGraph from "../src/gitGraph/GitGraph.ts";
+// Fork: the Server hub tab.
+import * as ServerHub from "../src/serverHub/ServerHub.ts";
 import * as ScheduledTasks from "../src/scheduledTasks/ScheduledTaskService.ts";
 import * as SecretCheck from "../src/secrets/SecretCheck.ts";
 import * as SecretRequests from "../src/secrets/SecretRequests.ts";
@@ -1385,6 +1387,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
           getDiffPreview: () => Effect.succeed(reviewDiffFixture),
         }),
         Layer.mock(GitGraph.GitGraph)({}),
+        Layer.mock(ServerHub.ServerHub)({}),
         Layer.mock(ScheduledTasks.ScheduledTaskService)({}),
         Workflows.layerDisabled,
         Layer.mock(WorkflowRuntime.WorkflowDefinitions)({}),

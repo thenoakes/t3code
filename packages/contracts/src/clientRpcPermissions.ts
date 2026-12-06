@@ -32,6 +32,9 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   // Fork: a language server runs project code (tsserver plugins, build scripts), as a terminal does.
   [WS_METHODS.languageServerDefinition]: AuthTerminalOperateScope,
   [WS_METHODS.languageServerReferences]: AuthTerminalOperateScope,
+  // Fork: the hub starts and stops processes in a checkout, as a terminal does.
+  [WS_METHODS.serverHubStart]: AuthTerminalOperateScope,
+  [WS_METHODS.serverHubStop]: AuthTerminalOperateScope,
   [WS_METHODS.serverRunStorageCleanup]: AuthSettingsWriteScope,
   // Restarts the server, as an update does.
   [WS_METHODS.serverReclaimDatabaseSpace]: AuthEnvironmentMaintainScope,

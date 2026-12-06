@@ -279,6 +279,8 @@ import { linkCreatedPullRequest } from "./git/linkCreatedPullRequest.ts";
 import * as ReviewService from "./review/ReviewService.ts";
 // Fork: the Git graph panel.
 import * as GitGraph from "./gitGraph/GitGraph.ts";
+// Fork: the Server hub tab.
+import * as ServerHub from "./serverHub/ServerHub.ts";
 import * as ProjectEnrichmentService from "./project/ProjectEnrichmentService.ts";
 import * as ProjectService from "./project/ProjectService.ts";
 import { threadWorkspaceRoot } from "./project/threadWorkspaceRoot.ts";
@@ -2105,6 +2107,8 @@ export const layerWsRpc = (
       const review = yield* ReviewService.ReviewService;
       // Fork: the Git graph panel.
       const gitGraph = yield* GitGraph.GitGraph;
+      // Fork: the Server hub tab.
+      const serverHub = yield* ServerHub.ServerHub;
       const vcsProvisioning = yield* VcsProvisioningService.VcsProvisioningService;
       const vcsStatusBroadcaster = yield* VcsStatusBroadcaster.VcsStatusBroadcaster;
       const terminalManager = yield* TerminalManager.TerminalManager;
@@ -4300,6 +4304,13 @@ export const layerWsRpc = (
         // Fork: the Git graph panel.
         [WS_METHODS.gitGraphLog]: (input) => gitGraph.log(input),
         [WS_METHODS.gitGraphCommitDetails]: (input) => gitGraph.commitDetails(input),
+        // Fork: the Server hub tab.
+        [WS_METHODS.serverHubSubscribe]: (_input) => serverHub.states,
+        [WS_METHODS.serverHubRefresh]: (_input) => serverHub.refresh,
+        [WS_METHODS.serverHubDefinitions]: (input) => serverHub.definitions(input),
+        [WS_METHODS.serverHubStart]: (input) => serverHub.start(input),
+        [WS_METHODS.serverHubStop]: (input) => serverHub.stop(input),
+        [WS_METHODS.serverHubLogs]: (input) => serverHub.logs(input),
         [WS_METHODS.terminalOpen]: (input) =>
           prepareTerminalLaunch(input).pipe(
             Effect.flatMap((launch) =>

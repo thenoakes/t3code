@@ -182,6 +182,8 @@ import * as GitWorkflowService from "./git/GitWorkflowService.ts";
 import * as ReviewService from "./review/ReviewService.ts";
 // Fork: the Git graph panel.
 import * as GitGraph from "./gitGraph/GitGraph.ts";
+// Fork: the Server hub tab.
+import * as ServerHub from "./serverHub/ServerHub.ts";
 import * as SourceControlProviderRegistry from "./sourceControl/SourceControlProviderRegistry.ts";
 import * as PullRequestReadCache from "./pullRequest/PullRequestReadCache.ts";
 import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
@@ -363,6 +365,9 @@ const layerUsage = UsageService.layer.pipe(
   Layer.provide(layerServerSettings),
 );
 
+// Fork: one hub watcher, shared by the tab and by worktree creation.
+const layerServerHub = ServerHub.layer.pipe(Layer.provide(layerServerSettings));
+
 const layerResourceDiagnostics = Layer.mergeAll(
   HostResources.layer.pipe(Layer.provide(layerNativeTelemetry)),
   layerResourceTelemetry,
@@ -371,6 +376,8 @@ const layerResourceDiagnostics = Layer.mergeAll(
   ProcessGroupMetrics.layer.pipe(Layer.provide(layerResourceTelemetry)),
   // Fork: the memory indicator's report.
   MemoryReports.layer.pipe(Layer.provide(layerResourceTelemetry)),
+  // Fork: the Server hub tab.
+  layerServerHub,
 );
 
 const layerRelayClient = Layer.unwrap(
@@ -520,6 +527,7 @@ const layerGit = Layer.empty.pipe(
 );
 
 const layerGitWorkflow = GitWorkflowService.layer.pipe(
+  Layer.provide(layerServerHub),
   Layer.provideMerge(layerVcsDriverRegistry),
   Layer.provideMerge(layerGit),
 );

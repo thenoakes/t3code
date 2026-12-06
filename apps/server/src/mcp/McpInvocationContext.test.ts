@@ -105,3 +105,30 @@ it("acts at an administrator's ceiling for a client approved above it", () => {
     ).runtimeModeCeiling,
   ).toBe("auto");
 });
+
+// Fork: Nexus code navigation.
+it.effect("lists the code lookup tool to threads only while code navigation is on", () => {
+  const thread: McpInvocationContext.McpInvocationScope = {
+    environmentId: EnvironmentId.make("environment-1"),
+    requestNamespace: "provider-session-1",
+    thread: {
+      threadId: ThreadId.make("thread-1"),
+      providerSessionId: "provider-session-1",
+      providerInstanceId: ProviderInstanceId.make("codex"),
+    },
+    client: undefined,
+    capabilities: new Set(),
+    issuedAt: 1,
+  };
+  const listed = (scope: McpInvocationContext.McpInvocationScope) =>
+    Effect.sync(McpInvocationContext.hiddenFromOutsideClientsAndWhileCodeNavigationOff).pipe(
+      Effect.provideService(McpInvocationContext.McpInvocationContext, scope),
+    );
+
+  return Effect.gen(function* () {
+    expect(yield* listed(thread)).toBe(true);
+    expect(yield* listed({ ...thread, codeNavigation: true })).toBe(true);
+    expect(yield* listed({ ...thread, codeNavigation: false })).toBe(false);
+    expect(yield* listed({ ...thread, thread: undefined })).toBe(false);
+  });
+});

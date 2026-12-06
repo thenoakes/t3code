@@ -408,6 +408,10 @@
       "types": "./src/state/gitGraph.ts",
       "default": "./src/state/gitGraph.ts"
     },
+    "./state/serverHub": {
+      "types": "./src/state/serverHub.ts",
+      "default": "./src/state/serverHub.ts"
+    },
     "./state/review": {
       "types": "./src/state/review.ts",
       "default": "./src/state/review.ts"

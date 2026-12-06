@@ -26,7 +26,7 @@ export function symbolColumn(lineText: string, symbol: string): number | undefin
 const lookupFailure = (error: LanguageServerError) =>
   error._tag === "LanguageServerNotConfiguredError"
     ? invalid(
-        `${error.message} The user can add one in Settings → Labs → Code navigation; until then, search the text.`,
+        `${error.message} The user can add one in Settings → Optional features → Code navigation; until then, search the text.`,
       )
     : new OrchestratorMcpFailure({ code: "orchestration_error", message: error.message });
 

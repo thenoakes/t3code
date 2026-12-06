@@ -1,6 +1,7 @@
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as FileSystem from "effect/FileSystem";
 
 import {
@@ -35,6 +36,8 @@ import * as GitManager from "./GitManager.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsDriverRegistry from "../vcs/VcsDriverRegistry.ts";
 import { withWorkspaceLease } from "../workspace/workspaceLease.ts";
+// Fork: a server hub readies new worktrees.
+import * as ServerHub from "../serverHub/ServerHub.ts";
 
 export class GitWorkflowService extends Context.Service<
   GitWorkflowService,
@@ -209,6 +212,8 @@ export const make = Effect.gen(function* () {
   const git = yield* GitVcsDriver.GitVcsDriver;
   const gitManager = yield* GitManager.GitManager;
   const fileSystem = yield* FileSystem.FileSystem;
+  // Fork: a server hub, when the feature is on, readies each new worktree for its dev servers.
+  const serverHub = yield* Effect.serviceOption(ServerHub.ServerHub);
 
   // Nested projects and path aliases must share the checkout's branch-mutation lease.
   const withCheckoutLease = <A, E, R>(rootPath: string, effect: Effect.Effect<A, E, R>) =>
@@ -481,6 +486,14 @@ export const make = Effect.gen(function* () {
     createWorktree: Effect.fn("GitWorkflowService.createWorktree")(function (input, options) {
       return ensureGitCommand("GitWorkflowService.createWorktree", input.cwd).pipe(
         Effect.andThen(gitManager.createWorktree(input, options)),
+        // Fork: in the background, so the thread does not wait on the hub.
+        Effect.tap((result) =>
+          Option.match(serverHub, {
+            onNone: () => Effect.void,
+            onSome: (hub) =>
+              hub.prepareWorktree(result.worktree.path).pipe(Effect.forkDetach, Effect.asVoid),
+          }),
+        ),
       );
     }),
     updateWorktreeSubmodules: Effect.fn("GitWorkflowService.updateWorktreeSubmodules")(

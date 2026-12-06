@@ -56,7 +56,7 @@ export function useCodeNavigation(scope: {
 }) {
   const gt = useGT();
   const config = useAtomValue(serverEnvironment.configValueAtom(scope.environmentId));
-  const servers = config?.settings.languageServers ?? [];
+  const servers = config?.settings.codeNavigationEnabled ? config.settings.languageServers : [];
   const definition = useAtomCommand(languageServerEnvironment.definition, {
     reportFailure: false,
   });

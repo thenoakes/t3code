@@ -1,11 +1,13 @@
 // Fork: Nexus's own right-panel tabs. Upstream's panel code reaches them only through this
 // registry, so adding a tab touches this file and `nexusPanelKinds.ts`.
-import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
+import { useAtomValue } from "@effect/atom-react";
+import type { EnvironmentId, ScopedThreadRef, ServerSettings } from "@t3tools/contracts";
 import { msg } from "gt-react";
-import { GitGraphIcon, type LucideIcon } from "lucide-react";
+import { GitGraphIcon, MonitorPlayIcon, type LucideIcon } from "lucide-react";
 import { lazy, Suspense, type ComponentType } from "react";
 
 import type { NexusPanelKind } from "../../nexusPanelKinds";
+import { serverEnvironment } from "../../state/server";
 
 export interface NexusPanelProps {
   readonly environmentId: EnvironmentId;
@@ -22,10 +24,22 @@ export interface NexusPanelDefinition {
   readonly shortcut: string;
   readonly paletteSearchTerms: ReadonlyArray<string>;
   readonly Content: ComponentType<NexusPanelProps>;
+  /** The optional feature that offers this tab; absent means always offered. */
+  readonly feature?: keyof typeof NEXUS_FEATURE_SETTINGS;
 }
+
+/** Settings → Optional features: the server setting that turns each feature on. */
+const NEXUS_FEATURE_SETTINGS = { serverHub: "serverHubEnabled" } as const satisfies Record<
+  string,
+  keyof ServerSettings
+>;
 
 const GitGraphPanel = lazy(() =>
   import("../gitGraph/GitGraphPanel").then((module) => ({ default: module.GitGraphPanel })),
+);
+
+const ServerHubPanel = lazy(() =>
+  import("../serverHub/ServerHubPanel").then((module) => ({ default: module.ServerHubPanel })),
 );
 
 export const NEXUS_PANELS: Readonly<Record<NexusPanelKind, NexusPanelDefinition>> = {
@@ -37,9 +51,27 @@ export const NEXUS_PANELS: Readonly<Record<NexusPanelKind, NexusPanelDefinition>
     paletteSearchTerms: ["git", "graph", "history", "log", "commits", "branches"],
     Content: GitGraphPanel,
   },
+  "dev-clients": {
+    kind: "dev-clients",
+    label: msg("Dev clients"),
+    icon: MonitorPlayIcon,
+    shortcut: "H",
+    paletteSearchTerms: ["dev", "clients", "servers", "hub", "run", "start", "preview"],
+    Content: ServerHubPanel,
+    feature: "serverHub",
+  },
 };
 
-export const NEXUS_PANEL_LIST = Object.values(NEXUS_PANELS);
+const NEXUS_PANEL_LIST = Object.values(NEXUS_PANELS);
+
+/** The tabs offered for an environment: those of an optional feature only while it is on there. */
+export function useNexusPanelList(environmentId: EnvironmentId | null) {
+  const settings = useAtomValue(serverEnvironment.configValueAtom(environmentId))?.settings;
+  return NEXUS_PANEL_LIST.filter(
+    (panel) =>
+      panel.feature === undefined || settings?.[NEXUS_FEATURE_SETTINGS[panel.feature]] === true,
+  );
+}
 
 /** A Nexus tab's content; it needs the thread's folder, so it shows nothing without one. */
 export function NexusPanelContent(

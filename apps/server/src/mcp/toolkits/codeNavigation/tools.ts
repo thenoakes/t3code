@@ -43,6 +43,9 @@ const CodeLookupTool = Tool.make("t3_code_lookup", {
 })
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false)
-  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+  .annotate(
+    McpSchema.EnabledWhen,
+    McpInvocationContext.hiddenFromOutsideClientsAndWhileCodeNavigationOff,
+  );
 
 export const CodeNavigationToolkit = Toolkit.make(CodeLookupTool);

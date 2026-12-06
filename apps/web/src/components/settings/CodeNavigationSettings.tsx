@@ -22,6 +22,7 @@ import { Input } from "../ui/input";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Switch } from "../ui/switch";
 import { LANGUAGE_SERVER_PRESETS } from "./codeNavigationPresets";
+import { ScopedSwitch } from "./ScopedSwitch";
 import { SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
@@ -45,6 +46,30 @@ export function parseLanguageServerDraft(
   });
 }
 
+export function CodeNavigationSwitchRow() {
+  const gt = useGT();
+  const searchableSetting = useSearchableSetting();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  return (
+    <SettingsRow
+      nexus
+      serverScoped
+      {...searchableSetting("code-navigation")}
+      settingKeys={["codeNavigationEnabled"]}
+      description={gt`Go to a symbol's definition or find its references from code views, and let agents in a thread do the same. While off, no language server runs.`}
+      control={
+        <ScopedSwitch
+          settingKeys={["codeNavigationEnabled"]}
+          checked={settings.codeNavigationEnabled}
+          onCheckedChange={(checked) => updateSettings({ codeNavigationEnabled: Boolean(checked) })}
+          aria-label={gt`Code navigation`}
+        />
+      }
+    />
+  );
+}
+
 export function CodeNavigationSettingsRow() {
   const gt = useGT();
   const searchableSetting = useSearchableSetting();
@@ -58,11 +83,12 @@ export function CodeNavigationSettingsRow() {
   const save = (next: ReadonlyArray<LanguageServerConfig>) =>
     updateSettings({ languageServers: next });
 
+  if (!settings.codeNavigationEnabled) return null;
   return (
     <SettingsRow
       nexus
       serverScoped
-      {...searchableSetting("code-navigation")}
+      {...searchableSetting("language-servers")}
       settingKeys={["languageServers"]}
       description={gt`Cmd-click (Ctrl-click) a symbol in the Diff, pull request and file tabs to go to its definition, or find its references. Each server runs in the thread's workspace, from the project's node_modules when it has its own copy.`}
       control={

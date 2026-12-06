@@ -260,6 +260,13 @@ const RPC_AGGREGATES = {
   // Fork: the Git graph panel.
   [WS_METHODS.gitGraphLog]: "review",
   [WS_METHODS.gitGraphCommitDetails]: "review",
+  // Fork: the Server hub tab.
+  [WS_METHODS.serverHubSubscribe]: "workspace",
+  [WS_METHODS.serverHubRefresh]: "workspace",
+  [WS_METHODS.serverHubDefinitions]: "workspace",
+  [WS_METHODS.serverHubStart]: "workspace",
+  [WS_METHODS.serverHubStop]: "workspace",
+  [WS_METHODS.serverHubLogs]: "workspace",
   [WS_METHODS.terminalOpen]: "terminal",
   [WS_METHODS.terminalAttach]: "terminal",
   [WS_METHODS.terminalObserve]: "terminal",

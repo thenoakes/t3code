@@ -1,0 +1,98 @@
+// Fork: the Server hub tab's pure logic.
+import {
+  SERVER_HUB_IN_PROGRESS_STATUSES,
+  type ServerHubDefinition,
+  type ServerHubServer,
+  type ServerHubState,
+} from "@t3tools/contracts";
+
+const trimSlashes = (path: string) => path.replace(/[\\/]+$/, "");
+
+const sameWorktree = (left: string, right: string) => trimSlashes(left) === trimSlashes(right);
+
+/** The checkout's folder name, which tells rows apart when several checkouts are shown. */
+export const worktreeName = (path: string) => trimSlashes(path).split(/[\\/]/).pop() ?? path;
+
+export interface ServerHubRow {
+  readonly server: ServerHubServer;
+  /** The definition's name, or its key when the hub no longer lists it. */
+  readonly name: string;
+  /** `#2` for an extra copy of one definition in one checkout. */
+  readonly copy: string | null;
+  readonly inProgress: boolean;
+  readonly failed: boolean;
+}
+
+/** The running servers of a checkout, or of every checkout, in the order the hub lists them. */
+export function serverHubRows(
+  status: NonNullable<ServerHubState["status"]>,
+  cwd: string | undefined,
+  showAll: boolean,
+): ReadonlyArray<ServerHubRow> {
+  const names = new Map(status.definitions.map((definition) => [definition.key, definition.name]));
+  return status.running
+    .filter((server) => showAll || cwd === undefined || sameWorktree(server.worktree, cwd))
+    .map((server) => ({
+      server,
+      name: names.get(server.definition) ?? server.definition,
+      copy: server.copy == null ? null : `#${server.copy}`,
+      inProgress: SERVER_HUB_IN_PROGRESS_STATUSES.has(server.status),
+      failed: server.status === "failed",
+    }));
+}
+
+/** Running servers in other checkouts, so the toggle can say what it would show. */
+export const hiddenRowCount = (
+  status: NonNullable<ServerHubState["status"]>,
+  cwd: string | undefined,
+) =>
+  cwd === undefined
+    ? 0
+    : status.running.filter((server) => !sameWorktree(server.worktree, cwd)).length;
+
+export const envToText = (env: Readonly<Record<string, string>>) =>
+  Object.entries(env)
+    .map(([key, value]) => `${key}=${value}`)
+    .join("\n");
+
+/** `KEY=value` lines. Blank lines and `#` comments are skipped; a line without `=` is ignored. */
+export function envFromText(text: string): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const raw of text.split("\n")) {
+    const line = raw.trim();
+    if (line === "" || line.startsWith("#")) continue;
+    const equals = line.indexOf("=");
+    if (equals <= 0) continue;
+    env[line.slice(0, equals).trim()] = line.slice(equals + 1).trim();
+  }
+  return env;
+}
+
+export interface StartOptions {
+  readonly envText: string;
+  readonly install: boolean;
+  readonly another: boolean;
+}
+
+/** What to send beyond the definition: only what differs from the hub's own defaults. */
+export function startOptionsRequest(definition: ServerHubDefinition, options: StartOptions) {
+  const env = envFromText(options.envText);
+  const defaults = definition.env ?? {};
+  const keys = new Set([...Object.keys(env), ...Object.keys(defaults)]);
+  const changed = [...keys].some((key) => env[key] !== defaults[key]);
+  return {
+    ...(changed ? { env } : {}),
+    ...(options.install ? {} : { install: false }),
+    ...(options.another ? { another: true } : {}),
+  };
+}
+
+/** What a thread's row says about the checkout's servers, as one string so a row re-renders only when it changes. */
+export function serverHubBadgeKey(state: ServerHubState | null, cwd: string | null): string {
+  if (state === null || state.status === null || cwd === null) return "";
+  const rows = serverHubRows(state.status, cwd, false);
+  if (rows.length === 0) return "";
+  const failed = rows.filter((row) => row.failed).length;
+  const progress = rows.filter((row) => row.inProgress).length;
+  return `${rows.length}:${failed}:${progress}`;
+}

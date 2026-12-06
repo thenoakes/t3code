@@ -110,9 +110,57 @@ A setting Nexus adds passes `nexus` to its `SettingsRow`, which shows the X figu
 with an "Added by Nexus" tooltip (`NexusSettingMark` in `apps/web/src/components/NexusMark.tsx`).
 Upstream's settings that Nexus only renames or rewords are not marked.
 
+## Optional features
+
+Settings → Optional features holds Nexus features that are useful only with a particular setup, so
+they stay out of the way of anyone without it. Each is one section on that page
+(`OptionalFeaturesSettingsPanel.tsx`): a switch stored as a flat `<feature>Enabled` server setting,
+with the feature's own settings, ordinary top-level keys, shown only while it is on. Off means
+inert everywhere: the server does no work for it, its UI and agent tools are hidden. A link to
+`/settings/labs#<id>` for a row that moved here is redirected.
+
+## Server hub
+
+An optional feature, off by default: Settings → Optional features → Server hub. A server hub is a
+local daemon that runs a project's dev servers in any checkout, on its own port and origin, and
+signs them in. It is built separately; its HTTP API v1 is the only contract. Nexus names it
+generically everywhere, and only lists, starts, stops and opens what it has. Turning the feature
+on adds a Dev clients right-panel tab and writes a `server-hub` entry into MCP settings, so agents
+get the hub's tools and a project or thread can still turn them off.
+
+What the code alone does not explain:
+
+- Only the server (`apps/server/src/serverHub/`) calls the hub. It sends no `Origin`, which the hub
+  accepts, so no CORS setup is needed, and clients read one shared state over the existing channel.
+  The hub's URLs are `*.localhost`, which resolve only on its machine, so Open is disabled for a
+  client that is not on it.
+- State is the hub's status, replaced whole on each event. It leaves out fields that change on
+  every request (last used, open connections), so an idle hub sends clients nothing. The watcher
+  runs only while a client is subscribed, uses `/api/events` when the hub lists `events`, and polls
+  `/api/status` otherwise, every 2 seconds while anything is starting or a start is in flight.
+- A hub without `/api/info` is treated as v1 with no features, so each later feature turns on
+  without a change here.
+- `serverHubSettingsPatch` in `packages/contracts/src/serverHub.ts` is the one place the switch,
+  the URL and the MCP entry are kept in step.
+- `apps/server/src/serverHub/testing/fakeServerHub.ts` is a fake hub built from the API, for tests
+  and UI work: `node apps/server/src/serverHub/testing/fakeServerHub.ts [port]`.
+
+- The hub's identity page opens in a frame (`ServerHubIdentityDialog`) from the default identity
+  row's Change and each row's Change user. It closes on a `done` message from the hub's own origin
+  whose `type` matches Settings → Server hub → Sign-in message type, which defaults to a generic
+  name so a hub's own string stays in the user's settings, not in the code. The change shows on the
+  server's next page load, so the dialog only tells the user to reload.
+- New worktrees reach the hub through `GitWorkflowService.createWorktree`, the one place the
+  thread-launch, task-folder and worktree-MCP paths share. It asks the hub to prepare them in the
+  background, only when the hub lists `prepareWorktree`, and logs failures at debug level.
+- A thread row shows how many servers run in its checkout, red when one failed and amber while one
+  starts. It subscribes to the hub only while the feature is on.
+
 ## Code navigation
 
-Settings → Labs → Code navigation sets up language servers, globally for now. With one set up,
+An optional feature, on unless turned off. Settings → Optional features → Code navigation sets up
+language servers, globally for now. While it is off, no server starts and agents are not offered
+`t3_code_lookup`. With one set up,
 Cmd-click (Ctrl-click) on a symbol in the Diff panel, the pull request Code tab or the File tab goes
 to its definition, right-click also finds references, and holding Cmd underlines a symbol once the
 server has found its definition. Agents in a thread get the same lookups through the

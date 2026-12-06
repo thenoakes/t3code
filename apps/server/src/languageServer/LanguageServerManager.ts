@@ -282,7 +282,7 @@ const make = Effect.gen(function* () {
     const cwd = path.resolve(input.cwd);
     const absolutePath = path.resolve(cwd, input.path);
     const configs = yield* serverSettings.getSettings.pipe(
-      Effect.map((settings) => settings.languageServers),
+      Effect.map((settings) => (settings.codeNavigationEnabled ? settings.languageServers : [])),
       Effect.orElseSucceed(() => []),
     );
     const config = languageServerForPath(configs, absolutePath);

@@ -146,6 +146,8 @@ import {
   SidebarThreadHostPressureIcon,
   SidebarThreadHostPressureLine,
 } from "./SidebarThreadHostPressure";
+// Fork: dev servers a server hub runs in the thread's checkout.
+import { SidebarThreadServerHubBadge } from "./SidebarThreadServerHub";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import {
   resolveSidebarRowLines,
@@ -1412,7 +1414,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   ) : null;
 
   const hostPressureIcon = (
-    <SidebarThreadHostPressureIcon environmentId={thread.environmentId} threadId={thread.id} />
+    <>
+      <SidebarThreadHostPressureIcon environmentId={thread.environmentId} threadId={thread.id} />
+      <SidebarThreadServerHubBadge
+        environmentId={thread.environmentId}
+        cwd={thread.worktreePath ?? props.project?.workspaceRoot ?? null}
+      />
+    </>
   );
 
   const environmentIcon = (

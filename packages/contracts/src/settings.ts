@@ -1,5 +1,6 @@
 import { ReadAloudPreference, ReadAloudSettings } from "./readAloud.ts";
 import { LanguageServerConfigs } from "./languageServer.ts";
+import { DEFAULT_SERVER_HUB_IDENTITY_MESSAGE_TYPE, DEFAULT_SERVER_HUB_URL } from "./serverHub.ts";
 import { EasDeviceHostConfigs, SimlockDeviceHostConfigs, SshDeviceHostConfigs } from "./device.ts";
 import {
   AuthOrchestrationOperateScope,
@@ -1585,6 +1586,17 @@ export const ServerSettings = Schema.Struct({
   promptSuggestionsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Beta: agents reach HTTP MCP servers T3 signed in to through T3, which adds the sign-in. */
   mcpGatewayEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  /** Fork: Optional features → Server hub. Off does no hub work and hides its tab. */
+  serverHubEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  /** Fork: the `type` the hub's identity page posts to its parent when done. */
+  serverHubIdentityMessageType: Schema.String.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_SERVER_HUB_IDENTITY_MESSAGE_TYPE)),
+  ),
+  serverHubUrl: Schema.String.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_SERVER_HUB_URL)),
+  ),
+  /** Fork: Optional features → Code navigation. Off ignores `languageServers` and hides the agent tool. */
+  codeNavigationEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   /** Fork: language servers for go-to-definition and find-references in code views. */
   languageServers: LanguageServerConfigs.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   sidebarAutoSettleKeepPullRequests: Schema.Boolean.pipe(
@@ -2274,6 +2286,12 @@ export const ServerSettingsPatch = Schema.Struct({
   workflowSkippedRunsKept: Schema.optionalKey(WorkflowSkippedRunsKept),
   promptSuggestionsEnabled: Schema.optionalKey(Schema.Boolean),
   mcpGatewayEnabled: Schema.optionalKey(Schema.Boolean),
+  // Fork: Nexus code navigation.
+  codeNavigationEnabled: Schema.optionalKey(Schema.Boolean),
+  // Fork: the Server hub optional feature.
+  serverHubEnabled: Schema.optionalKey(Schema.Boolean),
+  serverHubUrl: Schema.optionalKey(Schema.String),
+  serverHubIdentityMessageType: Schema.optionalKey(Schema.String),
   // Fork: replaces the whole list, as the code navigation settings edit it.
   languageServers: Schema.optionalKey(LanguageServerConfigs),
   backgroundActivity: Schema.optionalKey(

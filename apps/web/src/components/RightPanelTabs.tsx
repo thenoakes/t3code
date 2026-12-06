@@ -125,7 +125,7 @@ import { resolvePullRequestReferenceHost } from "./pullRequest/pullRequestDetail
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { observeResize } from "~/lib/observeResize";
 // Fork: Nexus's own right-panel tabs.
-import { NEXUS_PANELS, NEXUS_PANEL_LIST } from "./nexusPanels/registry";
+import { NEXUS_PANELS, useNexusPanelList, type NexusPanelDefinition } from "./nexusPanels/registry";
 import { isNexusPanelSurface, type NexusPanelKind } from "~/nexusPanelKinds";
 import { surfaceShortcutKey } from "~/lib/surfaceShortcutKey";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
@@ -357,6 +357,7 @@ function SurfaceMenuItem(props: {
 
 function RightPanelEmptyState(props: {
   open: boolean;
+  environmentId: EnvironmentId | null;
   onAddBrowser: () => void;
   onAddBrowserInProfile: (profileId: string) => void;
   browserProfiles: ReadonlyArray<{ readonly id: string; readonly name: string }>;
@@ -384,6 +385,7 @@ function RightPanelEmptyState(props: {
   const gt = useGT();
   const messages = useMessages();
   const [highlight, setHighlight] = useState(-1);
+  const nexusPanels = useNexusPanelList(props.environmentId);
 
   const actions = [
     {
@@ -444,7 +446,12 @@ function RightPanelEmptyState(props: {
       onClick: props.onAddDevice,
     },
     // Fork: Nexus's own right-panel tabs.
-    ...nexusPanelActions(props.onAddNexusPanel, props.nexusPanelsAvailable === true, messages),
+    ...nexusPanelActions(
+      nexusPanels,
+      props.onAddNexusPanel,
+      props.nexusPanelsAvailable === true,
+      messages,
+    ),
     ...(props.onAddSideChat
       ? [
           {
@@ -626,12 +633,13 @@ function RightPanelEmptyState(props: {
 
 // Fork: Nexus's own right-panel tabs, offered beside upstream's in the new-tab menus.
 function nexusPanelActions(
+  panels: ReadonlyArray<NexusPanelDefinition>,
   onAdd: ((kind: NexusPanelKind) => void) | undefined,
   available: boolean,
   resolve: MessageResolver,
 ) {
   if (!onAdd) return [];
-  return NEXUS_PANEL_LIST.map((panel) => ({
+  return panels.map((panel) => ({
     label: panel.label,
     icon: panel.icon,
     shortcut: panel.shortcut,
@@ -1240,6 +1248,7 @@ function RightPanelTab(
 export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   const gt = useGT();
   const messages = useMessages();
+  const nexusPanels = useNexusPanelList(props.environmentId);
   const focusedSurface = props.surfaces.find((surface) => surface.id === props.activeSurfaceId);
   const ownsDesktopTitleBar = isElectron && props.mode === "inline";
   const browserProfiles = useBrowserDefaults().profiles;
@@ -1372,7 +1381,12 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       onClick: props.onAddDevice,
     },
     // Fork: Nexus's own right-panel tabs.
-    ...nexusPanelActions(props.onAddNexusPanel, props.nexusPanelsAvailable === true, messages),
+    ...nexusPanelActions(
+      nexusPanels,
+      props.onAddNexusPanel,
+      props.nexusPanelsAvailable === true,
+      messages,
+    ),
     ...(props.onAddSideChat
       ? [
           {
@@ -1879,6 +1893,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
         {props.activeSurfaceId === null ? (
           <RightPanelEmptyState
             open={props.open ?? true}
+            environmentId={props.environmentId}
             onAddBrowser={props.onAddBrowser}
             onAddBrowserInProfile={props.onAddBrowserInProfile}
             browserProfiles={browserProfiles}

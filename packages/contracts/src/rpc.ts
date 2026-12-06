@@ -368,6 +368,17 @@ import {
 // Fork: the memory indicator.
 import { MemoryReport } from "./forkMemoryReport.ts";
 import {
+  ServerHubDefinitions,
+  ServerHubDefinitionsInput,
+  ServerHubError,
+  ServerHubLogs,
+  ServerHubLogsInput,
+  ServerHubServer,
+  ServerHubServerInput,
+  ServerHubStartInput,
+  ServerHubState,
+} from "./serverHub.ts";
+import {
   DiscoveredLocalServerList,
   ConfiguredLocalServerUrls,
   HtmlPreviewTheme,
@@ -613,6 +624,12 @@ export const WS_METHODS = {
   // Fork: the Git graph panel.
   gitGraphLog: "gitGraph.log",
   gitGraphCommitDetails: "gitGraph.commitDetails",
+  serverHubSubscribe: "serverHub.subscribe",
+  serverHubRefresh: "serverHub.refresh",
+  serverHubDefinitions: "serverHub.definitions",
+  serverHubStart: "serverHub.start",
+  serverHubStop: "serverHub.stop",
+  serverHubLogs: "serverHub.logs",
 
   terminalOpen: "terminal.open",
   terminalAttach: "terminal.attach",
@@ -2152,6 +2169,46 @@ const WsGitGraphCommitDetailsRpc = Rpc.make(WS_METHODS.gitGraphCommitDetails, {
   error: Schema.Union([GitGraphError, EnvironmentAuthorizationError]),
 });
 
+// Fork: the Server hub optional feature.
+const ServerHubRpcError = Schema.Union([ServerHubError, EnvironmentAuthorizationError]);
+
+const WsServerHubSubscribeRpc = Rpc.make(WS_METHODS.serverHubSubscribe, {
+  payload: Schema.Struct({}),
+  success: ServerHubState,
+  error: ServerHubRpcError,
+  stream: true,
+});
+
+const WsServerHubRefreshRpc = Rpc.make(WS_METHODS.serverHubRefresh, {
+  payload: Schema.Struct({}),
+  success: Schema.Void,
+  error: ServerHubRpcError,
+});
+
+const WsServerHubDefinitionsRpc = Rpc.make(WS_METHODS.serverHubDefinitions, {
+  payload: ServerHubDefinitionsInput,
+  success: ServerHubDefinitions,
+  error: ServerHubRpcError,
+});
+
+const WsServerHubStartRpc = Rpc.make(WS_METHODS.serverHubStart, {
+  payload: ServerHubStartInput,
+  success: ServerHubServer,
+  error: ServerHubRpcError,
+});
+
+const WsServerHubStopRpc = Rpc.make(WS_METHODS.serverHubStop, {
+  payload: ServerHubServerInput,
+  success: ServerHubServer,
+  error: ServerHubRpcError,
+});
+
+const WsServerHubLogsRpc = Rpc.make(WS_METHODS.serverHubLogs, {
+  payload: ServerHubLogsInput,
+  success: ServerHubLogs,
+  error: ServerHubRpcError,
+});
+
 const WsReviewGetDiffFileContentsRpc = Rpc.make(WS_METHODS.reviewGetDiffFileContents, {
   payload: ReviewDiffFileContentsInput,
   success: ReviewDiffFileContentsResult,
@@ -2966,6 +3023,12 @@ export const WsRpcGroup = RpcGroup.make(
   WsLanguageServerReferencesRpc,
   // Fork: the Git graph panel.
   WsGitGraphLogRpc,
+  WsServerHubSubscribeRpc,
+  WsServerHubRefreshRpc,
+  WsServerHubDefinitionsRpc,
+  WsServerHubStartRpc,
+  WsServerHubStopRpc,
+  WsServerHubLogsRpc,
   WsGitGraphCommitDetailsRpc,
   WsTerminalOpenRpc,
   WsTerminalAttachRpc,

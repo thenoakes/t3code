@@ -282,6 +282,19 @@ describe("LanguageServerManager", () => {
     }).pipe(Effect.scoped, Effect.provide(layer)),
   );
 
+  it.effect("starts no server while code navigation is off", () =>
+    Effect.gen(function* () {
+      const { cwd } = yield* workspace([fakeServer()]);
+      const settings = yield* ServerSettings.ServerSettingsService;
+      yield* settings.updateSettings({ codeNavigationEnabled: false });
+      const manager = yield* LanguageServerManager.LanguageServerManager;
+      const error = yield* manager
+        .definition({ cwd, path: "src/a.ts", position: at })
+        .pipe(Effect.flip);
+      expect(error._tag).toBe("LanguageServerNotConfiguredError");
+    }).pipe(Effect.scoped, Effect.provide(layer)),
+  );
+
   it.effect("names the command when it is neither in the workspace nor on PATH", () =>
     Effect.gen(function* () {
       const { cwd } = yield* workspace([fakeServer({ command: "missing-language-server" })]);

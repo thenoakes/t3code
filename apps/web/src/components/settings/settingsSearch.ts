@@ -41,6 +41,8 @@ export type SettingsPath =
   | "/settings/secrets"
   | "/settings/maintenance"
   | "/settings/labs"
+  // Fork: Nexus's Optional features page.
+  | "/settings/features"
   | "/settings/about"
   | "/settings/archived";
 
@@ -123,6 +125,8 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/secrets": msg("Secrets"),
   "/settings/maintenance": msg("Maintenance"),
   "/settings/labs": msg("Labs"),
+  // Fork: Nexus's Optional features page.
+  "/settings/features": msg("Optional features"),
   "/settings/about": msg("About"),
   "/settings/voice": msg("Voice"),
   "/settings/archived": msg("Archive"),
@@ -178,7 +182,14 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
   {
     heading: msg("More"),
     headingHidden: true,
-    paths: ["/settings/maintenance", "/settings/labs", "/settings/about", "/settings/archived"],
+    paths: [
+      "/settings/maintenance",
+      "/settings/labs",
+      // Fork: Nexus's Optional features page.
+      "/settings/features",
+      "/settings/about",
+      "/settings/archived",
+    ],
   },
 ];
 
@@ -632,8 +643,41 @@ const SETTINGS_SEARCH_ITEMS = [
   // Fork: Nexus code navigation.
   {
     id: "code-navigation",
+    title: msg("Code navigation"),
+    to: "/settings/features",
+    scope: "environment",
+    searchTerms: [msg("optional feature go to definition find references lsp")],
+  },
+  {
+    id: "server-hub",
+    title: msg("Server hub"),
+    to: "/settings/features",
+    scope: "environment",
+    searchTerms: [msg("optional feature dev servers dev clients start stop worktree preview mcp")],
+  },
+  {
+    id: "server-hub-url",
+    title: msg("Server hub URL"),
+    to: "/settings/features",
+    // Shown only while the hub is on, so search lands on the switch that turns it on.
+    targetId: "server-hub",
+    scope: "environment",
+    searchTerms: [msg("hub address port localhost")],
+  },
+  {
+    id: "server-hub-identity",
+    title: msg("Sign-in message type"),
+    to: "/settings/features",
+    targetId: "server-hub",
+    scope: "environment",
+    searchTerms: [msg("hub identity user sign in dialog postmessage")],
+  },
+  {
+    id: "language-servers",
     title: msg("Language servers"),
-    to: "/settings/labs",
+    to: "/settings/features",
+    // Shown only while code navigation is on, so search lands on the switch that turns it on.
+    targetId: "code-navigation",
     scope: "environment",
     searchTerms: [
       msg(
@@ -1661,6 +1705,8 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/tools": null,
   "/settings/maintenance": null,
   "/settings/labs": null,
+  // Fork: Nexus's Optional features page.
+  "/settings/features": null,
   "/settings/about": null,
   "/settings/archived": "project-defaults",
 };
@@ -1671,6 +1717,8 @@ const RENAMED_SETTINGS_PATHS: ReadonlyMap<string, SettingsPath> = new Map([
   ["/settings/beta", "/settings/labs"],
 ]);
 const SPLIT_SETTINGS_PATHS: ReadonlySet<string> = new Set([
+  // Fork: Code navigation moved from Labs to Optional features.
+  "/settings/labs",
   "/settings/general",
   "/settings/appearance",
   "/settings/source-control",

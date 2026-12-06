@@ -31,6 +31,8 @@ import {
   Settings2Icon,
   ShieldCheckIcon,
   SmartphoneIcon,
+  // Fork: Nexus's Optional features page.
+  ToggleRightIcon,
   WrenchIcon,
   XIcon,
 } from "lucide-react";
@@ -118,6 +120,8 @@ const SETTINGS_SECTION_ICONS: Readonly<
   "/settings/secrets": KeyRoundIcon,
   "/settings/maintenance": WrenchIcon,
   "/settings/labs": FlaskConicalIcon,
+  // Fork: Nexus's Optional features page.
+  "/settings/features": ToggleRightIcon,
   "/settings/about": InfoIcon,
   "/settings/archived": ArchiveIcon,
 };

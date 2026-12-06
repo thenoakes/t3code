@@ -189,7 +189,7 @@ import {
   useRightPanelStore,
 } from "../rightPanelStore";
 // Fork: Nexus's own right-panel tabs.
-import { NEXUS_PANEL_LIST } from "./nexusPanels/registry";
+import { useNexusPanelList } from "./nexusPanels/registry";
 import { getLatestThreadForProject, sortThreads } from "@t3tools/client-runtime/state/thread-sort";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import {
@@ -1101,6 +1101,8 @@ function OpenCommandPaletteDialog(props: {
     (item) => projectJumpItems.get(item.value) ?? item,
   );
 
+  // Fork: Nexus's own right-panel tabs, offered where their optional feature is on.
+  const nexusPanels = useNexusPanelList(activeThread?.environmentId ?? null);
   const {
     threadItems: allThreadItems,
     threadMessageItems,
@@ -1702,7 +1704,7 @@ function OpenCommandPaletteDialog(props: {
   // Fork: Nexus's own right-panel tabs.
   if (activeThread !== null) {
     const threadRef = scopeThreadRef(activeThread.environmentId, activeThread.id);
-    for (const panel of NEXUS_PANEL_LIST) {
+    for (const panel of nexusPanels) {
       const Icon = panel.icon;
       actionItems.push({
         kind: "action",
