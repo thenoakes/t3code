@@ -69,6 +69,7 @@ version=$(defaults read "$new_app/Contents/Info" CFBundleShortVersionString)
 cat >"$stage/swap.sh" <<'SWAP'
 set -eu
 app_id=$1 new_app=$2 app_path=$3 stage=$4
+: >"$stage/detached"
 running() { [ "$(osascript -e "application id \"$app_id\" is running" 2>/dev/null)" = true ]; }
 echo "$(date '+%F %T') Installing $new_app to $app_path"
 # Let the script that started this exit before its terminal goes away.
@@ -102,6 +103,18 @@ mkdir -p "$LOG_DIR"
 # setsid puts the helper in its own session, so closing Nexus and this terminal leaves it running.
 nohup perl -MPOSIX=setsid -e 'setsid() or die "setsid: $!"; exec @ARGV' \
   /bin/sh "$stage/swap.sh" "$APP_ID" "$new_app" "$APP_PATH" "$stage" >>"$LOG" 2>&1 &
+
+# Nexus's Update button stops this script's process group once it exits, so wait until the helper
+# has left the group; exiting first took the helper down with it.
+waited=0
+while [ ! -e "$stage/detached" ]; do
+  sleep 0.1
+  waited=$((waited + 1))
+  if [ "$waited" -ge 100 ]; then
+    echo "The install helper did not start. The new build is at $new_app; see $LOG."
+    exit 1
+  fi
+done
 
 echo "Nexus $version is built. Nexus will quit, update and reopen in a moment."
 echo "If it doesn't, see $LOG."
