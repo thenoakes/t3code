@@ -13392,36 +13392,6 @@
     "in diesem Terminal aus."
   ],
   "9d9b9624c7bd95df": "Andere Ordner",
-  "cf0f6af764c149e2": [
-    "Zu ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " hinzugefügt. Öffne ein neues Terminal, um",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "t3"
-    },
-    " zu verwenden."
-  ],
-  "aa11fcec9c893353": [
-    "Verwende ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "t3"
-    },
-    " in jedem Terminal. Fügt eine Zeile zu",
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    " hinzu."
-  ],
   "f5d986fad54b4670": "Zu PATH hinzufügen",
   "7f5a37821edc1814": "Erlaubt",
   "86a2917f997a6e61": "Erlauben",

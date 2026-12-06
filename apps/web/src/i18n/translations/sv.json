@@ -13187,36 +13187,6 @@
     "i den här terminalen."
   ],
   "9d9b9624c7bd95df": "Andra mappar",
-  "cf0f6af764c149e2": [
-    "Tillagd i ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". Öppna en ny terminal för att använda",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "t3"
-    },
-    "."
-  ],
-  "aa11fcec9c893353": [
-    "Använd ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "t3"
-    },
-    " från valfri terminal. Lägger till en rad i",
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    "."
-  ],
   "f5d986fad54b4670": "Lägg till i PATH",
   "7f5a37821edc1814": "Tillåten",
   "86a2917f997a6e61": "Tillåt",

@@ -14366,36 +14366,6 @@
     "w tym terminalu."
   ],
   "9d9b9624c7bd95df": "Inne foldery",
-  "cf0f6af764c149e2": [
-    "Dodano do ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". Otwórz nowy terminal, aby użyć",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "t3"
-    },
-    "."
-  ],
-  "aa11fcec9c893353": [
-    "Używaj ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "t3"
-    },
-    " z dowolnego terminala. Dodaje jedną linię do",
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    "."
-  ],
   "f5d986fad54b4670": "Dodaj do PATH",
   "7f5a37821edc1814": "Dozwolone",
   "86a2917f997a6e61": "Zezwól",
