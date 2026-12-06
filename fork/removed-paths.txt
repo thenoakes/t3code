@@ -16,6 +16,7 @@ scripts/metrics/mobile
 :!.github/scripts/ci-changes.d.cts
 scripts/notify-discord-release.ts
 scripts/notify-discord-release.test.ts
+scripts/generate-release-notes.ts
 apps/web/scripts/verify-built-boot.ts
 scripts/resolve-nightly-release.ts
 scripts/smoke-cli-archive.ts
