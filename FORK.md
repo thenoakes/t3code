@@ -59,6 +59,11 @@ fork/sync-upstream.sh
 The script merges `upstream/main`, deletes the removed paths again, regenerates the lockfile and
 lists any conflicts left. Resolve them, typecheck, commit, then merge `thin` into `nexus`.
 
+A Nexus scheduled task, "Sync Nexus with upstream", does this about once a day: a 24-hour interval,
+so a run missed while the laptop is off happens when Nexus next opens. It skips the run unless the
+checkout is on `nexus` with no changes, resolves only clear conflicts, never pushes, and otherwise
+aborts and reports what needs a decision.
+
 ## Node
 
 The repository needs the Node version in `package.json` `engines` (also written to
