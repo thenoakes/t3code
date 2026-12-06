@@ -269,4 +269,4 @@ changes. While it builds, the X in the wordmark takes the accent colour.
 
 Notarizing needs credentials stored once, with an app-specific password:
 
-    xcrun notarytool store-credentials nexus-notary --apple-id <apple-id> --team-id 4DD68MB2CS
+    xcrun notarytool store-credentials nexus-notary --apple-id <apple-id> --team-id <team-id>
