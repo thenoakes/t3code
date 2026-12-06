@@ -404,6 +404,10 @@
       "types": "./src/state/relayDiscovery.ts",
       "default": "./src/state/relayDiscovery.ts"
     },
+    "./state/gitGraph": {
+      "types": "./src/state/gitGraph.ts",
+      "default": "./src/state/gitGraph.ts"
+    },
     "./state/review": {
       "types": "./src/state/review.ts",
       "default": "./src/state/review.ts"

@@ -86,3 +86,4 @@ export * from "./clientRpcPermissions.ts";
 export * from "./readAloud.ts";
 // Fork: Nexus build status for the wordmark popover.
 export * from "./forkNexusBuild.ts";
+export * from "./gitGraph.ts";

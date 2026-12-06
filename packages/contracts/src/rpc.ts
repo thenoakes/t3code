@@ -190,6 +190,14 @@ import {
   VcsRefreshStatusResponse,
   VcsStatusStreamEvent,
 } from "./git.ts";
+// Fork: the Git graph panel.
+import {
+  GitGraphCommitDetails,
+  GitGraphCommitDetailsInput,
+  GitGraphError,
+  GitGraphLogInput,
+  GitGraphLogResult,
+} from "./gitGraph.ts";
 import {
   ReviewBranchCommitsInput,
   ReviewBranchCommitsResult,
@@ -600,6 +608,9 @@ export const WS_METHODS = {
   // Fork: Nexus code navigation.
   languageServerDefinition: "languageServer.definition",
   languageServerReferences: "languageServer.references",
+  // Fork: the Git graph panel.
+  gitGraphLog: "gitGraph.log",
+  gitGraphCommitDetails: "gitGraph.commitDetails",
 
   terminalOpen: "terminal.open",
   terminalAttach: "terminal.attach",
@@ -2124,6 +2135,19 @@ const WsReviewGetDiffPreviewRpc = Rpc.make(WS_METHODS.reviewGetDiffPreview, {
   error: Schema.Union([ReviewDiffPreviewError, EnvironmentAuthorizationError]),
 });
 
+// Fork: the Git graph panel.
+const WsGitGraphLogRpc = Rpc.make(WS_METHODS.gitGraphLog, {
+  payload: GitGraphLogInput,
+  success: GitGraphLogResult,
+  error: Schema.Union([GitGraphError, EnvironmentAuthorizationError]),
+});
+
+const WsGitGraphCommitDetailsRpc = Rpc.make(WS_METHODS.gitGraphCommitDetails, {
+  payload: GitGraphCommitDetailsInput,
+  success: GitGraphCommitDetails,
+  error: Schema.Union([GitGraphError, EnvironmentAuthorizationError]),
+});
+
 const WsReviewGetDiffFileContentsRpc = Rpc.make(WS_METHODS.reviewGetDiffFileContents, {
   payload: ReviewDiffFileContentsInput,
   success: ReviewDiffFileContentsResult,
@@ -2928,6 +2952,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsReviewGetDiffFileContentsRpc,
   WsLanguageServerDefinitionRpc,
   WsLanguageServerReferencesRpc,
+  // Fork: the Git graph panel.
+  WsGitGraphLogRpc,
+  WsGitGraphCommitDetailsRpc,
   WsTerminalOpenRpc,
   WsTerminalAttachRpc,
   WsTerminalObserveRpc,

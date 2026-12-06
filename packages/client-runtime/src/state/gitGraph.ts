@@ -1,0 +1,29 @@
+// Fork: the Git graph panel's history queries.
+import { WS_METHODS } from "@t3tools/contracts";
+import type { Atom } from "effect/reactivity";
+
+import type { EnvironmentRegistry } from "../connection/registry.ts";
+import { createEnvironmentRpcCommand, createEnvironmentRpcQueryAtomFamily } from "./runtime.ts";
+
+export function createGitGraphEnvironmentAtoms<R, E>(
+  runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
+) {
+  return {
+    /** The first page, reloaded when the panel opens, changes scope or refreshes. */
+    log: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:git-graph:log",
+      tag: WS_METHODS.gitGraphLog,
+    }),
+    /** Later pages, which the panel appends as it scrolls. */
+    logPage: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:git-graph:log-page",
+      tag: WS_METHODS.gitGraphLog,
+    }),
+    commitDetails: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:git-graph:commit-details",
+      tag: WS_METHODS.gitGraphCommitDetails,
+      // A commit never changes.
+      staleTimeMs: Number.POSITIVE_INFINITY,
+    }),
+  };
+}

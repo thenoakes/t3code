@@ -188,6 +188,8 @@ import {
   selectActiveRightPanel,
   useRightPanelStore,
 } from "../rightPanelStore";
+// Fork: Nexus's own right-panel tabs.
+import { NEXUS_PANEL_LIST } from "./nexusPanels/registry";
 import { getLatestThreadForProject, sortThreads } from "@t3tools/client-runtime/state/thread-sort";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import {
@@ -1695,6 +1697,24 @@ function OpenCommandPaletteDialog(props: {
         useRightPanelStore.getState().open(threadRef, "pull-requests");
       },
     });
+  }
+
+  // Fork: Nexus's own right-panel tabs.
+  if (activeThread !== null) {
+    const threadRef = scopeThreadRef(activeThread.environmentId, activeThread.id);
+    for (const panel of NEXUS_PANEL_LIST) {
+      const Icon = panel.icon;
+      actionItems.push({
+        kind: "action",
+        value: `action:open-${panel.kind}`,
+        searchTerms: [...panel.paletteSearchTerms],
+        title: messages(panel.label),
+        icon: <Icon className={ITEM_ICON_CLASS} />,
+        run: async () => {
+          useRightPanelStore.getState().open(threadRef, panel.kind);
+        },
+      });
+    }
   }
 
   if (activeThread !== null && canShareActiveThreadWithGuest) {

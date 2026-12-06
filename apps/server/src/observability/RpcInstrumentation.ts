@@ -255,6 +255,9 @@ const RPC_AGGREGATES = {
   // Fork: Nexus code navigation.
   [WS_METHODS.languageServerDefinition]: "workspace",
   [WS_METHODS.languageServerReferences]: "workspace",
+  // Fork: the Git graph panel.
+  [WS_METHODS.gitGraphLog]: "review",
+  [WS_METHODS.gitGraphCommitDetails]: "review",
   [WS_METHODS.terminalOpen]: "terminal",
   [WS_METHODS.terminalAttach]: "terminal",
   [WS_METHODS.terminalObserve]: "terminal",

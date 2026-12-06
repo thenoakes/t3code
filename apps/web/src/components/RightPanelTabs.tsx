@@ -124,6 +124,9 @@ import { resolvePullRequestState } from "./pullRequest/pullRequestPresentation";
 import { resolvePullRequestReferenceHost } from "./pullRequest/pullRequestDetail.logic";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { observeResize } from "~/lib/observeResize";
+// Fork: Nexus's own right-panel tabs.
+import { NEXUS_PANELS, NEXUS_PANEL_LIST } from "./nexusPanels/registry";
+import { isNexusPanelSurface, type NexusPanelKind } from "~/nexusPanelKinds";
 import { surfaceShortcutKey } from "~/lib/surfaceShortcutKey";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 
@@ -178,6 +181,9 @@ export interface RightPanelTabsProps {
   onAddDevice: () => void;
   /** Absent where side chats are not offered. */
   onAddSideChat?: (() => void) | undefined;
+  /** Fork: Nexus's own tabs; absent where they are not offered. */
+  onAddNexusPanel?: ((kind: NexusPanelKind) => void) | undefined;
+  nexusPanelsAvailable?: boolean | undefined;
   browserAvailable: boolean;
   terminalAvailable: boolean;
   diffAvailable: boolean;
@@ -362,6 +368,9 @@ function RightPanelEmptyState(props: {
   onAddDevice: () => void;
   /** Absent where side chats are not offered. */
   onAddSideChat?: (() => void) | undefined;
+  /** Fork: Nexus's own tabs; absent where they are not offered. */
+  onAddNexusPanel?: ((kind: NexusPanelKind) => void) | undefined;
+  nexusPanelsAvailable?: boolean | undefined;
   browserAvailable: boolean;
   terminalAvailable: boolean;
   diffAvailable: boolean;
@@ -434,6 +443,8 @@ function RightPanelEmptyState(props: {
       disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.device),
       onClick: props.onAddDevice,
     },
+    // Fork: Nexus's own right-panel tabs.
+    ...nexusPanelActions(props.onAddNexusPanel, props.nexusPanelsAvailable === true, messages),
     ...(props.onAddSideChat
       ? [
           {
@@ -613,12 +624,31 @@ function RightPanelEmptyState(props: {
   );
 }
 
+// Fork: Nexus's own right-panel tabs, offered beside upstream's in the new-tab menus.
+function nexusPanelActions(
+  onAdd: ((kind: NexusPanelKind) => void) | undefined,
+  available: boolean,
+  resolve: MessageResolver,
+) {
+  if (!onAdd) return [];
+  return NEXUS_PANEL_LIST.map((panel) => ({
+    label: panel.label,
+    icon: panel.icon,
+    shortcut: panel.shortcut,
+    available,
+    disabledReason: resolve(SURFACE_UNAVAILABLE_HINTS.files),
+    onClick: () => onAdd(panel.kind),
+  }));
+}
+
 function surfaceTitle(
   surface: RightPanelSurface,
   sessions: Readonly<Record<string, PreviewSessionSnapshot>>,
   terminalLabelsById: ReadonlyMap<string, string>,
   resolve: MessageResolver = m,
 ): string {
+  // Fork: Nexus's own right-panel tabs.
+  if (isNexusPanelSurface(surface)) return resolve(NEXUS_PANELS[surface.kind].label);
   switch (surface.kind) {
     case "diff":
       return resolve(msg("Diff"));
@@ -709,6 +739,11 @@ function SurfaceIcon({
   environmentId: EnvironmentId | null;
   pullRequestStatusSeed: PullRequestTabStatusSeed | undefined;
 }) {
+  // Fork: Nexus's own right-panel tabs.
+  if (isNexusPanelSurface(surface)) {
+    const Icon = NEXUS_PANELS[surface.kind].icon;
+    return <Icon className="size-3 shrink-0" />;
+  }
   switch (surface.kind) {
     case "preview":
       return <PreviewFavicon capturedUrl={previewCapturedUrl} url={previewUrl} />;
@@ -1336,6 +1371,8 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       disabledReason: messages(SURFACE_DISABLED_REASONS.device),
       onClick: props.onAddDevice,
     },
+    // Fork: Nexus's own right-panel tabs.
+    ...nexusPanelActions(props.onAddNexusPanel, props.nexusPanelsAvailable === true, messages),
     ...(props.onAddSideChat
       ? [
           {
@@ -1852,6 +1889,8 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             onAddPullRequests={props.onAddPullRequests}
             onAddDevice={props.onAddDevice}
             onAddSideChat={props.onAddSideChat}
+            onAddNexusPanel={props.onAddNexusPanel}
+            nexusPanelsAvailable={props.nexusPanelsAvailable === true}
             browserAvailable={props.browserAvailable}
             terminalAvailable={props.terminalAvailable}
             diffAvailable={props.diffAvailable}

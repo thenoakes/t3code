@@ -19,6 +19,8 @@ import {
   type LinkedThreadSurface,
 } from "./linkedThreadSurface";
 import type { ThreadPanelPresentation } from "./rightPanelLayout";
+// Fork: Nexus's own right-panel tabs.
+import { NEXUS_PANEL_KINDS, type NexusPanelSurface } from "./nexusPanelKinds";
 import type { ChatFileAttachment } from "./types";
 
 const RIGHT_PANEL_KINDS = [
@@ -34,6 +36,8 @@ const RIGHT_PANEL_KINDS = [
   "thread",
   "linked-thread",
   "workflow-run",
+  // Fork: Nexus's own right-panel tabs.
+  ...NEXUS_PANEL_KINDS,
 ] as const;
 export type RightPanelKind = (typeof RIGHT_PANEL_KINDS)[number];
 
@@ -119,7 +123,9 @@ export type RightPanelSurface =
       environmentId: string;
       runId: string;
       title: string;
-    };
+    }
+  // Fork: Nexus's own right-panel tabs.
+  | NexusPanelSurface;
 
 export type ThreadSurface = { id: `thread:${string}`; kind: "thread"; threadId: ThreadId };
 
@@ -341,6 +347,9 @@ const singletonSurface = (
       return { id: "pull-requests", kind };
     case "device":
       return { id: "device", kind };
+    // Fork: Nexus's own right-panel tabs.
+    default:
+      return { id: kind, kind };
   }
 };
 

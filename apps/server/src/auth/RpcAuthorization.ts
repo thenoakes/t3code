@@ -234,6 +234,9 @@ export const RPC_REQUIRED_SCOPES = {
   // Fork: a language server runs project code (tsserver plugins, build scripts), as a terminal does.
   [WS_METHODS.languageServerDefinition]: AuthTerminalOperateScope,
   [WS_METHODS.languageServerReferences]: AuthTerminalOperateScope,
+  // Fork: the Git graph panel reads history as the Diff panel does.
+  [WS_METHODS.gitGraphLog]: AuthFilesystemReadScope,
+  [WS_METHODS.gitGraphCommitDetails]: AuthFilesystemReadScope,
   [WS_METHODS.terminalOpen]: AuthTerminalOperateScope,
   [WS_METHODS.terminalAttach]: AuthTerminalOperateScope,
   [WS_METHODS.terminalObserve]: AuthTerminalReadScope,

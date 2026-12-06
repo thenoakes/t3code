@@ -30,6 +30,9 @@ import { PullRequestDetailPanel } from "../pullRequest/PullRequestDetailPanel";
 import { PullRequestDetailGhost } from "../pullRequest/PullRequestGhosts";
 import { PullRequestsUnavailableState } from "../pullRequest/PullRequestsUnavailableState";
 import { ThreadPullRequestsPanel } from "../pullRequest/ThreadPullRequestsPanel";
+// Fork: Nexus's own right-panel tabs.
+import { isNexusPanelSurface } from "../../nexusPanelKinds";
+import { NexusPanelContent } from "../nexusPanels/registry";
 
 const PreviewPanel = lazy(() =>
   import("../preview/PreviewPanel").then((module) => ({ default: module.PreviewPanel })),
@@ -93,6 +96,18 @@ export function RightPanelSurfaceContent(props: {
   const { surface, threadRef, visible, onCloseSurface } = props;
   const gt = useGT();
   if (surface === null) return null;
+  // Fork: Nexus's own right-panel tabs.
+  if (isNexusPanelSurface(surface)) {
+    return (
+      <NexusPanelContent
+        key={`${scopedThreadKey(threadRef)}:${surface.id}`}
+        kind={surface.kind}
+        environmentId={props.environmentId}
+        threadRef={threadRef}
+        cwd={props.files.workspaceRoot}
+      />
+    );
+  }
   switch (surface.kind) {
     case "preview":
       return (

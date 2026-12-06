@@ -1,0 +1,950 @@
+// Fork: a read-only Git history graph of the thread's checkout, as a right-panel tab.
+import { LegendList, type LegendListRef } from "@legendapp/list/react";
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import type {
+  EnvironmentId,
+  GitGraphCommit,
+  GitGraphLogResult,
+  GitGraphScope,
+  ScopedThreadRef,
+} from "@t3tools/contracts";
+import type { TimestampFormat } from "@t3tools/contracts/settings";
+import { part, plural, T, useGT, useMessages } from "gt-react";
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
+  CloudIcon,
+  CopyIcon,
+  LaptopIcon,
+  TagIcon,
+  XIcon,
+} from "lucide-react";
+import {
+  Fragment,
+  memo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
+
+import { useDiffPanelStore } from "~/diffPanelStore";
+import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
+import { useNowMinute } from "~/hooks/useNowMinute";
+import { useClientSettings } from "~/hooks/useSettings";
+import { cn } from "~/lib/utils";
+import { useRightPanelStore } from "~/rightPanelStore";
+import { gitGraphEnvironment } from "~/state/gitGraph";
+import { useEnvironmentQuery } from "~/state/query";
+import { reviewEnvironment } from "~/state/review";
+import { useAtomCommand } from "~/state/use-atom-command";
+import { formatFullTimestamp } from "~/timestampFormat";
+
+import { DiffStatLabel } from "../chat/DiffStatLabel";
+import { Button } from "../ui/button";
+import { RefreshIcon } from "../ui/refresh-icon";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { Spinner } from "../ui/spinner";
+import { Toggle, ToggleGroup } from "../ui/toggle-group";
+import {
+  collapseMerges,
+  commitDateLabel,
+  continuesFrom,
+  EMPTY_GRAPH_STATE,
+  GIT_GRAPH_COLOR_COUNT,
+  joinPages,
+  layoutGraph,
+  refLabels,
+  stepSelection,
+  type GraphLayout,
+  type GraphLayoutState,
+  type GraphRow,
+  type RefLabel,
+} from "./gitGraph.logic";
+import {
+  DEFAULT_GIT_GRAPH_VIEW,
+  type GitGraphView,
+  gitGraphScrollOffsets,
+  gitGraphViewKey,
+  useGitGraphViewStore,
+} from "./gitGraphViewStore";
+
+const PAGE_SIZE = 300;
+const ROW_HEIGHT = 24;
+const LANE_WIDTH = 12;
+const MID = ROW_HEIGHT / 2;
+// Mid-tone hues that read on light and dark backgrounds.
+const LANE_COLORS = [
+  "#3b82f6",
+  "#f97316",
+  "#22c55e",
+  "#a855f7",
+  "#ec4899",
+  "#14b8a6",
+  "#eab308",
+  "#ef4444",
+] as const;
+
+const laneColor = (color: number): string =>
+  LANE_COLORS[color % GIT_GRAPH_COLOR_COUNT] ?? LANE_COLORS[0];
+const laneX = (column: number) => column * LANE_WIDTH + LANE_WIDTH / 2;
+
+interface PageLayout {
+  readonly prev: GraphLayoutState;
+  readonly layout: GraphLayout;
+}
+
+// Laid out once per page and the open lines it continues from, so appending a page lays out
+// only that page.
+const pageLayouts = new WeakMap<GitGraphLogResult, PageLayout>();
+
+interface GraphItem {
+  readonly commit: GitGraphCommit;
+  readonly row: GraphRow;
+}
+
+// One item per laid-out row, so the list re-renders a row exactly when its layout changes.
+const graphItems = new WeakMap<GraphRow, GraphItem>();
+
+function graphItem(commit: GitGraphCommit, row: GraphRow): GraphItem {
+  let item = graphItems.get(row);
+  if (item?.commit !== commit) {
+    item = { commit, row };
+    graphItems.set(row, item);
+  }
+  return item;
+}
+
+interface VisibleGraph {
+  readonly commits: ReadonlyArray<GitGraphCommit>;
+  readonly rows: ReadonlyArray<GraphRow>;
+  readonly columns: number;
+  /** Commits loaded, counting those collapsed merges hide; the next page starts from here. */
+  readonly loadedCount: number;
+}
+
+// The last layout with collapsed merges, which lays out every loaded page at once.
+let lastCollapsedLayout:
+  | {
+      readonly pages: ReadonlyArray<GitGraphLogResult>;
+      readonly collapsed: ReadonlyArray<string>;
+      readonly result: VisibleGraph;
+    }
+  | undefined;
+
+function layoutVisible(
+  pages: ReadonlyArray<GitGraphLogResult>,
+  collapsed: ReadonlyArray<string>,
+): VisibleGraph {
+  if (collapsed.length === 0) return layoutPages(pages);
+  const last = lastCollapsedLayout;
+  if (
+    last?.collapsed === collapsed &&
+    last.pages.length === pages.length &&
+    last.pages.every((page, index) => page === pages[index])
+  ) {
+    return last.result;
+  }
+  const loaded = pages.flatMap((page, index) =>
+    index === 0 ? page.commits : page.commits.slice(1),
+  );
+  const commits = collapseMerges(loaded, new Set(collapsed));
+  const layout = layoutGraph(commits);
+  const result = {
+    commits,
+    rows: layout.rows,
+    columns: Math.max(1, layout.columns),
+    loadedCount: loaded.length,
+  };
+  lastCollapsedLayout = { pages, collapsed, result };
+  return result;
+}
+
+function layoutPages(pages: ReadonlyArray<GitGraphLogResult>): VisibleGraph {
+  const commits: GitGraphCommit[] = [];
+  const rows: GraphRow[] = [];
+  let state = EMPTY_GRAPH_STATE;
+  let columns = 1;
+  pages.forEach((page, index) => {
+    let cached = pageLayouts.get(page);
+    if (cached?.prev !== state) {
+      const own = index === 0 ? page.commits : page.commits.slice(1);
+      cached = { prev: state, layout: layoutGraph(own, state) };
+      pageLayouts.set(page, cached);
+    }
+    commits.push(...(index === 0 ? page.commits : page.commits.slice(1)));
+    rows.push(...cached.layout.rows);
+    state = cached.layout.state;
+    columns = Math.max(columns, cached.layout.columns);
+  });
+  return { commits, rows, columns, loadedCount: commits.length };
+}
+
+export function GitGraphPanel(props: {
+  readonly environmentId: EnvironmentId;
+  readonly threadRef: ScopedThreadRef;
+  readonly cwd: string;
+}) {
+  const { environmentId, threadRef, cwd } = props;
+  const gt = useGT();
+  const messages = useMessages();
+  const viewKey = gitGraphViewKey(scopedThreadKey(threadRef), cwd);
+  const view = useGitGraphViewStore((state) => state.byKey[viewKey]) ?? DEFAULT_GIT_GRAPH_VIEW;
+  const updateView = (patch: Partial<GitGraphView>) =>
+    useGitGraphViewStore.getState().update(viewKey, patch);
+  const firstPage = useEnvironmentQuery(
+    gitGraphEnvironment.log({
+      environmentId,
+      input: { cwd, scope: view.scope, skip: 0, limit: PAGE_SIZE },
+    }),
+    messages,
+  );
+  const loadPage = useAtomCommand(gitGraphEnvironment.logPage, { reportFailure: false });
+  const [loadingMore, setLoadingMore] = useState(false);
+  const listRef = useRef<LegendListRef | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  const pages = firstPage.data ? joinPages(firstPage.data, view.laterPages) : [];
+  const graph = layoutVisible(pages, view.collapsedMerges);
+  const hashes = graph.commits.map((commit) => commit.hash);
+  const items = graph.rows.map((row, index) => graphItem(graph.commits[index]!, row));
+  const nowMs = Date.parse(useNowMinute());
+  const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
+  const graphWidth = graph.columns * LANE_WIDTH;
+
+  const refresh = () => {
+    updateView({ laterPages: [] });
+    firstPage.refresh();
+  };
+  const setScope = (scope: GitGraphScope) => {
+    if (scope === view.scope) return;
+    gitGraphScrollOffsets.delete(viewKey);
+    updateView({ scope, selectedHash: null, laterPages: [], collapsedMerges: [] });
+  };
+  const loadMore = () => {
+    const last = pages.at(-1);
+    if (loadingMore || !last?.hasMore) return;
+    setLoadingMore(true);
+    void loadPage({
+      environmentId,
+      input: { cwd, scope: view.scope, skip: graph.loadedCount - 1, limit: PAGE_SIZE },
+    }).then((result) => {
+      setLoadingMore(false);
+      if (result._tag !== "Success") return;
+      // History moved under the loaded pages, so start again from the top.
+      if (!continuesFrom(last, result.value)) return refresh();
+      updateView({ laterPages: [...pages.slice(1), result.value] });
+    });
+  };
+  const select = (hash: string | null) => {
+    updateView({ selectedHash: hash });
+    const index = hash === null ? -1 : hashes.indexOf(hash);
+    if (index >= 0) void listRef.current?.scrollIndexIntoView({ index, animated: false });
+  };
+  const setMergeCollapsed = (hash: string, collapse: boolean) => {
+    const others = view.collapsedMerges.filter((entry) => entry !== hash);
+    updateView({ collapsedMerges: collapse ? [...others, hash] : others });
+  };
+  const toggleMerge = (hash: string) =>
+    setMergeCollapsed(hash, !view.collapsedMerges.includes(hash));
+  const openDiff = (hash: string) => {
+    useDiffPanelStore.getState().selectCommit(threadRef, hash, null);
+    useRightPanelStore.getState().open(threadRef, "diff");
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      select(stepSelection(hashes, view.selectedHash, event.key === "ArrowDown" ? 1 : -1));
+    } else if ((event.key === "ArrowLeft" || event.key === "ArrowRight") && view.selectedHash) {
+      // Like a tree: left folds the selected merge, right unfolds it.
+      const selected = graph.commits.find((commit) => commit.hash === view.selectedHash);
+      const collapse = event.key === "ArrowLeft";
+      if (selected && (selected.parents.length > 1 || !collapse)) {
+        if (collapse || view.collapsedMerges.includes(selected.hash)) {
+          event.preventDefault();
+          setMergeCollapsed(selected.hash, collapse);
+        }
+      }
+    } else if (event.key === "Enter" && view.selectedHash) {
+      event.preventDefault();
+      openDiff(view.selectedHash);
+    } else if (event.key === "Escape" && view.selectedHash) {
+      event.preventDefault();
+      event.stopPropagation();
+      select(null);
+    }
+  };
+
+  return (
+    <div
+      ref={containerRef}
+      className="@container/git-graph flex h-full min-w-0 flex-col bg-background"
+    >
+      <div
+        className="flex h-10 min-h-10 shrink-0 items-center justify-between gap-2 border-b border-border/60 px-2"
+        data-surface-subheader
+      >
+        <ToggleGroup
+          aria-label={gt`History scope`}
+          value={[view.scope]}
+          onValueChange={(next) => {
+            const scope = next[0];
+            if (scope === "current" || scope === "all") setScope(scope);
+          }}
+        >
+          <Toggle value="current">
+            <T>Current</T>
+          </Toggle>
+          <Toggle value="all">
+            <T>All</T>
+          </Toggle>
+        </ToggleGroup>
+        <SharedTooltipTrigger
+          render={
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              aria-label={gt`Refresh history`}
+              onClick={refresh}
+            />
+          }
+          label={gt`Refresh history`}
+        >
+          <RefreshIcon size="sm" refreshing={firstPage.isPending} />
+        </SharedTooltipTrigger>
+      </div>
+      <div
+        role="listbox"
+        aria-label={gt`Commits`}
+        tabIndex={0}
+        onKeyDown={onKeyDown}
+        className="min-h-0 flex-1 outline-none"
+      >
+        {firstPage.data === null ? (
+          <div className="flex h-full items-center justify-center p-4 text-center text-muted-foreground text-sm">
+            {firstPage.error ?? <Spinner size="md" tone="muted" />}
+          </div>
+        ) : graph.commits.length === 0 ? (
+          <div className="flex h-full items-center justify-center p-4 text-muted-foreground text-sm">
+            <T>No commits yet</T>
+          </div>
+        ) : (
+          <LegendList<GraphItem>
+            key={view.scope}
+            ref={listRef}
+            data={items}
+            keyExtractor={(item) => item.commit.hash}
+            // Rows re-render when any of what they show besides their own item changes.
+            extraData={`${view.selectedHash}|${view.collapsedMerges.join()}|${graphWidth}|${nowMs}|${timestampFormat}`}
+            estimatedItemSize={ROW_HEIGHT}
+            getFixedItemSize={() => ROW_HEIGHT}
+            drawDistance={ROW_HEIGHT * 20}
+            initialScrollOffset={gitGraphScrollOffsets.get(viewKey) ?? 0}
+            onScroll={(event) =>
+              gitGraphScrollOffsets.set(viewKey, event.nativeEvent.contentOffset.y)
+            }
+            onEndReached={loadMore}
+            onEndReachedThreshold={1}
+            className="h-full overflow-x-hidden overscroll-y-contain"
+            renderItem={({ item }) => (
+              <GitGraphRow
+                commit={item.commit}
+                row={item.row}
+                graphWidth={graphWidth}
+                selected={item.commit.hash === view.selectedHash}
+                nowMs={nowMs}
+                timestampFormat={timestampFormat}
+                mergeState={
+                  view.collapsedMerges.includes(item.commit.hash)
+                    ? "collapsed"
+                    : item.commit.parents.length > 1
+                      ? "expanded"
+                      : null
+                }
+                onToggleMerge={toggleMerge}
+                onSelect={select}
+                onOpen={openDiff}
+              />
+            )}
+            ListFooterComponent={
+              loadingMore ? (
+                <div className="flex h-8 items-center justify-center">
+                  <Spinner size="sm" tone="muted" />
+                </div>
+              ) : null
+            }
+          />
+        )}
+      </div>
+      {view.selectedHash ? (
+        <DetailsPane containerRef={containerRef}>
+          <GitGraphDetails
+            key={view.selectedHash}
+            environmentId={environmentId}
+            cwd={cwd}
+            hash={view.selectedHash}
+            onJump={select}
+            onClose={() => select(null)}
+          />
+        </DetailsPane>
+      ) : null}
+    </div>
+  );
+}
+
+const GitGraphRow = memo(function GitGraphRow(props: {
+  readonly commit: GitGraphCommit;
+  readonly row: GraphRow;
+  readonly graphWidth: number;
+  readonly selected: boolean;
+  readonly nowMs: number;
+  readonly timestampFormat: TimestampFormat;
+  readonly mergeState: "expanded" | "collapsed" | null;
+  readonly onToggleMerge: (hash: string) => void;
+  readonly onSelect: (hash: string) => void;
+  readonly onOpen: (hash: string) => void;
+}) {
+  const { commit, row, selected } = props;
+  const gt = useGT();
+  const { copyToClipboard, isCopied } = useCopyToClipboard();
+  return (
+    <div
+      role="option"
+      aria-selected={selected}
+      className={cn(
+        "group/row flex cursor-default items-center gap-2 ps-1.5 pe-2 text-xs",
+        selected ? "bg-accent text-accent-foreground" : "hover:bg-accent/50",
+      )}
+      style={{ height: ROW_HEIGHT }}
+      onClick={() => props.onSelect(commit.hash)}
+      onDoubleClick={() => props.onOpen(commit.hash)}
+    >
+      <GraphCell
+        row={row}
+        width={props.graphWidth}
+        mergeState={props.mergeState}
+        onToggleMerge={() => props.onToggleMerge(commit.hash)}
+      />
+      {/* Shown on hover or selection, so 300 rows of copy buttons don't crowd the list. */}
+      <span
+        className={cn(
+          "flex shrink-0 opacity-0 focus-within:opacity-100 group-hover/row:opacity-100",
+          (selected || isCopied) && "opacity-100",
+        )}
+      >
+        <Button
+          type="button"
+          size="icon-tiny"
+          variant="ghost-muted"
+          aria-label={gt`Copy commit hash`}
+          onClick={(event) => {
+            event.stopPropagation();
+            copyToClipboard(commit.hash, undefined);
+          }}
+          onDoubleClick={(event) => event.stopPropagation()}
+        >
+          {isCopied ? <CheckIcon /> : <CopyIcon />}
+        </Button>
+      </span>
+      <span className="flex min-w-0 flex-1 items-center gap-1.5">
+        <RefLabels commit={commit} color={row.color} />
+        <span className="truncate">{commit.subject}</span>
+      </span>
+      <SharedTooltipTrigger
+        render={<span className="w-12 shrink-0 text-right text-muted-foreground tabular-nums" />}
+        label={<CommitTimesCard commit={commit} timestampFormat={props.timestampFormat} />}
+        side="left"
+      >
+        {commitDateLabel(commit.authoredAt, props.nowMs)}
+      </SharedTooltipTrigger>
+    </div>
+  );
+});
+
+/** Who wrote and who committed a commit, with exact times, for the row's date column. */
+function CommitTimesCard(props: {
+  readonly commit: GitGraphCommit;
+  readonly timestampFormat: TimestampFormat;
+}) {
+  const { commit, timestampFormat } = props;
+  const gt = useGT();
+  const people = [
+    {
+      role: gt`Authored`,
+      name: commit.author,
+      email: commit.authorEmail,
+      at: commit.authoredAt,
+    },
+    {
+      role: gt`Committed`,
+      name: commit.committer,
+      email: commit.committerEmail,
+      at: commit.committedAt,
+    },
+  ];
+  return (
+    <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 py-0.5 text-xs">
+      {people.map((person) => (
+        <Fragment key={person.role}>
+          <span className="text-muted-foreground">{person.role}</span>
+          <span className="flex flex-col">
+            <span>
+              {person.name} <span className="text-muted-foreground">{person.email}</span>
+            </span>
+            <span className="text-muted-foreground tabular-nums">
+              {formatFullTimestamp(person.at, timestampFormat)}
+            </span>
+          </span>
+        </Fragment>
+      ))}
+    </div>
+  );
+}
+
+function GraphCell(props: {
+  readonly row: GraphRow;
+  readonly width: number;
+  readonly mergeState: "expanded" | "collapsed" | null;
+  readonly onToggleMerge: () => void;
+}) {
+  const { row, mergeState } = props;
+  const gt = useGT();
+  const color = laneColor(row.color);
+  const nodeX = laneX(row.column);
+  const resumed = row.resumed[0];
+  const curve = (x1: number, y1: number, x2: number, y2: number) =>
+    x1 === x2
+      ? `M ${x1} ${y1} L ${x2} ${y2}`
+      : `M ${x1} ${y1} C ${x1} ${(y1 + y2) / 2} ${x2} ${(y1 + y2) / 2} ${x2} ${y2}`;
+  return (
+    <span className="relative shrink-0" style={{ width: props.width, height: ROW_HEIGHT }}>
+      <svg
+        aria-hidden="true"
+        width={props.width}
+        height={ROW_HEIGHT}
+        className="overflow-visible"
+        fill="none"
+        strokeWidth={1.5}
+        strokeLinecap="round"
+      >
+        {row.passing.map((line) => (
+          <path
+            key={`p${line.column}`}
+            d={curve(laneX(line.column), 0, laneX(line.column), ROW_HEIGHT)}
+            stroke={laneColor(line.color)}
+          />
+        ))}
+        {row.incoming.map((line) => (
+          <path
+            key={`i${line.column}`}
+            d={curve(laneX(line.column), 0, nodeX, MID)}
+            stroke={laneColor(line.color)}
+          />
+        ))}
+        {row.outgoing.map((line) => (
+          <path
+            key={`o${line.column}`}
+            d={curve(nodeX, MID, laneX(line.column), ROW_HEIGHT)}
+            stroke={laneColor(line.color)}
+          />
+        ))}
+        {row.parked.map((line) => {
+          const x = line.fromNode ? nodeX + LANE_WIDTH / 2 : laneX(line.column);
+          const y = line.fromNode ? ROW_HEIGHT - 4 : MID - 3;
+          return (
+            <g
+              key={`k${line.fromNode ? "n" : ""}${line.column}:${line.color}`}
+              stroke={laneColor(line.color)}
+            >
+              <path d={line.fromNode ? curve(nodeX, MID, x, y) : curve(x, 0, x, y)} />
+              <path d={`M ${x - 2.5} ${y} L ${x + 2.5} ${y}`} />
+            </g>
+          );
+        })}
+        {resumed ? (
+          // Lines that resume here all join the node, so one marker stands for them.
+          <g stroke={laneColor(resumed.color)}>
+            <path d={`M ${nodeX - 2.5} 3 L ${nodeX + 2.5} 3`} />
+            <path d={curve(nodeX, 3, nodeX, MID)} />
+          </g>
+        ) : null}
+        {mergeState === null ? (
+          <circle cx={nodeX} cy={MID} r={3.5} fill={color} stroke={color} />
+        ) : null}
+      </svg>
+      {mergeState === null ? null : (
+        // Out of the tab order: the list's arrow keys fold and unfold the selected merge.
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label={mergeState === "collapsed" ? gt`Expand merge` : gt`Collapse merge`}
+          aria-expanded={mergeState === "expanded"}
+          className="absolute flex size-3 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border bg-background hover:bg-accent"
+          style={{ left: nodeX, top: MID, borderColor: color, borderWidth: 1.5, color }}
+          onClick={(event) => {
+            event.stopPropagation();
+            props.onToggleMerge();
+          }}
+          onDoubleClick={(event) => event.stopPropagation()}
+        >
+          {mergeState === "collapsed" ? (
+            <ChevronRightIcon aria-hidden className="size-2.5" strokeWidth={3} />
+          ) : (
+            <ChevronDownIcon aria-hidden className="size-2.5" strokeWidth={3} />
+          )}
+        </button>
+      )}
+    </span>
+  );
+}
+
+// Labels take their commit's lane colour; icons say what kind of ref each is.
+function RefLabels(props: { readonly commit: GitGraphCommit; readonly color: number }) {
+  const gt = useGT();
+  if (props.commit.refs.length === 0) return null;
+  const color = laneColor(props.color);
+  return refLabels(props.commit.refs).map((label) => {
+    const local = label.kind === "head" || label.kind === "branch";
+    const detached = label.kind === "head" && label.name === "HEAD";
+    return (
+      <SharedTooltipTrigger
+        key={`${label.kind}:${label.name}`}
+        render={
+          <span
+            className="flex max-w-40 shrink-0 items-center gap-1 rounded border px-1 py-px text-3xs text-foreground leading-tight"
+            style={{
+              borderColor: `color-mix(in srgb, ${color} 55%, transparent)`,
+              backgroundColor: `color-mix(in srgb, ${color} 15%, transparent)`,
+            }}
+          />
+        }
+        label={<RefLabelCard label={label} color={color} />}
+        side="bottom"
+        align="start"
+      >
+        {label.kind === "head" && !detached ? (
+          <span
+            role="img"
+            aria-label={gt`Checked out`}
+            className="size-1.5 shrink-0 rounded-full"
+            style={{ backgroundColor: color }}
+          />
+        ) : null}
+        <span className={cn("truncate", label.kind === "head" && "font-semibold")}>
+          {label.name}
+        </span>
+        {local && !detached ? (
+          <LaptopIcon aria-label={gt`Local branch`} className="size-2.5 shrink-0" />
+        ) : null}
+        {label.kind === "remote" || label.remotes.length > 0 ? (
+          <CloudIcon aria-label={gt`Remote branch`} className="size-2.5 shrink-0" />
+        ) : null}
+        {label.kind === "tag" ? (
+          <TagIcon aria-label={gt`Tag`} className="size-2.5 shrink-0" />
+        ) : null}
+      </SharedTooltipTrigger>
+    );
+  });
+}
+
+/** What a ref label stands for, in full: its kind and the remote branches on the same commit. */
+function RefLabelCard(props: { readonly label: RefLabel; readonly color: string }) {
+  const { label, color } = props;
+  const gt = useGT();
+  const detached = label.kind === "head" && label.name === "HEAD";
+  return (
+    <div className="flex min-w-40 flex-col gap-1 py-0.5 text-xs">
+      <span className="break-all font-medium">{detached ? gt`Detached HEAD` : label.name}</span>
+      {label.kind === "head" && !detached ? (
+        <span className="flex items-center gap-1.5 text-muted-foreground">
+          <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: color }} />
+          {gt`Checked out`}
+        </span>
+      ) : null}
+      {(label.kind === "head" && !detached) || label.kind === "branch" ? (
+        <span className="flex items-center gap-1.5 text-muted-foreground">
+          <LaptopIcon aria-hidden className="size-3 shrink-0" />
+          {gt`Local branch`}
+        </span>
+      ) : null}
+      {label.kind === "remote" ? (
+        <span className="flex items-center gap-1.5 text-muted-foreground">
+          <CloudIcon aria-hidden className="size-3 shrink-0" />
+          {gt`Remote branch`}
+        </span>
+      ) : null}
+      {label.remotes.map((remote) => (
+        <span key={remote} className="flex items-center gap-1.5 text-muted-foreground">
+          <CloudIcon aria-hidden className="size-3 shrink-0" />
+          <span className="break-all">
+            {gt`In sync with ${{ remoteBranch: `${remote}/${label.name}` }}`}
+          </span>
+        </span>
+      ))}
+      {label.kind === "tag" ? (
+        <span className="flex items-center gap-1.5 text-muted-foreground">
+          <TagIcon aria-hidden className="size-3 shrink-0" />
+          {gt`Tag`}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+const DETAILS_MIN_HEIGHT = 120;
+const LIST_MIN_HEIGHT = 96;
+
+/** The commit details below the list, with a divider that resizes it for every commit alike. */
+function DetailsPane(props: {
+  readonly containerRef: RefObject<HTMLDivElement | null>;
+  readonly children: ReactNode;
+}) {
+  const gt = useGT();
+  const height = useGitGraphViewStore((state) => state.detailsHeight);
+  const paneRef = useRef<HTMLDivElement | null>(null);
+  const clamp = (value: number) => {
+    const container = props.containerRef.current?.clientHeight ?? Infinity;
+    return Math.round(
+      Math.max(DETAILS_MIN_HEIGHT, Math.min(value, container - LIST_MIN_HEIGHT - 40)),
+    );
+  };
+  const commit = (value: number) => useGitGraphViewStore.getState().setDetailsHeight(clamp(value));
+  // Dragging writes the height straight to the pane and saves it once, on release.
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    const pane = paneRef.current;
+    if (!pane || event.button !== 0) return;
+    event.preventDefault();
+    const handle = event.currentTarget;
+    handle.setPointerCapture(event.pointerId);
+    const startY = event.clientY;
+    const startHeight = pane.offsetHeight;
+    const onMove = (move: globalThis.PointerEvent) => {
+      pane.style.height = `${clamp(startHeight + startY - move.clientY)}px`;
+    };
+    const onUp = () => {
+      handle.removeEventListener("pointermove", onMove);
+      handle.removeEventListener("pointerup", onUp);
+      handle.removeEventListener("pointercancel", onUp);
+      commit(pane.offsetHeight);
+    };
+    handle.addEventListener("pointermove", onMove);
+    handle.addEventListener("pointerup", onUp);
+    handle.addEventListener("pointercancel", onUp);
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+    event.preventDefault();
+    event.stopPropagation();
+    commit(height + (event.key === "ArrowUp" ? 24 : -24));
+  };
+  return (
+    <div
+      ref={paneRef}
+      className="relative flex shrink-0 flex-col border-t border-border/60"
+      style={{ height: clamp(height) }}
+    >
+      <div
+        role="separator"
+        aria-orientation="horizontal"
+        aria-label={gt`Resize commit details`}
+        aria-valuenow={height}
+        tabIndex={0}
+        className="group absolute inset-x-0 -top-1 z-10 h-2 cursor-row-resize touch-none select-none outline-none"
+        onPointerDown={onPointerDown}
+        onKeyDown={onKeyDown}
+      >
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-transparent transition-colors duration-150 group-hover:bg-border group-focus-visible:bg-primary/60 group-active:bg-primary/60"
+        />
+      </div>
+      {props.children}
+    </div>
+  );
+}
+
+function GitGraphDetails(props: {
+  readonly environmentId: EnvironmentId;
+  readonly cwd: string;
+  readonly hash: string;
+  readonly onJump: (hash: string) => void;
+  readonly onClose: () => void;
+}) {
+  const { environmentId, cwd, hash } = props;
+  const gt = useGT();
+  const messages = useMessages();
+  const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
+  const details = useEnvironmentQuery(
+    gitGraphEnvironment.commitDetails({ environmentId, input: { cwd, hash } }),
+    messages,
+  );
+  const preview = useEnvironmentQuery(
+    reviewEnvironment.diffPreview({
+      environmentId,
+      input: { cwd, commitSha: hash, metadataOnly: true },
+    }),
+    messages,
+  );
+  const { copyToClipboard, isCopied } = useCopyToClipboard();
+  const files = preview.data?.sources.find((source) => source.kind === "commit")?.files ?? [];
+  const totals = files.reduce(
+    (sum, file) => ({
+      additions: sum.additions + file.additions,
+      deletions: sum.deletions + file.deletions,
+    }),
+    { additions: 0, deletions: 0 },
+  );
+  const commit = details.data;
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col text-xs">
+      <div className="flex shrink-0 items-start gap-2 px-3 pt-2">
+        <div className="min-w-0 flex-1">
+          {commit === null ? (
+            <div className="text-muted-foreground">
+              {details.error ?? <Spinner size="sm" tone="muted" />}
+            </div>
+          ) : (
+            <p className="break-words font-medium text-sm">{commitSubject(commit.message)}</p>
+          )}
+        </div>
+        <SharedTooltipTrigger
+          render={
+            <Button
+              type="button"
+              size="icon-micro"
+              variant="ghost"
+              aria-label={gt`Close commit details`}
+              onClick={props.onClose}
+            />
+          }
+          label={gt`Close commit details`}
+        >
+          <XIcon />
+        </SharedTooltipTrigger>
+      </div>
+      {commit === null ? null : (
+        <>
+          <div className="max-h-1/2 shrink-0 overflow-y-auto px-3 pt-1 pb-2">
+            <div className="flex flex-col gap-2">
+              {commitBody(commit.message) ? (
+                <p className="whitespace-pre-wrap break-words text-muted-foreground">
+                  {commitBody(commit.message)}
+                </p>
+              ) : null}
+              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-muted-foreground">
+                <dt>
+                  <T>Author</T>
+                </dt>
+                <PersonLine
+                  name={commit.author}
+                  email={commit.authorEmail}
+                  date={formatFullTimestamp(commit.authoredAt, timestampFormat)}
+                />
+                <dt>
+                  <T>Committer</T>
+                </dt>
+                <PersonLine
+                  name={commit.committer}
+                  email={commit.committerEmail}
+                  date={formatFullTimestamp(commit.committedAt, timestampFormat)}
+                />
+                <dt>
+                  <T>Commit</T>
+                </dt>
+                <dd className="flex min-w-0 items-center gap-1 text-foreground">
+                  <span className="truncate font-mono">{commit.hash}</span>
+                  <Button
+                    type="button"
+                    size="icon-micro"
+                    variant="ghost"
+                    aria-label={gt`Copy commit hash`}
+                    onClick={() => copyToClipboard(commit.hash, undefined)}
+                  >
+                    {isCopied ? <CheckIcon /> : <CopyIcon />}
+                  </Button>
+                </dd>
+                {commit.parents.length > 0 ? (
+                  <>
+                    <dt>
+                      <T>Parents</T>
+                    </dt>
+                    <dd className="flex min-w-0 flex-wrap gap-1.5">
+                      {commit.parents.map((parent) => (
+                        <button
+                          key={parent}
+                          type="button"
+                          className="font-mono text-primary hover:underline"
+                          onClick={() => props.onJump(parent)}
+                        >
+                          {parent.slice(0, 7)}
+                        </button>
+                      ))}
+                    </dd>
+                  </>
+                ) : null}
+              </dl>
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center justify-between border-t border-border/60 px-3 py-1 text-muted-foreground">
+            <span>
+              {preview.isPending && files.length === 0 ? (
+                <Spinner size="xs" tone="muted" />
+              ) : (
+                gt`${plural(
+                  { count: files.length },
+                  {
+                    one: part`${{ count: files.length }} changed file`,
+                    other: part`${{ count: files.length }} changed files`,
+                  },
+                )}`
+              )}
+            </span>
+            {files.length > 0 ? (
+              <DiffStatLabel
+                additions={totals.additions}
+                deletions={totals.deletions}
+                layout="inline"
+              />
+            ) : null}
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-2">
+            {files.map((file) => (
+              <div key={file.path} className="flex items-center gap-2 py-px">
+                <span className="min-w-0 flex-1 truncate font-mono">
+                  {file.previousPath ? `${file.previousPath} → ${file.path}` : file.path}
+                </span>
+                <DiffStatLabel additions={file.additions} deletions={file.deletions} />
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function PersonLine(props: {
+  readonly name: string;
+  readonly email: string;
+  readonly date: string;
+}) {
+  return (
+    <dd className="flex min-w-0 gap-1.5 text-foreground">
+      <span className="shrink-0">{props.name}</span>
+      <span className="min-w-0 truncate text-muted-foreground">{props.email}</span>
+      <span className="ms-auto shrink-0 text-muted-foreground tabular-nums">{props.date}</span>
+    </dd>
+  );
+}
+
+const commitSubject = (message: string) => message.split("\n", 1)[0] ?? "";
+
+const commitBody = (message: string) => {
+  const newline = message.indexOf("\n");
+  return newline < 0 ? "" : message.slice(newline + 1).trim();
+};

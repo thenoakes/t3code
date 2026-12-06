@@ -150,6 +150,24 @@ button, gold search highlights, with a light variant). It leads the built-in the
 `apps/web/index.html`, which also carries its boot colours. Upstream's stock look is listed as
 "Classic", since the build-time rename would otherwise show it as "Nexus".
 
+## Right-panel tabs
+
+Nexus's own right-panel tabs, such as the Git graph, go through a small registry so upstream's
+panel code is edited only once. `apps/web/src/nexusPanelKinds.ts` lists their ids; each is a
+single tab whose id is its kind. `apps/web/src/components/nexusPanels/registry.tsx` gives each
+one its label, icon, new-tab shortcut letter, command-palette search terms and its content,
+which loads on demand and receives the thread and its folder.
+
+To add a tab, add its id to `NEXUS_PANEL_KINDS` and an entry to `NEXUS_PANELS`. The new-tab
+menus, tab titles and icons, closed-tab restore and the command palette pick it up from there.
+The hooks in upstream files (`rightPanelStore.ts`, `closedViewStore.ts`, `RightPanelTabs.tsx`,
+`RightPanelSurfaceContent.tsx`, `ChatView.tsx`, `CommandPalette.tsx`) are marked `Fork:`; keep
+them when resolving merge conflicts there.
+
+A tab that needs data from the server adds its own calls the way the Git graph does: schemas in
+`packages/contracts/src/gitGraph.ts`, a service in `apps/server/src/gitGraph/`, and its methods
+listed in `ws.ts`, `RpcAuthorization.ts` and `RpcInstrumentation.ts`.
+
 ## Usage data
 
 Upstream sends pseudonymous product analytics to T3's ingest server and, with T3 Connect, relay

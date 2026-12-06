@@ -12,6 +12,8 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import { decodeLinkedThreadSurface } from "./linkedThreadSurface";
 import { resolveStorage } from "./lib/storage";
 import { randomUUID } from "./lib/utils";
+// Fork: Nexus's own right-panel tabs.
+import { isNexusPanelKind } from "./nexusPanelKinds";
 import { decodeThreadSurface, type RightPanelSurface } from "./rightPanelStore";
 
 export type ClosedView =
@@ -119,7 +121,8 @@ const isClosedViewEntry = (entry: unknown): entry is ClosedViewEntry => {
         typeof surface.title === "string"
       );
     default:
-      return false;
+      // Fork: Nexus's own right-panel tabs.
+      return isNexusPanelKind(surface.kind) && surface.id === surface.kind;
   }
 };
 
