@@ -1,6 +1,6 @@
 # T3 Code
 
-> **Fork:** this checkout is a personal fork that removes parts of upstream; see [FORK.md](FORK.md). The mobile apps (`apps/mobile`, `apps/mobile-nitro`), the marketing site (`apps/marketing`) and their skills are deleted, and providers other than Claude and Codex are switched off. Guidance below about those surfaces, including mobile clients, marketing translations and `test-t3-mobile`, does not apply. Web and desktop are the only clients.
+> **Fork:** this checkout is a personal fork that removes parts of upstream; see [FORK.md](FORK.md). The mobile apps (`apps/mobile`, `apps/mobile-nitro`), the marketing site (`apps/marketing`) and their skills are deleted, providers other than Claude and Codex are switched off, and translations are off: wrap user-facing copy as usual and run `vp run i18n:generate`, but leave the non-English catalogs alone. Guidance below about those surfaces, including mobile clients, marketing translations and `test-t3-mobile`, does not apply. Web and desktop are the only clients.
 
 T3 Code is a minimal GUI for coding agents. A Node WebSocket server wraps provider CLIs and agents (Codex, Claude Code, Cursor, Grok, OpenCode, Antigravity, Kiro, Pi, Muse Code, fx) and serves web, desktop, and mobile clients.
 
