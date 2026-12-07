@@ -120,7 +120,7 @@ it.effect("looks a symbol up at its column in the caller's workspace", () =>
         yield* call({ kind: "references", path: "src/app.ts", line: 2, symbol: "helper" }),
       ).toMatchObject({
         code: "invalid_request",
-        message: expect.stringContaining("Settings → Optional features → Code navigation"),
+        message: expect.stringContaining("Settings → Nexus tools → Code navigation"),
       });
       expect(queries).toHaveLength(1);
     }).pipe(

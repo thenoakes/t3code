@@ -109,18 +109,14 @@ the script.
 `fork/brand/nexus-wordmark.svg` (DM Sans Medium, outlined, with the figure as the X) and
 `fork/brand/nexus-x.svg` (the figure alone, traced from `x-figure-source.webp`) are the vector
 marks. The web app inlines them: `NexusWordmark` in the sidebar and standalone pages, and the X in
-upstream's `T3Wordmark`, so every place upstream shows its mark shows the figure.
+upstream's `T3Wordmark`, so every place upstream shows its mark shows the figure. The Nexus tools
+settings page uses the X as its sidebar icon.
 
-## Nexus settings
+## Nexus tools
 
-A setting Nexus adds passes `nexus` to its `SettingsRow`, which shows the X figure beside the title
-with an "Added by Nexus" tooltip (`NexusSettingMark` in `apps/web/src/components/NexusMark.tsx`).
-Upstream's settings that Nexus only renames or rewords are not marked.
-
-## Optional features
-
-Settings → Optional features holds Nexus features that are useful only with a particular setup, so
-they stay out of the way of anyone without it. Each is one section on that page
+Settings → Nexus tools (`/settings/features`) is the home for settings Nexus adds. It holds Nexus
+features that are useful only with a particular setup, so they stay out of the way of anyone without
+it. Each is one section on that page
 (`OptionalFeaturesSettingsPanel.tsx`): a switch stored as a flat `<feature>Enabled` server setting,
 with the feature's own settings, ordinary top-level keys, shown only while it is on. Off means
 inert everywhere: the server does no work for it, its UI and agent tools are hidden. A link to
@@ -128,7 +124,7 @@ inert everywhere: the server does no work for it, its UI and agent tools are hid
 
 ## Server hub
 
-An optional feature, off by default: Settings → Optional features → Server hub. A server hub is a
+A Nexus tool, off by default: Settings → Nexus tools → Server hub. A server hub is a
 local daemon that runs a project's dev servers in any checkout, on its own port and origin, and
 signs them in. It is built separately; its HTTP API v1 is the only contract. Nexus names it
 generically everywhere, and only lists, starts, stops and opens what it has. Turning the feature
@@ -165,7 +161,7 @@ What the code alone does not explain:
 
 ## Code navigation
 
-An optional feature, on unless turned off. Settings → Optional features → Code navigation sets up
+A Nexus tool, on unless turned off. Settings → Nexus tools → Code navigation sets up
 language servers, globally for now. While it is off, no server starts and agents are not offered
 `t3_code_lookup`. With one set up,
 Cmd-click (Ctrl-click) on a symbol in the Diff panel, the pull request Code tab or the File tab goes
@@ -197,7 +193,7 @@ failed) in the panes that use it.
 
 ## Tab headers
 
-An optional feature, off by default: Settings → Optional features → Tab headers. The user defines
+A Nexus tool, off by default: Settings → Nexus tools → Tab headers. The user defines
 request headers (name, a keyword of up to 10 characters, an icon, and the hosts it goes to), and
 each browser tab can send its own value for them, set from chips beside its address bar. The
 contract is `packages/contracts/src/tabHeaders.ts`; edits to upstream files carry `Fork:` comments.
@@ -222,7 +218,7 @@ Not built yet: agent tools for setting a tab's headers.
 ## Side-by-side browsers and breakpoints
 
 A maximized panel can show two browser tabs at once, optionally linking their viewport sizes. The
-Breakpoints optional feature (off by default) adds a strip of one-click widths either side of each
+Breakpoints Nexus tool (off by default) adds a strip of one-click widths either side of each
 user-defined CSS breakpoint, shown while a tab's device toolbar is on and above a linked split.
 The breakpoint contract is `packages/contracts/src/browserBreakpoints.ts`.
 

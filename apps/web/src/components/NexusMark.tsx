@@ -1,7 +1,5 @@
 import type { SVGProps } from "react";
 
-import { SharedTooltipTrigger } from "./ui/shared-tooltip";
-
 // Fork: the Nexus X figure, from fork/brand/nexus-x.svg.
 export function NexusMark(props: SVGProps<SVGSVGElement>) {
   return (
@@ -11,24 +9,5 @@ export function NexusMark(props: SVGProps<SVGSVGElement>) {
         fill="currentColor"
       />
     </svg>
-  );
-}
-
-/** Marks a setting that Nexus adds, so fork-only settings stand apart from upstream's. */
-export function NexusSettingMark() {
-  return (
-    <SharedTooltipTrigger
-      render={
-        <span
-          tabIndex={0}
-          className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-primary outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-        />
-      }
-      // oxlint-disable-next-line t3code/no-untranslated-copy -- Fork: Nexus-only copy.
-      label="Added by Nexus"
-    >
-      {/* oxlint-disable-next-line t3code/no-untranslated-copy -- Fork: Nexus-only copy. */}
-      <NexusMark aria-label="Added by Nexus" role="img" className="size-3" />
-    </SharedTooltipTrigger>
   );
 }

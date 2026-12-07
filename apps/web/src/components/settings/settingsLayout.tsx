@@ -1,5 +1,4 @@
 import { SettingsGroup } from "./SettingsGroup";
-import { NexusSettingMark } from "../NexusMark";
 import { AuthSettingsWriteScope } from "@t3tools/contracts";
 import { usePrimaryEnvironmentId, usePrimaryEnvironment } from "../../state/environments";
 import { useEnvironmentScope, useEnvironmentsWithScope } from "../../state/session";
@@ -327,7 +326,6 @@ export function SettingsRow({
   managedPaths = EMPTY_MANAGED_PATHS,
   mixed: mixedOverride,
   managed,
-  nexus = false,
   children,
   className,
   ...rowProps
@@ -347,8 +345,6 @@ export function SettingsRow({
   mixed?: boolean;
   /** Why an administrator's policy turns this row's control off, from the contract's denial helpers. */
   managed?: string | undefined;
-  /** Fork: a setting Nexus adds, marked with the X so it stands apart from upstream's. */
-  nexus?: boolean;
   children?: ReactNode;
 }) {
   const gt = useGT();
@@ -542,7 +538,6 @@ export function SettingsRow({
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex min-h-5 items-center gap-1.5">
             <h3 className="text-sm font-medium text-foreground">{title}</h3>
-            {nexus ? <NexusSettingMark /> : null}
             {renderedReset ? (
               <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">
                 {renderedReset}

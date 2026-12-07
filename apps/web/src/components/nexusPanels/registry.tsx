@@ -29,7 +29,7 @@ export interface NexusPanelDefinition {
   readonly feature?: keyof typeof NEXUS_FEATURE_SETTINGS;
 }
 
-/** Settings → Optional features: the server setting that turns each feature on. */
+/** Settings → Nexus tools: the server setting that turns each feature on. */
 const NEXUS_FEATURE_SETTINGS = { serverHub: "serverHubEnabled" } as const satisfies Record<
   string,
   keyof ServerSettings

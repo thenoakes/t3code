@@ -169,7 +169,7 @@ export interface McpInvocationScope {
   readonly runtimeModeCeiling?: RuntimeMode | undefined;
   /** True while Labs → Workflows is on here; `/mcp` reads it per request. Unset is off. */
   readonly workflows?: boolean;
-  /** Fork: false while Optional features → Code navigation is off here. Unset is on. */
+  /** Fork: false while Nexus tools → Code navigation is off here. Unset is on. */
   readonly codeNavigation?: boolean;
   /**
    * The origin this `/mcp` request reached, e.g. a T3 Connect tunnel. Hosted clients cannot
@@ -228,7 +228,7 @@ export const hiddenFromOutsideClients = (): boolean => {
   return scope === undefined || scope.thread !== undefined;
 };
 
-/** Fork: `hiddenFromOutsideClients`, and hidden while Optional features → Code navigation is off. */
+/** Fork: `hiddenFromOutsideClients`, and hidden while Nexus tools → Code navigation is off. */
 export const hiddenFromOutsideClientsAndWhileCodeNavigationOff = (): boolean => {
   const fiber = Fiber.getCurrent();
   const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);

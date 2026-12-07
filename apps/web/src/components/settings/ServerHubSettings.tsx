@@ -22,7 +22,6 @@ export function ServerHubSwitchRow() {
   const updateSettings = useUpdateScopedSettings();
   return (
     <SettingsRow
-      nexus
       serverScoped
       {...searchableSetting("server-hub")}
       settingKeys={["serverHubEnabled"]}
@@ -58,7 +57,6 @@ export function ServerHubUrlRow() {
   };
   return (
     <SettingsRow
-      nexus
       serverScoped
       {...searchableSetting("server-hub-url")}
       settingKeys={["serverHubUrl"]}
@@ -99,7 +97,6 @@ export function ServerHubIdentityRow() {
   };
   return (
     <SettingsRow
-      nexus
       serverScoped
       {...searchableSetting("server-hub-identity")}
       settingKeys={["serverHubIdentityMessageType"]}

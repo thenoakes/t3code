@@ -41,7 +41,7 @@ export type SettingsPath =
   | "/settings/secrets"
   | "/settings/maintenance"
   | "/settings/labs"
-  // Fork: Nexus's Optional features page.
+  // Fork: the Nexus tools page.
   | "/settings/features"
   | "/settings/about"
   | "/settings/archived";
@@ -125,8 +125,8 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/secrets": msg("Secrets"),
   "/settings/maintenance": msg("Maintenance"),
   "/settings/labs": msg("Labs"),
-  // Fork: Nexus's Optional features page.
-  "/settings/features": msg("Optional features"),
+  // Fork: the Nexus tools page.
+  "/settings/features": msg("Nexus tools"),
   "/settings/about": msg("About"),
   "/settings/voice": msg("Voice"),
   "/settings/archived": msg("Archive"),
@@ -185,7 +185,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
     paths: [
       "/settings/maintenance",
       "/settings/labs",
-      // Fork: Nexus's Optional features page.
+      // Fork: the Nexus tools page.
       "/settings/features",
       "/settings/about",
       "/settings/archived",
@@ -1739,7 +1739,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/tools": null,
   "/settings/maintenance": null,
   "/settings/labs": null,
-  // Fork: Nexus's Optional features page.
+  // Fork: the Nexus tools page.
   "/settings/features": null,
   "/settings/about": null,
   "/settings/archived": "project-defaults",
@@ -1751,7 +1751,7 @@ const RENAMED_SETTINGS_PATHS: ReadonlyMap<string, SettingsPath> = new Map([
   ["/settings/beta", "/settings/labs"],
 ]);
 const SPLIT_SETTINGS_PATHS: ReadonlySet<string> = new Set([
-  // Fork: Code navigation moved from Labs to Optional features.
+  // Fork: Code navigation moved from Labs to Nexus tools.
   "/settings/labs",
   "/settings/general",
   "/settings/appearance",

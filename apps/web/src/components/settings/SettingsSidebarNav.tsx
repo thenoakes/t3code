@@ -31,8 +31,6 @@ import {
   Settings2Icon,
   ShieldCheckIcon,
   SmartphoneIcon,
-  // Fork: Nexus's Optional features page.
-  ToggleRightIcon,
   WrenchIcon,
   XIcon,
 } from "lucide-react";
@@ -41,6 +39,7 @@ import { useLocation, useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 
 import { cn } from "../../lib/utils";
+import { NexusMark } from "../NexusMark";
 import { Button } from "../ui/button";
 import { Kbd } from "../ui/kbd";
 import { PickerRowContent } from "../ui/picker-row-content";
@@ -120,8 +119,8 @@ const SETTINGS_SECTION_ICONS: Readonly<
   "/settings/secrets": KeyRoundIcon,
   "/settings/maintenance": WrenchIcon,
   "/settings/labs": FlaskConicalIcon,
-  // Fork: Nexus's Optional features page.
-  "/settings/features": ToggleRightIcon,
+  // Fork: the Nexus tools page.
+  "/settings/features": NexusMark,
   "/settings/about": InfoIcon,
   "/settings/archived": ArchiveIcon,
 };

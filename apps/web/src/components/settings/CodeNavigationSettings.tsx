@@ -53,7 +53,6 @@ export function CodeNavigationSwitchRow() {
   const updateSettings = useUpdateScopedSettings();
   return (
     <SettingsRow
-      nexus
       serverScoped
       {...searchableSetting("code-navigation")}
       settingKeys={["codeNavigationEnabled"]}
@@ -86,7 +85,6 @@ export function CodeNavigationSettingsRow() {
   if (!settings.codeNavigationEnabled) return null;
   return (
     <SettingsRow
-      nexus
       serverScoped
       {...searchableSetting("language-servers")}
       settingKeys={["languageServers"]}

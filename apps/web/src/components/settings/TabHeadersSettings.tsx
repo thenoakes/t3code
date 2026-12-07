@@ -53,7 +53,6 @@ export function TabHeadersSwitchRow() {
   const updateSettings = useUpdateScopedSettings();
   return (
     <SettingsRow
-      nexus
       serverScoped
       {...searchableSetting("tab-headers")}
       settingKeys={["tabHeadersEnabled"]}
@@ -85,7 +84,6 @@ export function TabHeadersListRow() {
   if (!settings.tabHeadersEnabled) return null;
   return (
     <SettingsRow
-      nexus
       serverScoped
       {...searchableSetting("tab-header-list")}
       settingKeys={["tabHeaders"]}

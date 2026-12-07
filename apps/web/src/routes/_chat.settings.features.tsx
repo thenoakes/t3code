@@ -1,4 +1,4 @@
-// Fork: Nexus's Optional features page.
+// Fork: the Nexus tools page.
 import { createFileRoute } from "@tanstack/react-router";
 import { OptionalFeaturesSettingsPanel } from "../components/settings/OptionalFeaturesSettingsPanel";
 

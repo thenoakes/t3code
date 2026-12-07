@@ -1588,7 +1588,7 @@ export const ServerSettings = Schema.Struct({
   promptSuggestionsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Beta: agents reach HTTP MCP servers T3 signed in to through T3, which adds the sign-in. */
   mcpGatewayEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  /** Fork: Optional features → Server hub. Off does no hub work and hides its tab. */
+  /** Fork: Nexus tools → Server hub. Off does no hub work and hides its tab. */
   serverHubEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Fork: the `type` the hub's identity page posts to its parent when done. */
   serverHubIdentityMessageType: Schema.String.pipe(
@@ -1597,14 +1597,14 @@ export const ServerSettings = Schema.Struct({
   serverHubUrl: Schema.String.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SERVER_HUB_URL)),
   ),
-  /** Fork: Optional features → Code navigation. Off ignores `languageServers` and hides the agent tool. */
+  /** Fork: Nexus tools → Code navigation. Off ignores `languageServers` and hides the agent tool. */
   codeNavigationEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   /** Fork: language servers for go-to-definition and find-references in code views. */
   languageServers: LanguageServerConfigs.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
-  /** Fork: Optional features → Tab headers. Off sends none of them and hides their chips. */
+  /** Fork: Nexus tools → Tab headers. Off sends none of them and hides their chips. */
   tabHeadersEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   tabHeaders: TabHeaderDefinitions.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
-  /** Fork: Optional features → Breakpoints, shown with the device toolbar. */
+  /** Fork: Nexus tools → Breakpoints, shown with the device toolbar. */
   browserBreakpointsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   browserBreakpoints: BrowserBreakpoints.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_BROWSER_BREAKPOINTS)),

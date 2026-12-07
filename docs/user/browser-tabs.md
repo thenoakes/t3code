@@ -16,7 +16,7 @@ A tab an agent is driving shows a grey **auto** chip. Agents can also give the t
 
 ## Send headers from a tab
 
-Tab headers are an optional feature. Turn them on in **Settings → Optional features → Tab headers**, then add the headers you want under **Tab header list**:
+Tab headers are an optional feature. Turn them on in **Settings → Nexus tools → Tab headers**, then add the headers you want under **Tab header list**:
 
 - **Header name**: the request header to send, such as `x-variant`.
 - **Keyword**: up to 10 characters, shown on tabs in place of the full header name.
@@ -42,7 +42,7 @@ With two or more browser tabs open, maximize the panel and click the columns but
 
 ## Jump to a breakpoint
 
-Breakpoints is an optional feature. Turn it on in **Settings → Optional features → Breakpoints**. It starts with Tailwind CSS's breakpoints. Edit, add or remove them under **Breakpoint list** to match your own CSS.
+Breakpoints is an optional feature. Turn it on in **Settings → Nexus tools → Breakpoints**. It starts with Tailwind CSS's breakpoints. Edit, add or remove them under **Breakpoint list** to match your own CSS.
 
 While a tab's device toolbar is on, a strip under the address bar shows two widths for each breakpoint: one pixel below it, and where it starts. Click one to resize the page to that width. The strip also shows the current width and which breakpoint it falls in.
 

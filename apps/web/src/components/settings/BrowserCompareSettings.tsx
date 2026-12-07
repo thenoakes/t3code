@@ -30,7 +30,6 @@ export function BrowserBreakpointsSwitchRow() {
   const updateSettings = useUpdateScopedSettings();
   return (
     <SettingsRow
-      nexus
       serverScoped
       {...searchableSetting("browser-breakpoints")}
       settingKeys={["browserBreakpointsEnabled"]}
@@ -69,7 +68,6 @@ export function BrowserBreakpointsListRow() {
   };
   return (
     <SettingsRow
-      nexus
       serverScoped
       {...searchableSetting("browser-breakpoint-list")}
       settingKeys={["browserBreakpoints"]}

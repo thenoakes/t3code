@@ -85,7 +85,7 @@ function HubOff() {
           <T>Server hub is off</T>
         </EmptyTitle>
         <EmptyDescription>
-          <T>Turn it on in Settings → Optional features.</T>
+          <T>Turn it on in Settings → Nexus tools.</T>
         </EmptyDescription>
       </EmptyHeader>
     </Empty>
