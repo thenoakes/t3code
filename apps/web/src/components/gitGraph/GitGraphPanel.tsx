@@ -45,6 +45,7 @@ import { formatFullTimestamp } from "~/timestampFormat";
 
 import { DiffStatLabel } from "../chat/DiffStatLabel";
 import { Button } from "../ui/button";
+import { GitGraphCommitDiff } from "./GitGraphCommitDiff";
 import { RefreshIcon } from "../ui/refresh-icon";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Spinner } from "../ui/spinner";
@@ -782,15 +783,14 @@ function GitGraphDetails(props: {
     gitGraphEnvironment.commitDetails({ environmentId, input: { cwd, hash } }),
     messages,
   );
+  const previewInput = { cwd, commitSha: hash, metadataOnly: true };
   const preview = useEnvironmentQuery(
-    reviewEnvironment.diffPreview({
-      environmentId,
-      input: { cwd, commitSha: hash, metadataOnly: true },
-    }),
+    reviewEnvironment.diffPreview({ environmentId, input: previewInput }),
     messages,
   );
   const { copyToClipboard, isCopied } = useCopyToClipboard();
-  const files = preview.data?.sources.find((source) => source.kind === "commit")?.files ?? [];
+  const source = preview.data?.sources.find((candidate) => candidate.kind === "commit") ?? null;
+  const files = source?.files ?? [];
   const totals = files.reduce(
     (sum, file) => ({
       additions: sum.additions + file.additions,
@@ -799,19 +799,34 @@ function GitGraphDetails(props: {
     { additions: 0, deletions: 0 },
   );
   const commit = details.data;
+  const [expanded, setExpanded] = useState(false);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col text-xs">
       <div className="flex shrink-0 items-start gap-2 px-3 pt-2">
-        <div className="min-w-0 flex-1">
-          {commit === null ? (
-            <div className="text-muted-foreground">
-              {details.error ?? <Spinner size="sm" tone="muted" />}
-            </div>
-          ) : (
-            <p className="break-words font-medium text-sm">{commitSubject(commit.message)}</p>
-          )}
-        </div>
+        {commit === null ? (
+          <div className="min-w-0 flex-1 text-muted-foreground">
+            {details.error ?? <Spinner size="sm" tone="muted" />}
+          </div>
+        ) : (
+          <button
+            type="button"
+            aria-expanded={expanded}
+            className="flex min-w-0 flex-1 items-start gap-1 text-start"
+            onClick={() => setExpanded((current) => !current)}
+          >
+            {expanded ? (
+              <ChevronDownIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+            ) : (
+              <ChevronRightIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+            )}
+            <span
+              className={cn("min-w-0 font-medium text-sm", expanded ? "break-words" : "truncate")}
+            >
+              {commitSubject(commit.message)}
+            </span>
+          </button>
+        )}
         <SharedTooltipTrigger
           render={
             <Button
@@ -829,7 +844,40 @@ function GitGraphDetails(props: {
       </div>
       {commit === null ? null : (
         <>
-          <div className="max-h-1/2 shrink-0 overflow-y-auto px-3 pt-1 pb-2">
+          {expanded ? null : (
+            <div className="flex min-w-0 shrink-0 items-center gap-1.5 ps-8 pe-3 pb-1.5 text-muted-foreground">
+              <span className="min-w-0 truncate text-foreground">{commit.author}</span>
+              <span aria-hidden>·</span>
+              <span className="shrink-0 font-mono">{commit.hash.slice(0, 7)}</span>
+              <Button
+                type="button"
+                size="icon-micro"
+                variant="ghost"
+                aria-label={gt`Copy commit hash`}
+                onClick={() => copyToClipboard(commit.hash, undefined)}
+              >
+                {isCopied ? <CheckIcon /> : <CopyIcon />}
+              </Button>
+              {commit.parents.map((parent) => (
+                <button
+                  key={parent}
+                  type="button"
+                  aria-label={gt`Go to parent ${{ hash: parent.slice(0, 7) }}`}
+                  className="shrink-0 font-mono text-primary hover:underline"
+                  onClick={() => props.onJump(parent)}
+                >
+                  ↑{parent.slice(0, 7)}
+                </button>
+              ))}
+              <span className="ms-auto shrink-0 tabular-nums">
+                {formatFullTimestamp(commit.authoredAt, timestampFormat)}
+              </span>
+            </div>
+          )}
+          <div
+            hidden={!expanded}
+            className="max-h-1/2 shrink-0 overflow-y-auto ps-8 pe-3 pt-1 pb-2"
+          >
             <div className="flex flex-col gap-2">
               {commitBody(commit.message) ? (
                 <p className="whitespace-pre-wrap break-words text-muted-foreground">
@@ -912,16 +960,15 @@ function GitGraphDetails(props: {
               />
             ) : null}
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-2">
-            {files.map((file) => (
-              <div key={file.path} className="flex items-center gap-2 py-px">
-                <span className="min-w-0 flex-1 truncate font-mono">
-                  {file.previousPath ? `${file.previousPath} → ${file.path}` : file.path}
-                </span>
-                <DiffStatLabel additions={file.additions} deletions={file.deletions} />
-              </div>
-            ))}
-          </div>
+          {source !== null && files.length > 0 ? (
+            <GitGraphCommitDiff
+              key={hash}
+              environmentId={environmentId}
+              cwd={cwd}
+              source={source}
+              previewInput={previewInput}
+            />
+          ) : null}
         </>
       )}
     </div>

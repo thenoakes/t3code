@@ -12562,6 +12562,7 @@
   "8608ec5b6db0a065": ["In sync with ", ["remoteBranch"]],
   "eaee5d42de86e404": "Resize commit details",
   "04e2e1cd2f803c1a": "Close commit details",
+  "a735317fe28122dd": ["Go to parent ", ["hash"]],
   "4842a70a611cde2a": "Current",
   "a65ad03dda72be9a": "All",
   "2fb89775b6a1f467": "No commits yet",
