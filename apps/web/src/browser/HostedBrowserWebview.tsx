@@ -8,6 +8,7 @@ import { useShallow } from "zustand/react/shallow";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { previewBridge } from "~/components/preview/previewBridge";
+import { announcePreviewWebviewFocus } from "~/components/preview/previewActionBus";
 import {
   preventThumbButtonFocus,
   takeThumbButtonNavigation,
@@ -222,6 +223,7 @@ export function HostedBrowserWebview(props: {
       webview.dispatchEvent(
         new PointerEvent("pointerdown", { bubbles: true, pointerType: "mouse" }),
       );
+      announcePreviewWebviewFocus(tabId);
     };
     const guestPointerDown = (event: Event) => {
       // Mirrors POINTER_DOWN_HOST_CHANNEL in apps/desktop/src/preview/GuestProtocol.ts.
@@ -256,6 +258,7 @@ export function HostedBrowserWebview(props: {
     clientSettingsHydrated,
     config,
     runtimeTabId,
+    tabId,
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- A crash recovery remounts the webview under a new key, so the listeners attach to the new element.
     webviewGeneration,
   ]);

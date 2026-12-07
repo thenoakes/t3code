@@ -18,6 +18,11 @@ import {
   resolveBrowserViewportLayout,
   type BrowserViewportResizeDirection,
 } from "./browserViewportLayout";
+import {
+  linkedBrowserViewportPartner,
+  setMirroredViewportDrag,
+  useMirroredViewportDragStore,
+} from "./linkedBrowserViewport";
 
 interface ViewportDrag extends PreviewViewportSize {
   readonly sourceKey: string;
@@ -41,14 +46,19 @@ export function useBrowserViewportResize(options: {
   const keyboardCommitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const keyboardViewportRef = useRef<ViewportDrag | null>(null);
   const [dragViewport, setDragViewport] = useState<ViewportDrag | null>(null);
+  const dragPartnerRef = useRef<string | null>(null);
+  const mirroredDrag = useMirroredViewportDragStore(
+    (state) => state.byRuntimeTabId[target.runtimeTabId] ?? null,
+  );
   const sourceViewportKey = browserViewportSettingKey(viewport);
   const isCurrentSource = useStableCallback((key: string) => key === sourceViewportKey);
   const activeDrag = dragViewport?.sourceKey === sourceViewportKey ? dragViewport : null;
-  const effectiveViewport = activeDrag
+  const shownDrag = activeDrag ?? (viewport._tag === "fill" ? null : mirroredDrag);
+  const effectiveViewport = shownDrag
     ? ({
         _tag: "freeform",
-        width: activeDrag.width,
-        height: activeDrag.height,
+        width: shownDrag.width,
+        height: shownDrag.height,
       } as const satisfies PreviewViewportSetting)
     : viewport;
   const normalizedZoomFactor = Number.isFinite(zoomFactor) && zoomFactor > 0 ? zoomFactor : 1;
@@ -60,9 +70,21 @@ export function useBrowserViewportResize(options: {
       ? resolveBrowserDeviceViewportLayout(containerSize, effectiveViewport, zoomFactor)
       : resolveBrowserViewportLayout(containerSize, effectiveViewport, zoomFactor);
 
+  const showDrag = (next: ViewportDrag | null) => {
+    setDragViewport(next);
+    if (next !== null && dragPartnerRef.current === null) {
+      dragPartnerRef.current = linkedBrowserViewportPartner(target)?.runtimeTabId ?? null;
+    }
+    const partner = dragPartnerRef.current;
+    if (partner === null) return;
+    setMirroredViewportDrag(partner, next && { width: next.width, height: next.height });
+    if (next === null) dragPartnerRef.current = null;
+  };
+
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancels the drag and the keyboard commit timer when the component unmounts
   useEffect(
     () => () => {
+      if (dragPartnerRef.current !== null) setMirroredViewportDrag(dragPartnerRef.current, null);
       dragVersionRef.current += 1;
       dragCleanupRef.current?.();
       if (keyboardCommitTimerRef.current !== null) {
@@ -93,11 +115,11 @@ export function useBrowserViewportResize(options: {
       keyboardCommitTimerRef.current = null;
     }
     keyboardViewportRef.current = null;
-    setDragViewport(null);
+    showDrag(null);
     return commitBrowserViewportChange(target, next);
   };
 
-  const clearDrag = () => setDragViewport(null);
+  const clearDrag = () => showDrag(null);
   const commitDrag = (next: PreviewViewportSetting) => {
     const version = ++dragVersionRef.current;
     const clearIfCurrent = () => {
@@ -139,7 +161,7 @@ export function useBrowserViewportResize(options: {
     if (next.width === base.width && next.height === base.height) return;
     const keyboardViewport = { sourceKey: sourceViewportKey, ...next, direction };
     keyboardViewportRef.current = keyboardViewport;
-    setDragViewport(keyboardViewport);
+    showDrag(keyboardViewport);
     if (keyboardCommitTimerRef.current !== null) {
       clearTimeout(keyboardCommitTimerRef.current);
     }
@@ -174,7 +196,7 @@ export function useBrowserViewportResize(options: {
     const startHeight = effectiveViewport.height;
     const dragZoomFactor = normalizedZoomFactor * layout.viewportScale;
     let latest = { width: startWidth, height: startHeight };
-    setDragViewport({
+    showDrag({
       sourceKey: sourceViewportKey,
       width: startWidth,
       height: startHeight,
@@ -206,7 +228,7 @@ export function useBrowserViewportResize(options: {
         aspectRatio ?? undefined,
       );
       latest = { width, height };
-      setDragViewport({ sourceKey: sourceViewportKey, width, height, direction });
+      showDrag({ sourceKey: sourceViewportKey, width, height, direction });
     };
     function cleanup() {
       window.removeEventListener("pointermove", move);

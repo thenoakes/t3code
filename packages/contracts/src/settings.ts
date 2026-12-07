@@ -1,5 +1,6 @@
 import { ReadAloudPreference, ReadAloudSettings } from "./readAloud.ts";
 import { LanguageServerConfigs } from "./languageServer.ts";
+import { BrowserBreakpoints, DEFAULT_BROWSER_BREAKPOINTS } from "./browserBreakpoints.ts";
 import { TabHeaderDefinitions } from "./tabHeaders.ts";
 import { DEFAULT_SERVER_HUB_IDENTITY_MESSAGE_TYPE, DEFAULT_SERVER_HUB_URL } from "./serverHub.ts";
 import { EasDeviceHostConfigs, SimlockDeviceHostConfigs, SshDeviceHostConfigs } from "./device.ts";
@@ -1603,6 +1604,11 @@ export const ServerSettings = Schema.Struct({
   /** Fork: Optional features → Tab headers. Off sends none of them and hides their chips. */
   tabHeadersEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   tabHeaders: TabHeaderDefinitions.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+  /** Fork: Optional features → Breakpoints, shown with the device toolbar. */
+  browserBreakpointsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  browserBreakpoints: BrowserBreakpoints.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_BROWSER_BREAKPOINTS)),
+  ),
   sidebarAutoSettleKeepPullRequests: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(false)),
   ),
@@ -2301,6 +2307,9 @@ export const ServerSettingsPatch = Schema.Struct({
   // Fork: the Tab headers optional feature; the list is replaced whole.
   tabHeadersEnabled: Schema.optionalKey(Schema.Boolean),
   tabHeaders: Schema.optionalKey(TabHeaderDefinitions),
+  // Fork: the Breakpoints optional feature; the list is replaced whole.
+  browserBreakpointsEnabled: Schema.optionalKey(Schema.Boolean),
+  browserBreakpoints: Schema.optionalKey(BrowserBreakpoints),
   backgroundActivity: Schema.optionalKey(
     Schema.Struct({
       schemaVersion: Schema.optionalKey(Schema.Literal(1)),

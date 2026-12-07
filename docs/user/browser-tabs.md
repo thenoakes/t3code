@@ -1,6 +1,6 @@
-# Browser tab labels and headers
+# Browser tab labels, headers and comparisons
 
-Nexus can name browser tabs so you can tell them apart at a glance, and send your own request headers from each tab, so two tabs on the same site can show different variants side by side.
+Nexus can name browser tabs so you can tell them apart at a glance, send your own request headers from each tab, and show two tabs side by side so you can compare pages at the same width.
 
 ## Label a tab
 
@@ -29,3 +29,21 @@ A header is only sent once a tab has a value for it. To set one, click the tags 
 - While setting a value, Nexus suggests values you used recently and values the thread's other tabs are using.
 - A chip in the address bar shows each value. It's grey when the page you're on isn't one of that header's hosts, so the value is set but not being sent.
 - To stop sending a header, clear its value. **Clear all** clears every value on the tab.
+
+## Compare two tabs side by side
+
+With two or more browser tabs open, maximize the panel and click the columns button beside a tab's address bar, then pick the tab to show beside it.
+
+- Click either side to choose which one your keyboard shortcuts and the panel's tabs act on. Picking another browser tab from the panel's tabs while the right side is chosen replaces that side.
+- The arrow button opens the page from one side on the other.
+- The link button gives both sides the same viewport size. Every resize on one side, from the handles, the device toolbar or a breakpoint, then applies to both.
+- Drag the divider to change how much room each side gets. Double-click it to split the room evenly.
+- The cross ends the comparison and leaves the left tab on screen. Restoring the panel to its normal size hides the comparison until you maximize it again.
+
+## Jump to a breakpoint
+
+Breakpoints is an optional feature. Turn it on in **Settings → Optional features → Breakpoints**. It starts with Tailwind CSS's breakpoints. Edit, add or remove them under **Breakpoint list** to match your own CSS.
+
+While a tab's device toolbar is on, a strip under the address bar shows two widths for each breakpoint: one pixel below it, and where it starts. Click one to resize the page to that width. The strip also shows the current width and which breakpoint it falls in.
+
+When two tabs side by side share a viewport size, a single strip above both sets the width for both.

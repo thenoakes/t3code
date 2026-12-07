@@ -17,7 +17,7 @@ import {
 import { T, useGT } from "gt-react";
 
 import { Button } from "~/components/ui/button";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
+import { InputGroup, InputGroupInput } from "~/components/ui/input-group";
 import { Tooltip, TooltipTrigger } from "~/components/ui/tooltip";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { cn } from "~/lib/utils";
@@ -197,32 +197,30 @@ export function PreviewChromeRow({
               }
             />
           </Tooltip>
-          {onOpenInBrowser && !inputFocused ? (
-            <InputGroupAddon align="inline-end">
-              {}
-              <span className="pointer-events-none flex opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100 group-hover/address:pointer-events-auto group-hover/address:opacity-100">
-                <SharedTooltipTrigger
-                  render={
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      onClick={onOpenInBrowser}
-                      aria-label={gt`Open in system browser`}
-                      type="button"
-                    />
-                  }
-                  label={
-                    <>
-                      <T>Open in system browser</T>
-                    </>
-                  }
-                >
-                  <ExternalLink />
-                </SharedTooltipTrigger>
-              </span>
-            </InputGroupAddon>
-          ) : null}
         </InputGroup>
+
+        {/* Fork: always shown, not only while hovering the address bar. */}
+        {onOpenInBrowser ? (
+          <SharedTooltipTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                onClick={onOpenInBrowser}
+                disabled={!url}
+                aria-label={gt`Open in system browser`}
+                type="button"
+              />
+            }
+            label={
+              <>
+                <T>Open in system browser</T>
+              </>
+            }
+          >
+            <ExternalLink />
+          </SharedTooltipTrigger>
+        ) : null}
 
         {onPickElement ? (
           <SharedTooltipTrigger

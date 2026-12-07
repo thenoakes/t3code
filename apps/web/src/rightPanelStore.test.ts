@@ -11,6 +11,7 @@ import {
   withPullRequestUrlHost,
   selectActiveRightPanel,
   selectActiveRightPanelSurface,
+  selectPreviewSplit,
   selectThreadRightPanelState,
   useRightPanelStore,
 } from "./rightPanelStore";
@@ -719,5 +720,54 @@ describe("browser tab labels", () => {
     });
     const surfaces = Object.values(migrated.byThreadKey)[0]?.surfaces;
     expect(surfaces).toEqual([{ id: "browser:tab-1", kind: "preview", resourceId: "tab-1" }]);
+  });
+
+  it("shows two browser tabs side by side only while maximized", () => {
+    const store = useRightPanelStore.getState();
+    store.openBrowser(refA, "tab-1");
+    store.openBrowser(refA, "tab-2");
+    store.openBrowser(refA, "tab-3");
+    store.open(refA, "diff");
+    store.activateSurface(refA, "browser:tab-1");
+    store.setPreviewSplit(refA, "browser:tab-2");
+    const split = () =>
+      selectPreviewSplit(
+        selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA),
+      );
+    expect(split()).toBeNull();
+
+    store.setMaximized(refA, true);
+    expect(split()).toMatchObject({
+      left: "browser:tab-1",
+      right: "browser:tab-2",
+      focus: "right",
+    });
+    // A browser tab picked while the right side has focus replaces it.
+    store.activateSurface(refA, "browser:tab-3");
+    expect(split()).toMatchObject({
+      left: "browser:tab-1",
+      right: "browser:tab-3",
+      focus: "right",
+    });
+    store.activateSurface(refA, "browser:tab-1");
+    expect(split()).toMatchObject({ left: "browser:tab-1", right: "browser:tab-3", focus: "left" });
+    store.activateSurface(refA, "browser:tab-2");
+    expect(split()).toMatchObject({ left: "browser:tab-2", right: "browser:tab-3", focus: "left" });
+
+    // Another kind of surface shows alone, and returning to a browser tab restores the split.
+    store.activateSurface(refA, "diff");
+    expect(split()).toBeNull();
+    store.activateSurface(refA, "browser:tab-2");
+    expect(split()).toMatchObject({ left: "browser:tab-2", right: "browser:tab-3", focus: "left" });
+
+    store.setPreviewSplitViewportsLinked(refA, true);
+    expect(split()?.viewportsLinked).toBe(true);
+
+    // Closing the left side leaves the right one on screen, alone.
+    store.closeSurface(refA, "browser:tab-2");
+    const state = selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA);
+    expect(state.activeSurfaceId).toBe("browser:tab-3");
+    expect(selectPreviewSplit(state)).toBeNull();
+    expect(state.splitViewportsLinked).toBeUndefined();
   });
 });

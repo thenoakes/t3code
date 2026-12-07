@@ -215,6 +215,25 @@ What the code alone does not explain:
 
 Not built yet: agent tools for setting a tab's headers.
 
+## Side-by-side browsers and breakpoints
+
+A maximized panel can show two browser tabs at once, optionally linking their viewport sizes. The
+Breakpoints optional feature (off by default) adds a strip of one-click widths either side of each
+user-defined CSS breakpoint, shown while a tab's device toolbar is on and above a linked split.
+The breakpoint contract is `packages/contracts/src/browserBreakpoints.ts`.
+
+What the code alone does not explain:
+
+- The split lives in the right panel store (`splitSurfaceId`, `splitFocus`, `splitViewportsLinked`)
+  and only takes effect while the panel is maximized; the active surface is the left side. Picking a
+  browser tab while the right side has focus replaces the right side.
+- A desktop page's clicks never reach the panel's DOM, so `HostedBrowserWebview` announces guest
+  presses on the preview action bus and the split moves focus to that side. Panel shortcuts act on
+  the focused side only.
+- `commitBrowserViewportChange` resizes both tabs of a linked split, so every resize path (handles,
+  keys, presets, device toolbar, breakpoint strip) follows. A drag in progress is mirrored live on
+  the other side through `useMirroredViewportDragStore`.
+
 ## Memory indicator
 
 The figure in the sidebar footer is how much memory Nexus and everything it started are using on

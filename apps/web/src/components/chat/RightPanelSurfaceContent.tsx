@@ -34,8 +34,9 @@ import { ThreadPullRequestsPanel } from "../pullRequest/ThreadPullRequestsPanel"
 import { isNexusPanelSurface } from "../../nexusPanelKinds";
 import { NexusPanelContent } from "../nexusPanels/registry";
 
-const PreviewPanel = lazy(() =>
-  import("../preview/PreviewPanel").then((module) => ({ default: module.PreviewPanel })),
+// Fork: a browser tab can show beside another one; see PreviewSplit.
+const PreviewSurfaceView = lazy(() =>
+  import("../preview/PreviewSplit").then((module) => ({ default: module.PreviewSurfaceView })),
 );
 const DiffPanel = lazy(() => import("../DiffPanel"));
 const DevicePanel = lazy(() =>
@@ -112,10 +113,9 @@ export function RightPanelSurfaceContent(props: {
     case "preview":
       return (
         <Suspense fallback={null}>
-          <PreviewPanel
-            mode="embedded"
+          <PreviewSurfaceView
             threadRef={threadRef}
-            tabId={surface.resourceId}
+            surface={surface}
             configuredUrls={getConfiguredPreviewUrls(props.previewScripts)}
             visible={visible}
             onSendAnnotation={props.onSendAnnotation}

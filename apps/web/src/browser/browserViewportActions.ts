@@ -10,6 +10,8 @@ import { updatePreviewServerSnapshot } from "~/previewStateStore";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { previewEnvironment } from "~/state/preview";
 
+import { linkedBrowserViewportPartner } from "./linkedBrowserViewport";
+
 /** One browser tab as both the server (thread + tab id) and this window's runtime know it. */
 export interface BrowserViewportTarget {
   readonly threadRef: ScopedThreadRef;
@@ -105,11 +107,14 @@ export function queueBrowserViewportCommit(
   return started.then(({ operation: running }) => runHandlerWithTimeout(runtimeTabId, running));
 }
 
+/** Applies `setting` to the tab, and to its partner when a side-by-side split links them. */
 export function commitBrowserViewportChange(
   target: BrowserViewportTarget,
   setting: PreviewViewportSetting,
 ): Promise<void> {
-  return queueBrowserViewportCommit(target.runtimeTabId, () =>
-    resizeBrowserViewport(target, setting),
-  );
+  const commit = (tab: BrowserViewportTarget) =>
+    queueBrowserViewportCommit(tab.runtimeTabId, () => resizeBrowserViewport(tab, setting));
+  const partner = linkedBrowserViewportPartner(target);
+  if (partner === null) return commit(target);
+  return Promise.all([commit(target), commit(partner)]).then(() => undefined);
 }

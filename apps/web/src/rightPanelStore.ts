@@ -175,8 +175,51 @@ export interface ThreadRightPanelState {
   surfaces: RightPanelSurface[];
   dismissedDeviceSurfaceIds?: string[];
   maximized?: true;
+  /** Fork: the browser tab shown beside the active one while the panel is maximized. */
+  splitSurfaceId?: string;
+  /** Which side of a split the user last chose; absent means the active (left) side. */
+  splitFocus?: "right";
+  /** Viewport changes on either side of the split apply to both. */
+  splitViewportsLinked?: true;
   proactiveDiffTurnId?: RunId;
 }
+
+/** The two browser tabs shown side by side, or null when the panel shows one surface. */
+export function selectPreviewSplit(state: ThreadRightPanelState): {
+  readonly left: string;
+  readonly right: string;
+  readonly focus: "left" | "right";
+  readonly viewportsLinked: boolean;
+} | null {
+  if (!state.maximized || state.splitSurfaceId === undefined) return null;
+  const left = state.surfaces.find((surface) => surface.id === state.activeSurfaceId);
+  const right = state.surfaces.find((surface) => surface.id === state.splitSurfaceId);
+  if (left?.kind !== "preview" || right?.kind !== "preview" || left.id === right.id) return null;
+  if (left.resourceId === null || right.resourceId === null) return null;
+  return {
+    left: left.id,
+    right: right.id,
+    focus: state.splitFocus ?? "left",
+    viewportsLinked: state.splitViewportsLinked === true,
+  };
+}
+
+const withoutSplit = (current: ThreadRightPanelState): ThreadRightPanelState => {
+  if (
+    current.splitSurfaceId === undefined &&
+    current.splitFocus === undefined &&
+    current.splitViewportsLinked === undefined
+  ) {
+    return current;
+  }
+  const {
+    splitSurfaceId: _splitSurfaceId,
+    splitFocus: _splitFocus,
+    splitViewportsLinked: _splitViewportsLinked,
+    ...rest
+  } = current;
+  return rest;
+};
 
 export interface ThreadPanelVisibility {
   inlineOpen: boolean;
@@ -299,6 +342,10 @@ interface RightPanelStoreState {
   show: (ref: ScopedThreadRef) => void;
   close: (ref: ScopedThreadRef) => void;
   setMaximized: (ref: ScopedThreadRef, maximized: boolean) => void;
+  /** Shows `surfaceId` beside the active browser tab; null ends the split. */
+  setPreviewSplit: (ref: ScopedThreadRef, surfaceId: string | null) => void;
+  focusPreviewSplitSide: (ref: ScopedThreadRef, side: "left" | "right") => void;
+  setPreviewSplitViewportsLinked: (ref: ScopedThreadRef, linked: boolean) => void;
   toggleVisibility: (ref: ScopedThreadRef) => void;
   toggle: (
     ref: ScopedThreadRef,
@@ -686,10 +733,20 @@ const withoutTerminal = (
   };
 };
 
-const activated = (current: ThreadRightPanelState, surfaceId: string): ThreadRightPanelState =>
-  current.surfaces.some((surface) => surface.id === surfaceId)
-    ? { ...current, isOpen: true, activeSurfaceId: surfaceId }
-    : current;
+const activated = (current: ThreadRightPanelState, surfaceId: string): ThreadRightPanelState => {
+  const surface = current.surfaces.find((entry) => entry.id === surfaceId);
+  if (surface === undefined) return current;
+  const split = selectPreviewSplit(current);
+  if (split !== null && surface.kind === "preview" && surface.resourceId !== null) {
+    if (surfaceId === split.right) return { ...current, isOpen: true, splitFocus: "right" };
+    // A browser tab picked while the right side has focus replaces that side.
+    if (surfaceId !== split.left && split.focus === "right") {
+      return { ...current, isOpen: true, splitSurfaceId: surfaceId };
+    }
+  }
+  const { splitFocus: _splitFocus, ...rest } = current;
+  return { ...rest, isOpen: true, activeSurfaceId: surfaceId };
+};
 
 const closeAction = (
   state: RightPanelStoreState,
@@ -895,6 +952,15 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
                       }
                     : {}),
                   ...(validThreadState?.maximized === true ? { maximized: true as const } : {}),
+                  ...(typeof validThreadState?.splitSurfaceId === "string" &&
+                  surfaces.some((surface) => surface.id === validThreadState.splitSurfaceId)
+                    ? {
+                        splitSurfaceId: validThreadState.splitSurfaceId,
+                        ...(validThreadState.splitViewportsLinked === true
+                          ? { splitViewportsLinked: true as const }
+                          : {}),
+                      }
+                    : {}),
                 },
               ];
             }),
@@ -1324,6 +1390,14 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
           closeAction(state, scopedThreadKey(ref), (current) => {
             const surfaces = current.surfaces.filter((surface) => !closing.has(surface.id));
             if (surfaces.length === current.surfaces.length) return current;
+            const split = selectPreviewSplit(current);
+            if (split !== null && (closing.has(split.left) || closing.has(split.right))) {
+              // The surviving side stays on screen as the active tab.
+              const survivor = closing.has(split.left) ? split.right : split.left;
+              if (!closing.has(survivor)) {
+                return { ...withoutSplit(current), surfaces, activeSurfaceId: survivor };
+              }
+            }
             let activeSurfaceId = current.activeSurfaceId;
             if (activeSurfaceId !== null && closing.has(activeSurfaceId)) {
               const activeIndex = current.surfaces.findIndex(
@@ -1518,6 +1592,30 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
             if ((current.maximized ?? false) === maximized) return current;
             const { maximized: _maximized, ...rest } = current;
             return maximized ? { ...rest, maximized: true } : rest;
+          }),
+        ),
+      setPreviewSplit: (ref, surfaceId) =>
+        set((state) =>
+          userAction(state, scopedThreadKey(ref), (current) =>
+            surfaceId === null
+              ? withoutSplit(current)
+              : { ...withoutSplit(current), splitSurfaceId: surfaceId, splitFocus: "right" },
+          ),
+        ),
+      focusPreviewSplitSide: (ref, side) =>
+        set((state) =>
+          automaticUpdate(state, scopedThreadKey(ref), (current) => {
+            if ((current.splitFocus ?? "left") === side) return current;
+            const { splitFocus: _splitFocus, ...rest } = current;
+            return side === "right" ? { ...rest, splitFocus: "right" } : rest;
+          }),
+        ),
+      setPreviewSplitViewportsLinked: (ref, linked) =>
+        set((state) =>
+          userAction(state, scopedThreadKey(ref), (current) => {
+            if ((current.splitViewportsLinked ?? false) === linked) return current;
+            const { splitViewportsLinked: _linked, ...rest } = current;
+            return linked ? { ...rest, splitViewportsLinked: true } : rest;
           }),
         ),
       toggleVisibility: (ref) =>

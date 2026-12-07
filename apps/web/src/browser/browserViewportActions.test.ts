@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { type PreviewViewportSetting } from "@t3tools/contracts";
+import { EnvironmentId, type PreviewViewportSetting, ThreadId } from "@t3tools/contracts";
 
 const mocks = vi.hoisted(() => ({
   resize: Symbol("preview-resize"),
@@ -16,10 +16,16 @@ vi.mock("~/rpc/atomRegistry", () => ({ appAtomRegistry: {} }));
 vi.mock("~/state/preview", () => ({ previewEnvironment: { resize: mocks.resize } }));
 vi.mock("~/previewStateStore", () => ({
   updatePreviewServerSnapshot: mocks.updatePreviewServerSnapshot,
+  readThreadPreviewState: () => ({ serverEpoch: "epoch-1" }),
 }));
 vi.mock("~/components/ui/toast", () => ({ toastManager: { add: vi.fn() } }));
 
-import { queueBrowserViewportCommit } from "./browserViewportActions";
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+
+import { useRightPanelStore } from "~/rightPanelStore";
+
+import { commitBrowserViewportChange, queueBrowserViewportCommit } from "./browserViewportActions";
+import { previewRuntimeTabId } from "./previewRuntimeTabId";
 
 describe("browserViewportActions", () => {
   it("commits viewport changes in order for each tab", async () => {
@@ -53,5 +59,42 @@ describe("browserViewportActions", () => {
     releaseFirst?.();
     await Promise.all([first, second]);
     expect(calls).toEqual([800, 900]);
+  });
+
+  it("applies a change to both tabs of a split with linked viewports", async () => {
+    const threadRef = {
+      environmentId: EnvironmentId.make("env-1"),
+      threadId: ThreadId.make("thread-split"),
+    };
+    useRightPanelStore.setState({
+      byThreadKey: {
+        [scopedThreadKey(threadRef)]: {
+          isOpen: true,
+          activeSurfaceId: "browser:tab-left",
+          surfaces: [
+            { id: "browser:tab-left", kind: "preview", resourceId: "tab-left" },
+            { id: "browser:tab-right", kind: "preview", resourceId: "tab-right" },
+          ],
+          maximized: true,
+          splitSurfaceId: "browser:tab-right",
+          splitViewportsLinked: true,
+        },
+      },
+    });
+    mocks.runAtomCommand.mockResolvedValue({ _tag: "Success", value: {} });
+
+    await commitBrowserViewportChange(
+      {
+        threadRef,
+        tabId: "tab-right",
+        runtimeTabId: previewRuntimeTabId(threadRef, "epoch-1", "tab-right"),
+      },
+      { _tag: "freeform", width: 768, height: 1024 },
+    );
+
+    const resizedTabs = mocks.runAtomCommand.mock.calls.map(
+      ([, , request]) => (request as { input: { tabId: string } }).input.tabId,
+    );
+    expect(resizedTabs.toSorted()).toEqual(["tab-left", "tab-right"]);
   });
 });

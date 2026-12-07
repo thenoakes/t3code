@@ -2,6 +2,7 @@
 // feature's switch, and its settings show only while it is on.
 import { useGT } from "gt-react";
 
+import { BrowserBreakpointsListRow, BrowserBreakpointsSwitchRow } from "./BrowserCompareSettings";
 import { CodeNavigationSettingsRow, CodeNavigationSwitchRow } from "./CodeNavigationSettings";
 import { ServerHubIdentityRow, ServerHubSwitchRow, ServerHubUrlRow } from "./ServerHubSettings";
 import { SettingsPageContainer, SettingsSection } from "./settingsLayout";
@@ -23,6 +24,10 @@ export function OptionalFeaturesSettingsPanel() {
       <SettingsSection id="tab-headers-section" title={gt`Tab headers`}>
         <TabHeadersSwitchRow />
         <TabHeadersListRow />
+      </SettingsSection>
+      <SettingsSection id="browser-breakpoints-section" title={gt`Breakpoints`}>
+        <BrowserBreakpointsSwitchRow />
+        <BrowserBreakpointsListRow />
       </SettingsSection>
     </SettingsPageContainer>
   );

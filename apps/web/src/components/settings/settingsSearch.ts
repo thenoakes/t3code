@@ -689,6 +689,22 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("custom headers hosts keyword icon")],
   },
   {
+    id: "browser-breakpoints",
+    title: msg("Breakpoints"),
+    to: "/settings/features",
+    scope: "environment",
+    searchTerms: [msg("optional feature responsive css media query viewport width device toolbar")],
+  },
+  {
+    id: "browser-breakpoint-list",
+    title: msg("Breakpoint list"),
+    to: "/settings/features",
+    // Shown only while breakpoints are on, so search lands on the switch that turns them on.
+    targetId: "browser-breakpoints",
+    scope: "environment",
+    searchTerms: [msg("custom css breakpoints min width sm md lg xl")],
+  },
+  {
     id: "language-servers",
     title: msg("Language servers"),
     to: "/settings/features",

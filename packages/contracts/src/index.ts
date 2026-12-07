@@ -91,3 +91,4 @@ export * from "./gitGraph.ts";
 export * from "./forkMemoryReport.ts";
 export * from "./serverHub.ts";
 export * from "./tabHeaders.ts";
+export * from "./browserBreakpoints.ts";

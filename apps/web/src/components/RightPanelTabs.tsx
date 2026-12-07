@@ -162,6 +162,8 @@ export interface RightPanelTabsProps {
   surfaces: readonly RightPanelSurface[];
   environmentId: EnvironmentId | null;
   activeSurfaceId: string | null;
+  /** Fork: the browser tab shown beside the active one, which also reads as selected. */
+  splitSurfaceId?: string | null;
   pendingSurfaceIds: ReadonlySet<string>;
   previewSessions: Readonly<Record<string, PreviewSessionSnapshot>>;
   desktopByTabId: Readonly<Record<string, DesktopPreviewOverlay>>;
@@ -1845,7 +1847,9 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                         renamingDevice === surface.id ||
                         labelingTab === surface.id
                       }
-                      active={surface.id === props.activeSurfaceId}
+                      active={
+                        surface.id === props.activeSurfaceId || surface.id === props.splitSurfaceId
+                      }
                       selected={selectedIds.includes(surface.id)}
                       tabListRef={tabListRef}
                       pending={props.pendingSurfaceIds.has(surface.id)}

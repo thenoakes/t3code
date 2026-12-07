@@ -32,7 +32,7 @@ import {
   resolveSearchUrlTemplate,
 } from "@t3tools/shared/preview";
 import { msg, T, useGT, useMessages } from "gt-react";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import {
   BROWSER_HISTORY_MAX_ENTRIES_PER_PROJECT,
@@ -81,7 +81,9 @@ import { randomUUID } from "~/lib/utils";
 import { primaryServerKeybindingsAtom } from "~/state/server";
 import { PreviewAnnotationSpeech } from "./PreviewAnnotationSpeech";
 import { previewBridge } from "./previewBridge";
-import { subscribePreviewAction } from "./previewActionBus";
+import { subscribePreviewAction, subscribePreviewNavigate } from "./previewActionBus";
+import { PreviewBreakpointStrip } from "./PreviewBreakpointStrip";
+import { useBrowserBreakpoints } from "~/browser/browserCompareSettings";
 import { closePreviewSession } from "./closePreviewSession";
 import { openPreviewSession } from "./openPreviewSession";
 import { showPreviewPopup } from "./showPreviewPopup";
@@ -135,6 +137,12 @@ interface Props {
   tabId?: string | null;
   configuredUrls?: ReadonlyArray<string> | undefined;
   visible: boolean;
+  /** Fork: whether panel shortcuts act on this view; false for the unfocused side of a split. */
+  actionsEnabled?: boolean | undefined;
+  /** Fork: side-by-side controls, shown before the more menu. */
+  splitControls?: ReactNode;
+  /** Fork: false when a linked split shows one strip for both sides. */
+  showBreakpoints?: boolean | undefined;
   onSendAnnotation?: (
     annotation: PreviewAnnotationPayload,
     image: ComposerImageAttachment | null,
@@ -200,6 +208,9 @@ export function PreviewView({
   tabId: requestedTabId,
   configuredUrls,
   visible,
+  actionsEnabled = visible,
+  splitControls,
+  showBreakpoints = true,
   onSendAnnotation,
 }: Props) {
   const gt = useGT();
@@ -936,7 +947,7 @@ export function PreviewView({
   );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to preview and desktop menu actions while the view is visible
   useEffect(() => {
-    if (!visible) return;
+    if (!actionsEnabled) return;
     const unsubscribeAction = subscribePreviewAction((action) => onPreviewAction(action));
     // A focused page swallows its own keydowns, so the desktop forwards these
     // shortcuts from the guest as menu actions instead.
@@ -951,7 +962,29 @@ export function PreviewView({
       unsubscribeAction();
       unsubscribeMenu?.();
     };
-  }, [visible]);
+  }, [actionsEnabled]);
+  const onNavigateRequest = useEffectEvent((next: string) => void handleSubmitUrl(next));
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- listens for the other side of a split asking this tab to open a URL
+  useEffect(() => {
+    if (!tabId) return;
+    return subscribePreviewNavigate((request) => {
+      if (request.tabId === tabId) onNavigateRequest(request.url);
+    });
+  }, [tabId]);
+  const breakpoints = useBrowserBreakpoints(threadRef.environmentId);
+  const breakpointStripShown =
+    showBreakpoints &&
+    breakpoints.length > 0 &&
+    viewport._tag !== "fill" &&
+    !showEmptyState &&
+    !isUnreachable;
+  const handlePickBreakpointWidth = (width: number) => {
+    if (!runtimeTabId || !tabId || viewport._tag === "fill") return;
+    void commitBrowserViewportChange(
+      { threadRef, tabId, runtimeTabId },
+      { _tag: "freeform", width, height: viewport.height },
+    ).catch(() => undefined);
+  };
 
   const desktopSlotShown = Boolean(
     runtimeTabId && snapshot && !isServerTab && !showEmptyState && previewBridge,
@@ -1051,35 +1084,45 @@ export function PreviewView({
           </>
         }
         trailingActions={
-          moreMenuActions ? (
-            <PreviewMoreMenu
-              enabled={
-                runtimeTabId !== null &&
-                (serverOwnsRendering || (desktopOverlay?.hasWebContents ?? false))
-              }
-              actions={moreMenuActions}
-              {...(moveTarget
-                ? { move: { label: moveLabel, onMove: () => void handleMoveTab() } }
-                : {})}
-              profileName={activeProfileName}
-              findShortcutLabel={shortcutLabelForCommand(keybindings, "preview.find", {
-                context: { previewFocus: true },
-              })}
-              zoomFactor={
-                serverOwnsRendering ? serverZoomFactor : (desktopOverlay?.zoomFactor ?? 1)
-              }
-              colorScheme={
-                serverOwnsRendering
-                  ? (snapshot?.colorScheme ?? "system")
-                  : (desktopOverlay?.colorScheme ?? "system")
-              }
-              deviceToolbarVisible={viewport._tag !== "fill"}
-              onToggleDeviceToolbar={handleToggleDeviceToolbar}
-              nativePictureInPicture={desktopOverlay?.pictureInPicture ?? false}
-            />
-          ) : null
+          <>
+            {splitControls}
+            {moreMenuActions ? (
+              <PreviewMoreMenu
+                enabled={
+                  runtimeTabId !== null &&
+                  (serverOwnsRendering || (desktopOverlay?.hasWebContents ?? false))
+                }
+                actions={moreMenuActions}
+                {...(moveTarget
+                  ? { move: { label: moveLabel, onMove: () => void handleMoveTab() } }
+                  : {})}
+                profileName={activeProfileName}
+                findShortcutLabel={shortcutLabelForCommand(keybindings, "preview.find", {
+                  context: { previewFocus: true },
+                })}
+                zoomFactor={
+                  serverOwnsRendering ? serverZoomFactor : (desktopOverlay?.zoomFactor ?? 1)
+                }
+                colorScheme={
+                  serverOwnsRendering
+                    ? (snapshot?.colorScheme ?? "system")
+                    : (desktopOverlay?.colorScheme ?? "system")
+                }
+                deviceToolbarVisible={viewport._tag !== "fill"}
+                onToggleDeviceToolbar={handleToggleDeviceToolbar}
+                nativePictureInPicture={desktopOverlay?.pictureInPicture ?? false}
+              />
+            ) : null}
+          </>
         }
       />
+      {breakpointStripShown ? (
+        <PreviewBreakpointStrip
+          breakpoints={breakpoints}
+          viewport={viewport}
+          onPickWidth={handlePickBreakpointWidth}
+        />
+      ) : null}
 
       <div ref={serverBodyRef} className="relative min-h-0 flex-1 overflow-hidden">
         {runtimeTabId && snapshot && isServerTab ? (

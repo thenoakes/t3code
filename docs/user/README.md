@@ -64,7 +64,7 @@ T3 Code is an open-source control plane for coding agents. It gives the coding a
 ### Workspace tools & media
 
 - [Built-in browser](./browser.md) — Preview tabs, profiles, viewports, element picker, annotations, recordings, and agent browser access.
-- [Browser tab labels and headers](./browser-tabs.md) — Naming tabs, the auto chip on agent tabs, and sending your own request headers per tab.
+- [Browser tab labels, headers and comparisons](./browser-tabs.md) — Naming tabs, the auto chip on agent tabs, sending your own request headers per tab, comparing two tabs side by side, and breakpoint widths.
 - [Import browser sessions](./browser-import.md) — Copying cookies from Chrome, Safari, Firefox, Zen, or Helium into the desktop preview browser.
 - [Use T3 Code as your default browser](./default-browser.md) — Opening links and HTML files in T3 Code on macOS.
 - [Devices](./devices.md) — Live iOS Simulators, Android Emulators, physical Android devices, SSH device hosts, and Simlock pools.

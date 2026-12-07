@@ -4,6 +4,7 @@ import {
   type PreviewAnnotationPayload,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
+import type { ReactNode } from "react";
 
 import type { ComposerImageAttachment } from "~/composerDraftStore";
 import { usePreviewAvailable } from "~/browser/previewRuntime";
@@ -18,6 +19,9 @@ interface Props {
   tabId?: string | null;
   configuredUrls?: ReadonlyArray<string> | undefined;
   visible: boolean;
+  actionsEnabled?: boolean | undefined;
+  splitControls?: ReactNode;
+  showBreakpoints?: boolean | undefined;
   onSendAnnotation?: (
     annotation: PreviewAnnotationPayload,
     image: ComposerImageAttachment | null,
@@ -30,6 +34,9 @@ export function PreviewPanel({
   tabId,
   configuredUrls,
   visible,
+  actionsEnabled,
+  splitControls,
+  showBreakpoints,
   onSendAnnotation,
 }: Props) {
   const available = usePreviewAvailable(threadRef.environmentId);
@@ -56,6 +63,9 @@ export function PreviewPanel({
         {...(tabId !== undefined ? { tabId } : {})}
         configuredUrls={configuredUrls}
         visible={visible}
+        actionsEnabled={actionsEnabled}
+        splitControls={splitControls}
+        showBreakpoints={showBreakpoints}
         {...(onSendAnnotation ? { onSendAnnotation } : {})}
       />
     </PreviewPanelShell>
