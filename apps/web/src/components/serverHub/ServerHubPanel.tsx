@@ -15,7 +15,6 @@ import {
   ChevronDownIcon,
   CopyIcon,
   CopyPlusIcon,
-  ExternalLinkIcon,
   PlayIcon,
   RotateCwIcon,
   ScrollTextIcon,
@@ -233,8 +232,7 @@ function HubContent(props: {
                 canOperate={canOperate}
                 reachableHere={reachableHere}
                 logsOpen={logsFor === row.server.id}
-                onOpenInApp={(event) => void openLink(row.server.url, { event, preference: "app" })}
-                onOpenExternally={() => void openLink(row.server.url, { preference: "system" })}
+                onOpen={(event) => void openLink(row.server.url, { event })}
                 onChangeUser={() => setIdentityUrl(row.server.identity?.chooseUrl ?? null)}
                 onLogs={() => setLogsFor(logsFor === row.server.id ? null : row.server.id)}
                 onRestart={() => restart(row)}
@@ -388,8 +386,7 @@ function HubRowItem(props: {
   readonly canOperate: boolean;
   readonly reachableHere: boolean;
   readonly logsOpen: boolean;
-  readonly onOpenInApp: (event: React.MouseEvent) => void;
-  readonly onOpenExternally: () => void;
+  readonly onOpen: (event: React.MouseEvent) => void;
   readonly onChangeUser: () => void;
   readonly onLogs: () => void;
   readonly onRestart: () => void;
@@ -413,23 +410,6 @@ function HubRowItem(props: {
           <StatusBadge row={row} />
         </div>
         <div className="flex shrink-0 items-center">
-          <RowAction
-            label={
-              props.reachableHere
-                ? gt`Open in system browser`
-                : gt`Open (only on the hub's machine)`
-            }
-            disabled={!openable}
-            onClick={props.onOpenExternally}
-          >
-            <ExternalLinkIcon className="size-3.5" />
-          </RowAction>
-          <RowAction
-            label={isCopied ? gt`Copied` : gt`Copy address`}
-            onClick={() => copyToClipboard(server.url, undefined)}
-          >
-            {isCopied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
-          </RowAction>
           {server.identity ? (
             <RowAction
               label={gt`Change user`}
@@ -461,20 +441,55 @@ function HubRowItem(props: {
         {props.showWorktree ? (
           <span className="shrink-0">{worktreeName(server.worktree)}</span>
         ) : null}
-        {openable ? (
-          <a
-            href={server.url}
-            className="truncate font-mono hover:text-foreground hover:underline"
-            onClick={(event) => {
-              event.preventDefault();
-              props.onOpenInApp(event);
-            }}
+        <span className="group/address flex min-w-0 items-center gap-0.5">
+          {openable ? (
+            <a
+              href={server.url}
+              className="truncate font-mono hover:text-foreground hover:underline"
+              onClick={(event) => {
+                event.preventDefault();
+                props.onOpen(event);
+              }}
+              onAuxClick={(event) => {
+                if (event.button !== 1) return;
+                event.preventDefault();
+                props.onOpen(event);
+              }}
+            >
+              {address}
+            </a>
+          ) : props.reachableHere ? (
+            <span className="truncate font-mono">{address}</span>
+          ) : (
+            <SharedTooltipTrigger
+              render={<span className="truncate font-mono" />}
+              label={gt`Opens only on the hub's machine`}
+            >
+              {address}
+            </SharedTooltipTrigger>
+          )}
+          <span
+            className={cn(
+              "-my-0.5 shrink-0 opacity-0 group-hover/address:opacity-100 has-[:focus-visible]:opacity-100",
+              isCopied && "opacity-100",
+            )}
           >
-            {address}
-          </a>
-        ) : (
-          <span className="truncate font-mono">{address}</span>
-        )}
+            <SharedTooltipTrigger
+              render={
+                <Button
+                  type="button"
+                  size="icon-micro"
+                  variant="ghost"
+                  aria-label={isCopied ? gt`Copied` : gt`Copy address`}
+                  onClick={() => copyToClipboard(server.url, undefined)}
+                />
+              }
+              label={isCopied ? gt`Copied` : gt`Copy address`}
+            >
+              {isCopied ? <CheckIcon /> : <CopyIcon />}
+            </SharedTooltipTrigger>
+          </span>
+        </span>
         {server.identity ? <IdentityText identity={server.identity} /> : null}
         {server.identity?.own ? <span className="shrink-0">{gt`own`}</span> : null}
       </div>
