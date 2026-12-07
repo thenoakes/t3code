@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { resolveWebLocaleSelection } from "./locales";
+import { resolveWebLocaleSelection, SUPPORTED_LOCALES } from "./locales";
 
-describe("resolveWebLocaleSelection", () => {
+// Fork: translations are off (gt.config.json has no locales); these cases need other catalogs.
+describe.skipIf(SUPPORTED_LOCALES.length === 1)("resolveWebLocaleSelection", () => {
   it.each([
     ["system", ["zh-TW", "en-GB"], "en", undefined],
     ["de", ["en-US"], "de", "de"],
