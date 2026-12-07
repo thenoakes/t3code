@@ -45,6 +45,9 @@ repository whose remote is on that host, and removing them breaks dozens of upst
   exports whose only consumers were removed.
 - `scripts/i18n-check.ts`, `scripts/i18n-untranslated.ts`, `vite.config.ts`: `apps/mobile`
   dropped from their lists.
+- `scripts/check-changed.ts`: also compares against `origin/nexus` and `origin/thin`, taking
+  whichever merge base is closest, since a diff against `main` lists every removed file and runs
+  the whole suite.
 - `scripts/build-desktop-artifact.test.ts`: the case that read a deleted workflow is removed.
 
 Root `package.json` scripts such as `mobile:*` and `dev:marketing` are left in place, unused, to
