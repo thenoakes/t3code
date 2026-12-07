@@ -84,17 +84,21 @@ while running; do
     exit 1
   fi
 done
-previous="$app_path.previous"
+# Swaps the bundle's Contents, not the bundle: renaming an entry in /Applications needs admin
+# rights, but the bundle's owner can change what is inside it.
+mkdir -p "$app_path"
+previous="$app_path/Contents.previous"
 rm -rf "$previous"
-if [ -d "$app_path" ]; then mv "$app_path" "$previous"; fi
-if ! ditto "$new_app" "$app_path"; then
+if [ -d "$app_path/Contents" ]; then mv "$app_path/Contents" "$previous"; fi
+if ! ditto "$new_app/Contents" "$app_path/Contents"; then
   echo "Copying the new build failed; putting the previous app back."
-  rm -rf "$app_path"
-  if [ -d "$previous" ]; then mv "$previous" "$app_path"; fi
+  rm -rf "$app_path/Contents"
+  if [ -d "$previous" ]; then mv "$previous" "$app_path/Contents"; fi
   open "$app_path"
   exit 1
 fi
 rm -rf "$previous" "$stage"
+touch "$app_path"
 open "$app_path"
 echo "$(date '+%F %T') Installed and reopened."
 SWAP

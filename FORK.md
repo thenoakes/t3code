@@ -298,7 +298,8 @@ the current checkout and replaces `/Applications/Nexus.app`. A detached helper q
 the app and reopens it, because quitting Nexus ends the terminal the script runs in. Quitting stops
 any agent turn in progress. `--skip-build` installs the newest build in `release/`; `--notarize`
 also notarizes, which only matters for sharing the app with other Macs. The helper logs to
-`~/Library/Logs/Nexus/install.log`. The resource monitor needs Rust 1.85 or later.
+`~/Library/Logs/Nexus/install.log`. The resource monitor needs Rust 1.95 or later. The helper swaps the bundle's `Contents`, so
+installing over an existing app needs no admin rights; the first install into `/Applications` does.
 
 Signed Nexus builds skip upstream's passkey sign-in setup (Associated Domains for T3's Clerk,
 which only trusts T3's app) and sign with `scripts/lib/fork-mac-entitlements.ts`. The in-app
