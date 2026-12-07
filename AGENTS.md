@@ -1,5 +1,7 @@
 # T3 Code
 
+> **Fork:** this checkout is a personal fork that removes parts of upstream; see [FORK.md](FORK.md). The mobile apps (`apps/mobile`, `apps/mobile-nitro`), the marketing site (`apps/marketing`) and their skills are deleted, and providers other than Claude and Codex are switched off. Guidance below about those surfaces, including mobile clients, marketing translations and `test-t3-mobile`, does not apply. Web and desktop are the only clients.
+
 T3 Code is a minimal GUI for coding agents. A Node WebSocket server wraps provider CLIs and agents (Codex, Claude Code, Cursor, Grok, OpenCode, Antigravity, Kiro, Pi, Muse Code, fx) and serves web, desktop, and mobile clients.
 
 You can think of T3 Code as an open source "bring-your-own-subscription" alternative to apps like Claude Desktop, Codex App, Cursor Glass and Conductor.
