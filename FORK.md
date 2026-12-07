@@ -45,6 +45,8 @@ repository whose remote is on that host, and removing them breaks dozens of upst
 - `scripts/i18n-check.ts`, `scripts/i18n-untranslated.ts`, `vite.config.ts`: `apps/mobile`
   dropped from their lists.
 - `scripts/build-desktop-artifact.test.ts`: the case that read a deleted workflow is removed.
+- `scripts/check-changed.ts` (on `nexus`): compares against `origin/nexus` when HEAD shares history
+  with it, since a diff against `main` lists every removed file and runs the whole suite.
 
 Root `package.json` scripts such as `mobile:*` and `dev:marketing` are left in place, unused, to
 avoid conflicts in that file. The remaining release scripts, such as

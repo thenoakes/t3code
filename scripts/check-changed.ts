@@ -272,6 +272,14 @@ export const comparisonBase = Effect.fn("checkChanged.comparisonBase")(function*
         ref: name + "/main",
         rev: "refs/remotes/" + name + "/main",
       }));
+  // Fork: a diff against main holds every file the fork removes, which makes it run everything.
+  if (Option.isNone(explicitRef)) {
+    const nexusBase = yield* git(root, ["merge-base", "HEAD", "refs/remotes/origin/nexus"]).pipe(
+      Effect.map((stdout) => stdout.toString().trim()),
+      Effect.orElseSucceed(() => undefined),
+    );
+    if (nexusBase) return { ref: "origin/nexus", base: nexusBase, ahead: 0 };
+  }
   let closest: { ref: string; base: string; ahead: number } | undefined;
   for (const { ref, rev } of candidates) {
     const base = yield* git(root, ["merge-base", "HEAD", rev]).pipe(
