@@ -32,7 +32,7 @@ const DOUBLE_TAB_SEND_WINDOW_MS = 600;
 
 /**
  * The composer's key handling inside the editor: send shortcuts, the slash/mention menu,
- * prompt history on ArrowUp/ArrowDown, plan-mode toggle, prompt suggestions on Tab, and list continuation.
+ * prompt history on ArrowUp/ArrowDown, plan-mode toggle, accepting prompt suggestions, and list continuation.
  * Returns the editor's key handler; it reads the inputs captured by the render that built it.
  */
 export function composerCommandKeyHandler(input: {
@@ -89,7 +89,7 @@ export function composerCommandKeyHandler(input: {
     dispatchMode: ComposerDispatchMode,
     submissionIntent: ComposerSubmissionIntent,
   ) => void;
-  /** Predicted next prompt that Tab fills into an empty composer; Escape dismisses it. */
+  /** Predicted next prompt that Tab or ArrowRight fills into an empty composer; Escape dismisses it. */
   readonly promptSuggestion: string | null;
   readonly dismissPromptSuggestion: () => void;
   /** The suggestion the last Tab filled in; a second Tab soon after, on the unedited draft, sends it. */
@@ -237,7 +237,7 @@ export function composerCommandKeyHandler(input: {
     const submissionIntent = composerSubmissionIntentForKey({
       event,
       keybindings,
-      context: getShortcutContext(event.target),
+      context: () => getShortcutContext(event.target),
       isSoftwareKeyboardOpen,
       isDraftThread: routeKind === "draft",
       isRunning: phase === "running" || phase === "connecting",
@@ -254,7 +254,8 @@ export function composerCommandKeyHandler(input: {
         key === "ArrowDown" ||
         key === "ArrowUp" ||
         key === "Enter" ||
-        key === "Tab")
+        key === "Tab" ||
+        key === "ArrowRight")
         ? resolveActiveComposerTrigger().trigger
         : null;
     const menuIsActive = trigger !== null;
@@ -291,8 +292,7 @@ export function composerCommandKeyHandler(input: {
       }
     }
     const acceptedSuggestion = promptSuggestionToAccept(promptSuggestion, promptRef.current);
-    const isPlainTab =
-      key === "Tab" &&
+    const isPlainKey =
       !menuIsActive &&
       !event.shiftKey &&
       !event.altKey &&
@@ -303,7 +303,8 @@ export function composerCommandKeyHandler(input: {
     const justAccepted = acceptedPromptSuggestionRef.current;
     acceptedPromptSuggestionRef.current = null;
     if (
-      isPlainTab &&
+      key === "Tab" &&
+      isPlainKey &&
       justAccepted !== null &&
       Date.now() - justAccepted.at <= DOUBLE_TAB_SEND_WINDOW_MS &&
       promptRef.current === justAccepted.text
@@ -320,7 +321,7 @@ export function composerCommandKeyHandler(input: {
       );
       return true;
     }
-    if (isPlainTab && acceptedSuggestion !== null) {
+    if ((key === "Tab" || key === "ArrowRight") && isPlainKey && acceptedSuggestion !== null) {
       // The typing guard must see this draft, so an approval that lands next is not answered with it.
       const applied = applyPromptReplacement(0, 0, acceptedSuggestion);
       if (applied)
