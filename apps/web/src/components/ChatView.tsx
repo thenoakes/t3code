@@ -3774,6 +3774,10 @@ export default function ChatView(props: ChatViewProps) {
         projectId: activeProject?.id,
         projectName: activeProject?.title ?? null,
         workspaceRoot: activeWorkspaceRoot,
+        worktreePending:
+          activeWorktreePath === null &&
+          (derivedEnvMode === "worktree" ||
+            orchestrationV2WorktreePending(null, serverProjection?.runs ?? [])),
         availableEditors,
         pendingSurfaceIds: pendingFileSurfaceIds,
         onOpenFile: openFileSurfaceStable,

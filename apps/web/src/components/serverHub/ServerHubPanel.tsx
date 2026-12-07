@@ -14,6 +14,7 @@ import {
   CheckIcon,
   ChevronDownIcon,
   CopyIcon,
+  CopyPlusIcon,
   ExternalLinkIcon,
   PlayIcon,
   RotateCwIcon,
@@ -52,9 +53,9 @@ const LOG_LINES = 200;
 /** `*.localhost` hub URLs resolve only on the machine the hub runs on. */
 function useHubUrlsReachable(environmentId: EnvironmentId) {
   const localEnvironmentId = useAtomValue(localEnvironmentIdAtom);
+  const hostname = typeof window === "undefined" ? "" : window.location.hostname;
   const loopback =
-    typeof window !== "undefined" &&
-    ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
+    ["localhost", "127.0.0.1", "[::1]"].includes(hostname) || hostname.endsWith(".localhost");
   return localEnvironmentId === environmentId && (isElectron || loopback);
 }
 
@@ -155,6 +156,11 @@ function HubContent(props: {
       environmentId,
       input: { name: row.server.definition, worktree: row.server.worktree, id: row.server.id },
     });
+  const startCopy = (row: ServerHubRow) =>
+    void start({
+      environmentId,
+      input: { name: row.server.definition, worktree: row.server.worktree, another: true },
+    });
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -227,10 +233,12 @@ function HubContent(props: {
                 canOperate={canOperate}
                 reachableHere={reachableHere}
                 logsOpen={logsFor === row.server.id}
-                onOpen={() => void openLink(row.server.url)}
+                onOpenInApp={(event) => void openLink(row.server.url, { event, preference: "app" })}
+                onOpenExternally={() => void openLink(row.server.url, { preference: "system" })}
                 onChangeUser={() => setIdentityUrl(row.server.identity?.chooseUrl ?? null)}
                 onLogs={() => setLogsFor(logsFor === row.server.id ? null : row.server.id)}
                 onRestart={() => restart(row)}
+                onStartCopy={() => startCopy(row)}
                 onStop={() => void stop({ environmentId, input: { id: row.server.id } })}
               />
             ))}
@@ -380,10 +388,12 @@ function HubRowItem(props: {
   readonly canOperate: boolean;
   readonly reachableHere: boolean;
   readonly logsOpen: boolean;
-  readonly onOpen: () => void;
+  readonly onOpenInApp: (event: React.MouseEvent) => void;
+  readonly onOpenExternally: () => void;
   readonly onChangeUser: () => void;
   readonly onLogs: () => void;
   readonly onRestart: () => void;
+  readonly onStartCopy: () => void;
   readonly onStop: () => void;
 }) {
   const gt = useGT();
@@ -392,6 +402,8 @@ function HubRowItem(props: {
   const { copyToClipboard, isCopied } = useCopyToClipboard({
     onError: () => toastManager.add({ type: "error", title: gt`Could not copy the address.` }),
   });
+  const address = server.url.replace(/^https?:\/\//, "");
+  const openable = props.reachableHere && server.status === "ready";
   return (
     <li className="px-3 py-2">
       <div className="flex items-center gap-2">
@@ -402,9 +414,13 @@ function HubRowItem(props: {
         </div>
         <div className="flex shrink-0 items-center">
           <RowAction
-            label={props.reachableHere ? gt`Open` : gt`Open (only on the hub's machine)`}
-            disabled={!props.reachableHere || server.status !== "ready"}
-            onClick={props.onOpen}
+            label={
+              props.reachableHere
+                ? gt`Open in system browser`
+                : gt`Open (only on the hub's machine)`
+            }
+            disabled={!openable}
+            onClick={props.onOpenExternally}
           >
             <ExternalLinkIcon className="size-3.5" />
           </RowAction>
@@ -429,6 +445,13 @@ function HubRowItem(props: {
           <RowAction label={gt`Restart`} disabled={!props.canOperate} onClick={props.onRestart}>
             <RotateCwIcon className="size-3.5" />
           </RowAction>
+          <RowAction
+            label={gt`Start another copy`}
+            disabled={!props.canOperate}
+            onClick={props.onStartCopy}
+          >
+            <CopyPlusIcon className="size-3.5" />
+          </RowAction>
           <RowAction label={gt`Stop`} disabled={!props.canOperate} onClick={props.onStop}>
             <SquareIcon className="size-3.5" />
           </RowAction>
@@ -438,7 +461,20 @@ function HubRowItem(props: {
         {props.showWorktree ? (
           <span className="shrink-0">{worktreeName(server.worktree)}</span>
         ) : null}
-        <span className="truncate font-mono">{server.url.replace(/^https?:\/\//, "")}</span>
+        {openable ? (
+          <a
+            href={server.url}
+            className="truncate font-mono hover:text-foreground hover:underline"
+            onClick={(event) => {
+              event.preventDefault();
+              props.onOpenInApp(event);
+            }}
+          >
+            {address}
+          </a>
+        ) : (
+          <span className="truncate font-mono">{address}</span>
+        )}
         {server.identity ? <IdentityText identity={server.identity} /> : null}
         {server.identity?.own ? <span className="shrink-0">{gt`own`}</span> : null}
       </div>

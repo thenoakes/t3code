@@ -2,12 +2,13 @@
 // registry, so adding a tab touches this file and `nexusPanelKinds.ts`.
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId, ScopedThreadRef, ServerSettings } from "@t3tools/contracts";
-import { msg } from "gt-react";
+import { msg, T } from "gt-react";
 import { GitGraphIcon, MonitorPlayIcon, type LucideIcon } from "lucide-react";
 import { lazy, Suspense, type ComponentType } from "react";
 
 import type { NexusPanelKind } from "../../nexusPanelKinds";
 import { serverEnvironment } from "../../state/server";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
 
 export interface NexusPanelProps {
   readonly environmentId: EnvironmentId;
@@ -73,18 +74,38 @@ export function useNexusPanelList(environmentId: EnvironmentId | null) {
   );
 }
 
-/** A Nexus tab's content; it needs the thread's folder, so it shows nothing without one. */
+/**
+ * A Nexus tab's content; it needs the thread's folder, so it shows nothing without one. While the
+ * thread's worktree is still being made it waits, so nothing acts on the project folder instead.
+ */
 export function NexusPanelContent(
   props: Omit<NexusPanelProps, "cwd"> & {
     readonly kind: NexusPanelKind;
     readonly cwd: string | undefined;
+    readonly worktreePending: boolean;
   },
 ) {
   const { Content } = NEXUS_PANELS[props.kind];
+  if (props.worktreePending) return <WorktreePending />;
   if (!props.cwd) return null;
   return (
     <Suspense fallback={null}>
       <Content environmentId={props.environmentId} threadRef={props.threadRef} cwd={props.cwd} />
     </Suspense>
+  );
+}
+
+function WorktreePending() {
+  return (
+    <Empty size="compact">
+      <EmptyHeader>
+        <EmptyTitle>
+          <T>Waiting for this thread's worktree</T>
+        </EmptyTitle>
+        <EmptyDescription>
+          <T>This tab opens once the worktree is ready.</T>
+        </EmptyDescription>
+      </EmptyHeader>
+    </Empty>
   );
 }

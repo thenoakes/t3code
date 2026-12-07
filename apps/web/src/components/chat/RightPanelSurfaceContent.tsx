@@ -74,6 +74,8 @@ interface RightPanelFileProps {
   readonly projectId?: ProjectId | undefined;
   readonly projectName: string | null;
   readonly workspaceRoot: string | undefined;
+  /** The thread will run in a worktree that doesn't exist yet, so `workspaceRoot` is the project's. */
+  readonly worktreePending: boolean;
   readonly availableEditors: ReadonlyArray<EditorId>;
   readonly pendingSurfaceIds: ReadonlySet<string>;
   readonly onOpenFile: (relativePath: string, tabMode?: FileTabMode) => void;
@@ -116,6 +118,7 @@ export function RightPanelSurfaceContent(props: {
         environmentId={props.environmentId}
         threadRef={threadRef}
         cwd={props.files.workspaceRoot}
+        worktreePending={props.files.worktreePending}
       />
     );
   }
