@@ -27,6 +27,8 @@ export type ServerHubDefinition = typeof ServerHubDefinition.Type;
 export const ServerHubIdentity = Schema.Struct({
   label: Schema.String,
   detail: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  /** Resource name of the impersonated user, e.g. `students/<uuid>`. */
+  subject: Schema.optionalKey(Schema.NullOr(Schema.String)),
   /** `ok`, `expired`, `signed-out` or `unknown`; a newer hub may add others. */
   state: Schema.String,
   own: Schema.Boolean,

@@ -306,16 +306,69 @@ function DefaultIdentity(props: {
 }
 
 function IdentityText(props: { readonly identity: ServerHubIdentity }) {
+  const gt = useGT();
   const { identity } = props;
   return (
-    <span className="min-w-0 truncate">
-      <span className={cn(identity.state !== "ok" && "text-warning-foreground")}>
-        {identity.label}
+    <span className="group/subject flex min-w-0 items-center gap-0.5">
+      <span className="min-w-0 truncate">
+        <span className={cn(identity.state !== "ok" && "text-warning-foreground")}>
+          {identity.label}
+        </span>
+        {identity.detail ? (
+          <span className="text-muted-foreground"> · {identity.detail}</span>
+        ) : null}
+        {identity.state !== "ok" ? (
+          <span className="text-warning-foreground"> · {identity.state}</span>
+        ) : null}
       </span>
-      {identity.detail ? <span className="text-muted-foreground"> · {identity.detail}</span> : null}
-      {identity.state !== "ok" ? (
-        <span className="text-warning-foreground"> · {identity.state}</span>
+      {identity.subject ? (
+        <HoverCopyButton
+          group="subject"
+          value={identity.subject}
+          label={gt`Copy ${{ subject: identity.subject }}`}
+          failure={gt`Could not copy the user's resource name.`}
+        />
       ) : null}
+    </span>
+  );
+}
+
+/** Shown while its `group/<name>` ancestor is hovered or it has focus. */
+function HoverCopyButton(props: {
+  readonly group: "address" | "subject";
+  readonly value: string;
+  readonly label: string;
+  readonly failure: string;
+}) {
+  const gt = useGT();
+  const { copyToClipboard, isCopied } = useCopyToClipboard({
+    onError: () => toastManager.add({ type: "error", title: props.failure }),
+  });
+  const label = isCopied ? gt`Copied` : props.label;
+  return (
+    <span
+      className={cn(
+        "-my-0.5 shrink-0 opacity-0 has-[:focus-visible]:opacity-100",
+        props.group === "address"
+          ? "group-hover/address:opacity-100"
+          : "group-hover/subject:opacity-100",
+        isCopied && "opacity-100",
+      )}
+    >
+      <SharedTooltipTrigger
+        render={
+          <Button
+            type="button"
+            size="icon-micro"
+            variant="ghost"
+            aria-label={label}
+            onClick={() => copyToClipboard(props.value, undefined)}
+          />
+        }
+        label={label}
+      >
+        {isCopied ? <CheckIcon /> : <CopyIcon />}
+      </SharedTooltipTrigger>
     </span>
   );
 }
@@ -396,9 +449,6 @@ function HubRowItem(props: {
   const gt = useGT();
   const { row } = props;
   const { server } = row;
-  const { copyToClipboard, isCopied } = useCopyToClipboard({
-    onError: () => toastManager.add({ type: "error", title: gt`Could not copy the address.` }),
-  });
   const address = server.url.replace(/^https?:\/\//, "");
   const openable = props.reachableHere && server.status === "ready";
   return (
@@ -468,27 +518,12 @@ function HubRowItem(props: {
               {address}
             </SharedTooltipTrigger>
           )}
-          <span
-            className={cn(
-              "-my-0.5 shrink-0 opacity-0 group-hover/address:opacity-100 has-[:focus-visible]:opacity-100",
-              isCopied && "opacity-100",
-            )}
-          >
-            <SharedTooltipTrigger
-              render={
-                <Button
-                  type="button"
-                  size="icon-micro"
-                  variant="ghost"
-                  aria-label={isCopied ? gt`Copied` : gt`Copy address`}
-                  onClick={() => copyToClipboard(server.url, undefined)}
-                />
-              }
-              label={isCopied ? gt`Copied` : gt`Copy address`}
-            >
-              {isCopied ? <CheckIcon /> : <CopyIcon />}
-            </SharedTooltipTrigger>
-          </span>
+          <HoverCopyButton
+            group="address"
+            value={server.url}
+            label={gt`Copy address`}
+            failure={gt`Could not copy the address.`}
+          />
         </span>
         {server.identity ? <IdentityText identity={server.identity} /> : null}
         {server.identity?.own ? <span className="shrink-0">{gt`own`}</span> : null}
