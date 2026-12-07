@@ -1,4 +1,5 @@
 // Fork: the Server hub feature, against a fake hub built from its API.
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import type { ServerHubState } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
@@ -11,15 +12,17 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as ServerHub from "./ServerHub.ts";
 import { startFakeServerHub, type FakeServerHubOptions } from "./testing/fakeServerHub.ts";
 
-const layerFor = (url: string, enabled = true) =>
+const layerFor = (url: string, enabled = true, command = "") =>
   ServerHub.layer.pipe(
     Layer.provideMerge(
       ServerSettings.ServerSettingsService.layerTest({
         serverHubEnabled: enabled,
         serverHubUrl: url,
+        serverHubCommand: command,
       }),
     ),
     Layer.provideMerge(FetchHttpClient.layer),
+    Layer.provideMerge(NodeServices.layer),
   );
 
 const withHub = (options: FakeServerHubOptions = {}) =>
@@ -182,4 +185,15 @@ it.live("leaves a worktree alone while the feature is off or the hub is down", (
     }).pipe(Effect.provide(layerFor("http://127.0.0.1:1")));
     expect(fake.prepared).toEqual([]);
   }).pipe(Effect.scoped),
+);
+
+it.live("runs the hub command while no hub answers, and says why it stopped", () =>
+  Effect.gen(function* () {
+    const next = yield* watch;
+    const down = yield* next((state) => state.error?.includes("code 3") === true);
+    expect(down.error).toBe("the hub command exited with code 3: port in use");
+  }).pipe(
+    Effect.provide(layerFor("http://127.0.0.1:1", true, "echo 'port in use' >&2; exit 3")),
+    Effect.scoped,
+  ),
 );

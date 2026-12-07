@@ -665,6 +665,14 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("hub address port localhost")],
   },
   {
+    id: "server-hub-command",
+    title: msg("Hub command"),
+    to: "/settings/features",
+    targetId: "server-hub",
+    scope: "environment",
+    searchTerms: [msg("hub start run daemon launch process")],
+  },
+  {
     id: "server-hub-identity",
     title: msg("Sign-in message type"),
     to: "/settings/features",

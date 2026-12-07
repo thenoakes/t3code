@@ -4,7 +4,12 @@ import { useGT } from "gt-react";
 
 import { BrowserBreakpointsListRow, BrowserBreakpointsSwitchRow } from "./BrowserCompareSettings";
 import { CodeNavigationSettingsRow, CodeNavigationSwitchRow } from "./CodeNavigationSettings";
-import { ServerHubIdentityRow, ServerHubSwitchRow, ServerHubUrlRow } from "./ServerHubSettings";
+import {
+  ServerHubCommandRow,
+  ServerHubIdentityRow,
+  ServerHubSwitchRow,
+  ServerHubUrlRow,
+} from "./ServerHubSettings";
 import { SettingsPageContainer, SettingsSection } from "./settingsLayout";
 import { TabHeadersListRow, TabHeadersSwitchRow } from "./TabHeadersSettings";
 
@@ -19,6 +24,7 @@ export function OptionalFeaturesSettingsPanel() {
       <SettingsSection id="server-hub-section" title={gt`Server hub`}>
         <ServerHubSwitchRow />
         <ServerHubUrlRow />
+        <ServerHubCommandRow />
         <ServerHubIdentityRow />
       </SettingsSection>
       <SettingsSection id="tab-headers-section" title={gt`Tab headers`}>

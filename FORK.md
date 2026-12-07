@@ -145,6 +145,13 @@ What the code alone does not explain:
   without a change here.
 - `serverHubSettingsPatch` in `packages/contracts/src/serverHub.ts` is the one place the switch,
   the URL and the MCP entry are kept in step.
+- With Settings → Server hub → Hub command set, the server runs the hub itself. Unlike the watcher,
+  this runs for the server's whole life, but only while nothing answers at the hub URL, so a hub
+  the user started themselves is left alone. The command runs through the shell from the home
+  folder in its own process group. Quitting the server, clearing or changing the command, or
+  turning the feature off stops that group, along with any dev servers the hub runs. When the
+  command exits, its last line of output replaces the connection error, and it starts again
+  10 seconds later.
 - `apps/server/src/serverHub/testing/fakeServerHub.ts` is a fake hub built from the API, for tests
   and UI work: `node apps/server/src/serverHub/testing/fakeServerHub.ts [port]`.
 

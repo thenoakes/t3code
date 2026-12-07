@@ -80,6 +80,44 @@ export function ServerHubUrlRow() {
   );
 }
 
+export function ServerHubCommandRow() {
+  const gt = useGT();
+  const searchableSetting = useSearchableSetting();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const [draft, setDraft] = useState<string | null>(null);
+  if (!settings.serverHubEnabled) return null;
+  const commit = () => {
+    if (draft === null) return;
+    setDraft(null);
+    const next = draft.trim();
+    if (next !== settings.serverHubCommand) updateSettings({ serverHubCommand: next });
+  };
+  return (
+    <SettingsRow
+      serverScoped
+      {...searchableSetting("server-hub-command")}
+      settingKeys={["serverHubCommand"]}
+      description={gt`A shell command that runs the hub, from your home folder. Whenever nothing answers at the hub URL, the server runs it, and stops it when the server quits. Leave it empty to run the hub yourself.`}
+      control={
+        <Input
+          className="w-full sm:w-64"
+          size="sm"
+          value={draft ?? settings.serverHubCommand}
+          placeholder={gt`For example, pnpm --dir ~/my-hub start`}
+          spellCheck={false}
+          aria-label={gt`Hub command`}
+          onChange={(event) => setDraft(event.target.value)}
+          onBlur={commit}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") commit();
+          }}
+        />
+      }
+    />
+  );
+}
+
 export function ServerHubIdentityRow() {
   const gt = useGT();
   const searchableSetting = useSearchableSetting();

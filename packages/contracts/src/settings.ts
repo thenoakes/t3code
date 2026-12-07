@@ -1597,6 +1597,8 @@ export const ServerSettings = Schema.Struct({
   serverHubUrl: Schema.String.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SERVER_HUB_URL)),
   ),
+  /** Fork: a shell command that runs the hub. Set, the server starts it whenever the hub is unreachable and stops it on exit. */
+  serverHubCommand: Schema.String.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
   /** Fork: Nexus tools → Code navigation. Off ignores `languageServers` and hides the agent tool. */
   codeNavigationEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   /** Fork: language servers for go-to-definition and find-references in code views. */
@@ -2302,6 +2304,7 @@ export const ServerSettingsPatch = Schema.Struct({
   serverHubEnabled: Schema.optionalKey(Schema.Boolean),
   serverHubUrl: Schema.optionalKey(Schema.String),
   serverHubIdentityMessageType: Schema.optionalKey(Schema.String),
+  serverHubCommand: Schema.optionalKey(Schema.String),
   // Fork: replaces the whole list, as the code navigation settings edit it.
   languageServers: Schema.optionalKey(LanguageServerConfigs),
   // Fork: the Tab headers optional feature; the list is replaced whole.
