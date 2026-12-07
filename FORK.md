@@ -50,6 +50,9 @@ Root `package.json` scripts such as `mobile:*` and `dev:marketing` are left in p
 avoid conflicts in that file. The remaining release scripts, such as
 `scripts/release-smoke.ts`, are untouched and are not expected to work in this fork.
 
+`AGENTS.md` keeps upstream's text, which still describes the removed surfaces. A `Fork:` note at
+its top tells agents what is gone, so the rest of the file needs no edits.
+
 ## Syncing upstream
 
 ```bash
