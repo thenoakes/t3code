@@ -312,7 +312,9 @@ Public Key Credential Requests" capability on the App ID. The build log says whi
 
 The sidebar wordmark opens a popover in the desktop app (`apps/desktop/src/fork/NexusBuild.ts`,
 `NexusBuildPopover.tsx`): when the build was made, how many commits behind the checkout's `nexus`
-branch it is, and an Update button that runs `fork/install-mac.sh` there. Builds record their
+branch and `origin/nexus` it is, and an Update button that fast-forwards `nexus` and `thin` from
+`origin` and `main` from `upstream`, then runs `fork/install-mac.sh` there. Update stops when
+`nexus` has diverged from `origin/nexus`. Builds record their
 checkout in the app's `package.json`. Update needs that checkout on `nexus` with no uncommitted
 changes. While it builds, the X in the wordmark takes the accent colour.
 

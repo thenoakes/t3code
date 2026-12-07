@@ -15,7 +15,7 @@ export const NexusBuildStatusSchema = Schema.Struct({
   commit: Schema.NullOr(Schema.String),
   builtAt: Schema.NullOr(Schema.String),
   sourceRoot: Schema.NullOr(Schema.String),
-  /** Commits on the checkout's nexus branch that this build lacks; null when unknown. */
+  /** Commits on the checkout's nexus branch or origin/nexus that this build lacks; null when unknown. */
   behind: Schema.NullOr(Schema.Number),
   /** The newest of those commits, newest first. */
   pending: Schema.Array(

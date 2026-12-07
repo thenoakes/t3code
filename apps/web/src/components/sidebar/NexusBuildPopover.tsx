@@ -1,6 +1,7 @@
 /* oxlint-disable t3code/no-untranslated-copy -- Fork: Nexus-only maintainer UI, English only. */
 // Fork: the Nexus wordmark opens this build's details: when it was built, how far it is behind
-// the checkout's nexus branch, and an Update button that rebuilds and reinstalls the app.
+// the checkout's nexus branch and origin/nexus, and an Update button that pulls, rebuilds and
+// reinstalls the app.
 import type { NexusBuildStatus } from "@t3tools/contracts";
 import { useEffect, useState } from "react";
 

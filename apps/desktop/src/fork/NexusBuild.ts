@@ -1,7 +1,9 @@
 // Fork: what the Nexus wordmark popover shows about this build, and its Update button. A packaged
 // build records the checkout it came from (scripts/build-desktop-artifact.ts); staleness is the
-// commits on that checkout's nexus branch the build lacks. Update runs fork/install-mac.sh there.
+// commits on that checkout's nexus branch, or on origin/nexus, the build lacks. Update fast-forwards
+// nexus, thin and main from their remotes, then runs fork/install-mac.sh there.
 import type { NexusBuildStatus, NexusBuildUpdateUnavailable } from "@t3tools/contracts";
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -18,6 +20,7 @@ import * as DesktopShellEnvironment from "../shell/DesktopShellEnvironment.ts";
 
 const NEXUS_BRANCH = "nexus";
 const PENDING_LIMIT = 5;
+const FETCH_INTERVAL_MS = 10 * 60_000;
 
 const BuildMetadata = Schema.Struct({
   t3codeCommitHash: Schema.optional(Schema.String),
@@ -41,6 +44,7 @@ const make = Effect.gen(function* () {
   const shellEnvironment = yield* DesktopShellEnvironment.DesktopShellEnvironment;
   const updating = yield* Ref.make(false);
   const lastError = yield* Ref.make<string | null>(null);
+  const lastFetchedAt = yield* Ref.make(0);
   const logPath = environment.path.join(environment.homeDirectory, "Library/Logs/Nexus/build.log");
 
   const output = (command: string, args: ReadonlyArray<string>, cwd: string) =>
@@ -106,9 +110,14 @@ const make = Effect.gen(function* () {
         updateUnavailable: environment.isPackaged ? "no-source" : "development",
       } satisfies NexusBuildStatus;
     }
-    const range = `${commit}..${NEXUS_BRANCH}`;
+    const now = yield* Clock.currentTimeMillis;
+    if (now - (yield* Ref.get(lastFetchedAt)) > FETCH_INTERVAL_MS) {
+      yield* Ref.set(lastFetchedAt, now);
+      yield* git(sourceRoot, "fetch", "--quiet", "origin", NEXUS_BRANCH);
+    }
+    const range = ["--ignore-missing", NEXUS_BRANCH, `origin/${NEXUS_BRANCH}`, `^${commit}`];
     const behind =
-      commit === null ? Option.none() : yield* git(sourceRoot, "rev-list", "--count", range);
+      commit === null ? Option.none() : yield* git(sourceRoot, "rev-list", "--count", ...range);
     const log =
       commit === null
         ? Option.none()
@@ -117,7 +126,7 @@ const make = Effect.gen(function* () {
             "log",
             `--max-count=${PENDING_LIMIT}`,
             "--format=%h%x1f%s%x1f%an%x1f%aI%x1f%b%x1e",
-            range,
+            ...range,
           );
     const changes = yield* git(sourceRoot, "status", "--porcelain", "--untracked-files=no");
     const updateUnavailable: NexusBuildUpdateUnavailable | null = !environment.isPackaged
@@ -150,6 +159,24 @@ const make = Effect.gen(function* () {
   const runInstall = Effect.fn("NexusBuild.runInstall")(
     function* (sourceRoot: string) {
       yield* shellEnvironment.awaitDiscovery;
+      // main and thin only feed the upstream sync, so a remote or branch that is missing is skipped.
+      yield* git(sourceRoot, "fetch", "--quiet", "upstream", "main:main");
+      yield* git(sourceRoot, "fetch", "--quiet", "origin", "thin:thin");
+      yield* git(sourceRoot, "fetch", "--quiet", "origin", NEXUS_BRANCH);
+      yield* Ref.set(lastFetchedAt, yield* Clock.currentTimeMillis);
+      const pulled = yield* git(
+        sourceRoot,
+        "merge",
+        "--ff-only",
+        "--quiet",
+        `origin/${NEXUS_BRANCH}`,
+      );
+      if (Option.isNone(pulled)) {
+        return yield* Ref.set(
+          lastError,
+          `The checkout's nexus branch has diverged from origin/${NEXUS_BRANCH}; merge or rebase it first.`,
+        );
+      }
       yield* fs.makeDirectory(environment.path.dirname(logPath), { recursive: true });
       const exitCode = yield* Effect.scoped(
         Effect.gen(function* () {
