@@ -673,6 +673,22 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("hub identity user sign in dialog postmessage")],
   },
   {
+    id: "tab-headers",
+    title: msg("Tab headers"),
+    to: "/settings/features",
+    scope: "environment",
+    searchTerms: [msg("optional feature request header variant feature flag browser tab")],
+  },
+  {
+    id: "tab-header-list",
+    title: msg("Tab header list"),
+    to: "/settings/features",
+    // Shown only while tab headers are on, so search lands on the switch that turns them on.
+    targetId: "tab-headers",
+    scope: "environment",
+    searchTerms: [msg("custom headers hosts keyword icon")],
+  },
+  {
     id: "language-servers",
     title: msg("Language servers"),
     to: "/settings/features",

@@ -4584,6 +4584,10 @@ export default function ChatView(props: ChatViewProps) {
             if (activeThreadRef)
               useRightPanelStore.getState().renameDevice(activeThreadRef, surfaceId, title);
           }}
+          onSetBrowserTabLabel={(surfaceId, label) => {
+            if (activeThreadRef)
+              useRightPanelStore.getState().setBrowserTabLabel(activeThreadRef, surfaceId, label);
+          }}
           onCloseOtherSurfaces={closeOtherRightPanelSurfacesStable}
           onCloseSurfacesToRight={closeRightPanelSurfacesToRightStable}
           onCloseAllSurfaces={closeAllRightPanelSurfacesStable}

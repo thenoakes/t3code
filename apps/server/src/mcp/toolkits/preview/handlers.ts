@@ -21,6 +21,7 @@ import {
   type PreviewAutomationSnapshotMetadata,
   type PreviewAutomationStatus,
   type PreviewTabId,
+  type PreviewTabLabel,
 } from "@t3tools/contracts";
 
 import {
@@ -34,6 +35,8 @@ import * as ServerConfig from "../../../config.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import * as PreviewAutomationBroker from "../../PreviewAutomationBroker.ts";
+import { unavailable } from "../../threadAccess.ts";
+import * as Preview from "../../../preview/Manager.ts";
 import { PreviewSnapshotToolkit, PreviewStandardToolkit, PreviewToolkit } from "./tools.ts";
 
 /** Whether a preview the agent
@@ -189,15 +192,43 @@ export const claimPreviewRecording = Effect.fn("PreviewToolkit.claimRecording")(
   return { ...recording, id: finalId, path: finalPath };
 });
 
+/** Labels live on the tab's session, so every browser host keeps them without knowing about them. */
+const withTabLabels = Effect.fn("PreviewToolkit.withTabLabels")(function* (
+  status: PreviewAutomationStatus,
+  label?: PreviewTabLabel,
+) {
+  const scope = yield* McpInvocationContext.requireThreadMcpCapability("preview");
+  const manager = yield* Preview.PreviewManager;
+  const threadId = scope.thread.threadId;
+  if (label !== undefined && status.tabId !== null) {
+    yield* manager
+      .adjust({ threadId, tabId: status.tabId, label })
+      .pipe(Effect.mapError(unavailable));
+  }
+  const { sessions } = yield* manager.list({ threadId });
+  const labels = new Map(sessions.flatMap((s) => (s.label ? [[s.tabId, s.label] as const] : [])));
+  const labelOf = (tabId: string | null) => {
+    const found = tabId === null ? undefined : labels.get(tabId);
+    return found === undefined ? {} : { label: found };
+  };
+  return {
+    ...status,
+    ...labelOf(status.tabId),
+    ...(status.tabs ? { tabs: status.tabs.map((tab) => ({ ...tab, ...labelOf(tab.tabId) })) } : {}),
+  };
+});
+
 const handlers = {
   preview_dialog: McpToolAccess.actsAsCaller((input) =>
     invokeTargeted<PreviewAutomationStatus>("dialog", input),
   ),
   preview_status: McpToolAccess.readsAsCaller((input) =>
-    invokeTargeted<PreviewAutomationStatus>("status", input ?? {}),
+    invokeTargeted<PreviewAutomationStatus>("status", input ?? {}).pipe(
+      Effect.flatMap((status) => withTabLabels(status)),
+    ),
   ),
   // Models often pass a dev server as both `url` and `target`; the target knows the environment.
-  preview_open: McpToolAccess.actsAsCaller(({ target, url, ...input }) =>
+  preview_open: McpToolAccess.actsAsCaller(({ target, url, label, ...input }) =>
     Effect.gen(function* () {
       const opened = yield* invokeTargeted<PreviewAutomationStatus>(
         "open",
@@ -205,15 +236,18 @@ const handlers = {
           target === undefined && url !== undefined ? { ...input, url } : input,
         ),
       );
-      if (target === undefined || opened.tabId === null) return opened;
-      return yield* invokeTargeted<PreviewAutomationStatus>("navigate", {
+      if (target === undefined || opened.tabId === null) return yield* withTabLabels(opened, label);
+      const navigated = yield* invokeTargeted<PreviewAutomationStatus>("navigate", {
         target,
         tabId: opened.tabId,
       });
+      return yield* withTabLabels(navigated, label);
     }),
   ),
-  preview_navigate: McpToolAccess.actsAsCaller((input) =>
-    invokeTargeted<PreviewAutomationStatus>("navigate", input, input.timeoutMs),
+  preview_navigate: McpToolAccess.actsAsCaller(({ label, ...input }) =>
+    invokeTargeted<PreviewAutomationStatus>("navigate", input, input.timeoutMs).pipe(
+      Effect.flatMap((status) => withTabLabels(status, label)),
+    ),
   ),
   preview_resize: McpToolAccess.actsAsCaller((input) =>
     invokeTargeted<PreviewAutomationResizeResult>("resize", input, input.timeoutMs),

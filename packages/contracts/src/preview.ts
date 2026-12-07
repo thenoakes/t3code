@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 import { NonNegativeInt, PositiveInt, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { BROWSER_PROFILE_MAX_COUNT, BrowserProfile, BrowserProfileId } from "./browserProfile.ts";
+import { PreviewTabHeaders } from "./tabHeaders.ts";
 
 export const PREVIEW_URL_MAX_LENGTH = 2_048;
 export const CONFIGURED_LOCAL_SERVER_URLS_MAX_ITEMS = 32;
@@ -37,6 +38,9 @@ export type HtmlPreviewTheme = typeof HtmlPreviewTheme.Type;
 
 export const PreviewTabId = TrimmedNonEmptyString.check(Schema.isMaxLength(128));
 export type PreviewTabId = typeof PreviewTabId.Type;
+/** An agent's name for a tab. It survives navigation. */
+export const PreviewTabLabel = TrimmedNonEmptyString.check(Schema.isMaxLength(16));
+export type PreviewTabLabel = typeof PreviewTabLabel.Type;
 
 export const PREVIEW_VIEWPORT_MIN_DIMENSION = 240;
 export const PREVIEW_VIEWPORT_MAX_DIMENSION = 3840;
@@ -186,6 +190,9 @@ export const PreviewSessionSnapshot = Schema.Struct({
   /** The server runs this tab in headless Chromium, so the desktop streams it like other clients. */
   headless: Schema.optional(Schema.Boolean),
   automationOwner: Schema.optional(Schema.String),
+  label: Schema.optional(PreviewTabLabel),
+  /** Fork: the tab's values for the user's tab headers. */
+  headers: Schema.optional(PreviewTabHeaders),
   reveal: Schema.optional(Schema.Boolean),
   revealRequest: Schema.optional(Schema.Struct({ id: Schema.String, force: Schema.Boolean })),
   updatedAt: Schema.String,
@@ -200,6 +207,7 @@ export const PreviewOpenInput = Schema.Struct({
   runtime: Schema.optional(PreviewRuntime),
   colorScheme: Schema.optional(PreviewAppearancePreference),
   zoomFactor: Schema.optional(PreviewZoomFactor),
+  headers: Schema.optional(PreviewTabHeaders),
   reveal: Schema.optional(Schema.Boolean),
 });
 export type PreviewOpenInput = typeof PreviewOpenInput.Type;
@@ -226,6 +234,10 @@ export const PreviewAdjustInput = Schema.Struct({
   tabId: PreviewTabId,
   colorScheme: Schema.optional(PreviewAppearancePreference),
   zoomFactor: Schema.optional(PreviewZoomFactor),
+  /** `null` clears the tab's label. */
+  label: Schema.optional(Schema.NullOr(PreviewTabLabel)),
+  /** Replaces the tab's header values; `null` or `{}` clears them. */
+  headers: Schema.optional(Schema.NullOr(PreviewTabHeaders)),
   hardReload: Schema.optional(Schema.Boolean),
   clear: Schema.optional(Schema.Literals(["cookies", "cache"])),
 });

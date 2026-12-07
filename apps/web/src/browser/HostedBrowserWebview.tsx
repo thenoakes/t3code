@@ -3,6 +3,7 @@ import type {
   PreviewViewportSetting,
   ScopedThreadRef,
 } from "@t3tools/contracts";
+import { type PreviewTabHeaders, resolveTabHeaders } from "@t3tools/contracts";
 import { useShallow } from "zustand/react/shallow";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
@@ -36,6 +37,7 @@ import { BrowserViewportResizeHandles } from "./BrowserViewportResizeHandles";
 import { acquireDesktopTab, type AcquiredDesktopTab, withDesktopTab } from "./desktopTabLifetime";
 import { resolveHostedBrowserWebviewWrapperStyle } from "./hostedBrowserWebviewStyle";
 import { usePreviewWebviewConfig } from "./previewWebviewConfigState";
+import { useTabHeaderDefinitions } from "./tabHeaders";
 import { useBrowserLayoutZoomFactor } from "./useBrowserLayoutZoomFactor";
 import { useBrowserViewportResize } from "./useBrowserViewportResize";
 import {
@@ -69,6 +71,7 @@ export function HostedBrowserWebview(props: {
   /** Fixed for the tab lifetime; Electron reads partition before guest attachment. */
   readonly profileId: string | undefined;
   readonly zoomFactor: number;
+  readonly headers: PreviewTabHeaders | undefined;
   readonly serverDriven?: boolean;
   readonly serverRendering?: {
     readonly colorScheme: DesktopPreviewColorScheme;
@@ -84,6 +87,7 @@ export function HostedBrowserWebview(props: {
     pictureInPicture,
     zoomFactor,
     profileId,
+    headers,
     serverDriven = false,
     serverRendering,
   } = props;
@@ -140,6 +144,22 @@ export function HostedBrowserWebview(props: {
     if (!bridge || serverColorScheme === undefined) return;
     withDesktopTab(runtimeTabId, () => bridge.setColorScheme(runtimeTabId, serverColorScheme));
   }, [runtimeTabId, serverColorScheme]);
+  // Fork: tab headers. The server browser sends a server tab's headers itself.
+  const tabHeaders = resolveTabHeaders(
+    useTabHeaderDefinitions(threadRef.environmentId),
+    serverDriven ? undefined : headers,
+  );
+  const tabHeadersKey = tabHeaders
+    .map((header) => [header.name, header.value, ...header.hosts].join(" "))
+    .join("\n");
+  const applyTabHeaders = useEffectEvent((target: string, _headersKey: string) => {
+    const bridge = window.desktopBridge?.preview;
+    if (bridge) withDesktopTab(target, () => bridge.setHeaders(target, tabHeaders));
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- applies the tab's headers to the desktop preview tab through the desktop bridge
+  useEffect(() => {
+    applyTabHeaders(runtimeTabId, tabHeadersKey);
+  }, [runtimeTabId, tabHeadersKey]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- applies the server zoom factor to the desktop preview tab through the desktop bridge
   useEffect(() => {
     const bridge = window.desktopBridge?.preview;

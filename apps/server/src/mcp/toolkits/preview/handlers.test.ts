@@ -25,8 +25,25 @@ import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { liveThreadsLayer } from "../../McpToolAccess.testkit.ts";
 import * as PreviewAutomationBroker from "../../PreviewAutomationBroker.ts";
+import * as PreviewManager from "../../../preview/Manager.ts";
 import { claimPreviewRecording, layerStandard } from "./handlers.ts";
 import { PreviewStandardToolkit } from "./tools.ts";
+
+const labelsLayer = () => {
+  const labels = new Map<string, string>();
+  return Layer.mock(PreviewManager.PreviewManager)({
+    adjust: (input) => {
+      if (input.label) labels.set(input.tabId, input.label);
+      return Effect.succeed({} as never);
+    },
+    list: () =>
+      Effect.succeed({
+        sessions: [...labels].map(([tabId, label]) => ({ tabId, label }) as never),
+        serverEpoch: "test",
+        revision: 0,
+      }),
+  });
+};
 
 const withPreviewScope = flow(
   Effect.provideService(McpInvocationContext.McpInvocationContext, {
@@ -42,7 +59,7 @@ const withPreviewScope = flow(
     issuedAt: 1,
   }),
   Effect.provide(
-    Layer.mergeAll(PreviewAutomationBroker.layer, liveThreadsLayer).pipe(
+    Layer.mergeAll(PreviewAutomationBroker.layer, liveThreadsLayer, labelsLayer()).pipe(
       Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
     ),
   ),
@@ -93,9 +110,10 @@ it.effect("preview_open navigates the opened tab to a dev server in one tool cal
         target,
         open: false,
         reuseExistingTab: false,
+        label: "Settings",
       })
       .pipe(Stream.unwrap, Stream.runCollect);
-    expect(results.at(-1)?.result).toEqual(status);
+    expect(results.at(-1)?.result).toEqual({ ...status, label: "Settings" });
     expect(requests.map(({ operation, input }) => ({ operation, input }))).toEqual([
       { operation: "open", input: { open: false, show: false, reuseExistingTab: false } },
       { operation: "navigate", input: { target } },

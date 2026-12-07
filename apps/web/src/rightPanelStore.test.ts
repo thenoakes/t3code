@@ -682,3 +682,42 @@ describe("rightPanelStore", () => {
     expect(store.getUserActionRevision(refA)).toBe(revision);
   });
 });
+
+describe("browser tab labels", () => {
+  it("trims, persists and clears a browser tab's label", async () => {
+    const store = useRightPanelStore.getState();
+    store.openBrowser(refA, "tab-1");
+    store.setBrowserTabLabel(refA, "browser:tab-1", { text: "  develop  ", color: "green" });
+    await reloadRightPanelStore();
+    const surfaceOf = () =>
+      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA).surfaces[0];
+    expect(surfaceOf()).toMatchObject({ label: { text: "develop", color: "green" } });
+
+    useRightPanelStore.getState().setBrowserTabLabel(refA, "browser:tab-1", {
+      text: " ",
+      color: "green",
+    });
+    expect(surfaceOf()).not.toHaveProperty("label");
+  });
+
+  it("drops a saved label whose colour this build does not know", () => {
+    const migrated = migratePersistedRightPanelState({
+      byThreadKey: {
+        "env-1:thread-A": {
+          isOpen: true,
+          activeSurfaceId: "browser:tab-1",
+          surfaces: [
+            {
+              id: "browser:tab-1",
+              kind: "preview",
+              resourceId: "tab-1",
+              label: { text: "develop", color: "teal" },
+            },
+          ],
+        },
+      },
+    });
+    const surfaces = Object.values(migrated.byThreadKey)[0]?.surfaces;
+    expect(surfaces).toEqual([{ id: "browser:tab-1", kind: "preview", resourceId: "tab-1" }]);
+  });
+});

@@ -6,6 +6,7 @@ import {
   DesktopPreviewRecordingInputSchema,
   DESKTOP_PREVIEW_RECORDING_CAPTURE_TRIGGER,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
+  tabHeadersEqual,
 } from "@t3tools/contracts";
 import type {
   DesktopRendererSurface,
@@ -27,6 +28,7 @@ import type {
   DesktopPreviewTabDefaults,
   PreviewForwardedShortcut,
   PreviewAutomationLoadError,
+  ResolvedTabHeader,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { matchesKeybindingShortcut } from "@t3tools/shared/keybindings";
@@ -632,6 +634,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
   let forwardedShortcuts: ReadonlyArray<PreviewForwardedShortcut> = [];
   const annotationThemeRef = yield* Ref.make(DEFAULT_ANNOTATION_THEME);
   const annotationSendEnabled = new Map<string, boolean>();
+  const headersByTabId = new Map<string, ReadonlyArray<ResolvedTabHeader>>();
   const mainWindowRef = yield* Ref.make<Option.Option<BrowserWindow>>(Option.none());
   const tabsRef = yield* SynchronizedRef.make<ReadonlyMap<string, PreviewTabState>>(new Map());
   const attachedRef = yield* Ref.make<ReadonlyMap<number, ManagedListeners>>(new Map());
@@ -1878,6 +1881,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
     if (!(yield* SynchronizedRef.get(tabsRef)).has(tabId)) return;
     clearPendingRecording(tabId);
     annotationSendEnabled.delete(tabId);
+    headersByTabId.delete(tabId);
     yield* Effect.all(
       [
         cancelPickElement(tabId),
@@ -1906,6 +1910,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
       browserHost.setCaptureDrawn(closedTab.serverTab, undefined);
     }
     if (closedTab.webContentsId != null) {
+      browserSession.setWebContentsHeaders(closedTab.webContentsId, []);
       yield* Effect.all(
         [
           detachControlSession(closedTab.webContentsId, closedTab.serverTab),
@@ -1994,6 +1999,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
         ? tab.webContentsId
         : null;
     if (replacedWebContentsId !== null) {
+      browserSession.setWebContentsHeaders(replacedWebContentsId, []);
       clearPendingRecording(tabId);
       yield* Effect.all(
         [
@@ -2020,6 +2026,8 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
     yield* attempt({ operation: "registerWebview.restoreAudioMuted", tabId, webContentsId }, () =>
       wc.setAudioMuted(isTabAudioMuted(currentTab)),
     );
+    const headers = headersByTabId.get(tabId) ?? [];
+    browserSession.setWebContentsHeaders(webContentsId, headers);
     yield* attachListeners(tabId, wc);
     const readAudible = attempt(
       { operation: "registerWebview.readAudible", tabId, webContentsId },
@@ -2099,6 +2107,9 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
           wc.loadURL(pendingUrl),
         ).pipe(Effect.ignore),
       );
+    } else if (headers.length > 0) {
+      // The guest starts loading before it registers, so its first page went without the headers.
+      yield* reloadForHeaders(tabId, wc);
     }
   });
 
@@ -2757,6 +2768,29 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
         browserHost.setCaptureDrawn(tab.serverTab, false);
       }
     }
+  });
+
+  // Fork: the Tab headers optional feature.
+  const reloadForHeaders = (tabId: string, wc: Electron.WebContents) =>
+    /^https?:/.test(wc.getURL())
+      ? attempt({ operation: "reloadForHeaders", tabId, webContentsId: wc.id }, () => wc.reload())
+      : Effect.void;
+
+  const setHeaders = Effect.fn("PreviewManager.setHeaders")(function* (
+    tabId: string,
+    headers: ReadonlyArray<ResolvedTabHeader>,
+  ) {
+    const tab = (yield* SynchronizedRef.get(tabsRef)).get(tabId);
+    if (!tab) {
+      return yield* new PreviewTabNotFoundError({ tabId });
+    }
+    if (tabHeadersEqual(headersByTabId.get(tabId) ?? [], headers)) return;
+    if (headers.length === 0) headersByTabId.delete(tabId);
+    else headersByTabId.set(tabId, headers);
+    if (tab.webContentsId == null) return;
+    browserSession.setWebContentsHeaders(tab.webContentsId, headers);
+    const wc = webContents.fromId(tab.webContentsId);
+    if (wc && !wc.isDestroyed()) yield* reloadForHeaders(tabId, wc);
   });
 
   const setAudioMuted = Effect.fn("PreviewManager.setAudioMuted")(function* (
@@ -3915,6 +3949,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
     setAnnotationTheme,
     setAnnotationSendEnabled,
     setAudioMuted,
+    setHeaders,
     setShown,
     setCaptureDrawn,
     setColorScheme,
@@ -4177,6 +4212,10 @@ export class PreviewManager extends Context.Service<
       tabId: string,
       zoomFactor: number,
     ) => Effect.Effect<void, PreviewManagerError>;
+    readonly setHeaders: (
+      tabId: string,
+      headers: ReadonlyArray<ResolvedTabHeader>,
+    ) => Effect.Effect<void, PreviewManagerError>;
     readonly setAudioMuted: (
       tabId: string,
       audioMuted: boolean,
@@ -4347,6 +4386,7 @@ export const make = Effect.gen(function* PreviewManagerMake() {
     setColorScheme: operations.setColorScheme,
     setZoomFactor: operations.setZoomFactor,
     setAudioMuted: operations.setAudioMuted,
+    setHeaders: operations.setHeaders,
     setShown: operations.setShown,
     setCaptureDrawn: operations.setCaptureDrawn,
     openDevTools: operations.openDevTools,

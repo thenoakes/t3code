@@ -204,6 +204,9 @@ export const make = Effect.gen(function* PreviewManagerMake() {
         canGoForward: false,
         viewport: input.viewport ?? FILL_PREVIEW_VIEWPORT,
         ...(input.profileId === undefined ? {} : { profileId: input.profileId }),
+        ...(input.headers === undefined || Object.keys(input.headers).length === 0
+          ? {}
+          : { headers: input.headers }),
         ...(runtime === undefined ? {} : { runtime }),
         ...(input.colorScheme === undefined ? {} : { colorScheme: input.colorScheme }),
         ...(input.zoomFactor === undefined ? {} : { zoomFactor: input.zoomFactor }),
@@ -373,8 +376,13 @@ export const make = Effect.gen(function* PreviewManagerMake() {
         input.tabId,
         Effect.fn("PreviewManager.adjustSession")(function* (session) {
           const updatedAt = yield* currentIsoTimestamp;
+          const { label: previousLabel, headers: previousHeaders, ...current } = session.snapshot;
+          const label = input.label === undefined ? previousLabel : input.label;
+          const headers = input.headers === undefined ? previousHeaders : input.headers;
           const snapshot: PreviewSessionSnapshot = {
-            ...session.snapshot,
+            ...current,
+            ...(label == null ? {} : { label }),
+            ...(headers == null || Object.keys(headers).length === 0 ? {} : { headers }),
             ...(input.colorScheme === undefined ? {} : { colorScheme: input.colorScheme }),
             ...(input.zoomFactor === undefined ? {} : { zoomFactor: input.zoomFactor }),
             updatedAt,

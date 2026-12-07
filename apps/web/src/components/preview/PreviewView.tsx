@@ -66,7 +66,15 @@ import { usePreviewStreamAccess } from "~/state/previewStream";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { browserMiniPlayerSource, usePreviewMiniPlayerStore } from "~/previewMiniPlayerStore";
 import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
-import { useRightPanelStore } from "~/rightPanelStore";
+import {
+  selectBrowserTabLabel,
+  selectThreadRightPanelState,
+  useRightPanelStore,
+} from "~/rightPanelStore";
+import { BrowserTabLabelChip } from "./BrowserTabLabelChip";
+import { PreviewTabHeadersControl } from "./PreviewTabHeadersControl";
+import { useTabHeaderDefinitions } from "~/browser/tabHeaders";
+import { shownBrowserTabLabels } from "~/browser/browserTabLabel";
 
 import { effectiveShortcutsForCommand, shortcutLabelForCommand } from "~/keybindings";
 import { randomUUID } from "~/lib/utils";
@@ -227,6 +235,16 @@ export function PreviewView({
   usePreviewSession(threadRef);
 
   const tabId = requestedTabId ?? previewState.activeTabId;
+  const ownTabLabel = useRightPanelStore((state) =>
+    tabId === null
+      ? null
+      : selectBrowserTabLabel(selectThreadRightPanelState(state.byThreadKey, threadRef), tabId),
+  );
+  const tabLabels = shownBrowserTabLabels(
+    ownTabLabel,
+    tabId === null ? null : previewState.sessions[tabId],
+    previewState.sessions,
+  );
   const runtimeTabId = tabId
     ? previewRuntimeTabId(threadRef, previewState.serverEpoch, tabId)
     : null;
@@ -240,6 +258,12 @@ export function PreviewView({
   const snapshot = tabId ? (previewState.sessions[tabId] ?? null) : null;
   const nativeServerTab = useRendersServerTabNatively(threadRef.environmentId, snapshot);
   const isServerTab = snapshot?.runtime === "server" && !nativeServerTab;
+  const tabHeaderDefinitions = useTabHeaderDefinitions(threadRef.environmentId);
+  const otherTabHeaderValues = (headerId: string) =>
+    Object.values(previewState.sessions).flatMap((session) => {
+      const value = session.tabId === tabId ? undefined : session.headers?.[headerId];
+      return value === undefined ? [] : [value];
+    });
   const serverOwnsRendering = snapshot?.runtime === "server";
   const serverSurfaceRef = useRef<ServerBrowserHandle | null>(null);
   const serverSurfaceBoxRef = useRef<HTMLDivElement | null>(null);
@@ -1003,14 +1027,28 @@ export function PreviewView({
             : undefined
         }
         leadingActions={
-          activeProfileId !== browserDefaults.profileId ? (
-            <SharedTooltipTrigger
-              render={<Badge variant="outline" className="max-w-28 shrink-0" />}
-              label={activeProfileName}
-            >
-              <span className="truncate">{activeProfileName}</span>
-            </SharedTooltipTrigger>
-          ) : null
+          <>
+            {tabLabels.map((label) => (
+              <BrowserTabLabelChip key={`${label.color}:${label.text}`} label={label} />
+            ))}
+            {tabId === null ? null : (
+              <PreviewTabHeadersControl
+                definitions={tabHeaderDefinitions}
+                values={snapshot?.headers}
+                url={url}
+                otherTabValues={otherTabHeaderValues}
+                onChange={(headers) => void adjustServerTab({ headers })}
+              />
+            )}
+            {activeProfileId !== browserDefaults.profileId ? (
+              <SharedTooltipTrigger
+                render={<Badge variant="outline" className="max-w-28 shrink-0" />}
+                label={activeProfileName}
+              >
+                <span className="truncate">{activeProfileName}</span>
+              </SharedTooltipTrigger>
+            ) : null}
+          </>
         }
         trailingActions={
           moreMenuActions ? (

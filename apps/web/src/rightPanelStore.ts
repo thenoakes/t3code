@@ -8,6 +8,7 @@ import { msg } from "gt-react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
+import { type BrowserTabLabel, isBrowserTabLabelColor } from "./browser/browserTabLabel";
 import { useClosedViewStore } from "./closedViewStore";
 import { m } from "./i18n/messages";
 import { resolveStorage } from "./lib/storage";
@@ -51,8 +52,8 @@ export interface DeviceTabTarget {
 }
 
 export type RightPanelSurface =
-  | { id: `browser:${string}`; kind: "preview"; resourceId: string }
-  | { id: "browser:new"; kind: "preview"; resourceId: null }
+  | { id: `browser:${string}`; kind: "preview"; resourceId: string; label?: BrowserTabLabel }
+  | { id: "browser:new"; kind: "preview"; resourceId: null; label?: undefined }
   | { id: "device" | `device:${string}`; kind: "device"; target?: DeviceTabTarget; title?: string }
   | {
       id: `terminal:${string}`;
@@ -217,6 +218,12 @@ interface RightPanelStoreState {
   setLinkedThreadTitle: (ref: ScopedThreadRef, surfaceId: string, title: string) => void;
   openDevice: (ref: ScopedThreadRef, target: DeviceTabTarget, automatic?: boolean) => void;
   renameDevice: (ref: ScopedThreadRef, surfaceId: string, title: string) => void;
+  /** null removes the label. */
+  setBrowserTabLabel: (
+    ref: ScopedThreadRef,
+    surfaceId: string,
+    label: BrowserTabLabel | null,
+  ) => void;
   openBrowser: (ref: ScopedThreadRef, tabId: string | null) => void;
   openFile: (ref: ScopedThreadRef, relativePath: string, line?: number) => void;
   /** Moves in place; "" opens the root explorer. folderTrail keeps the return path; keepSource opens beside the source. */
@@ -789,6 +796,21 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
                         }),
                       ];
                     }
+                    if (surface.kind === "preview" && "label" in surface) {
+                      const label: unknown = surface.label;
+                      const valid =
+                        typeof label === "object" &&
+                        label !== null &&
+                        "text" in label &&
+                        typeof label.text === "string" &&
+                        "color" in label &&
+                        typeof label.color === "string" &&
+                        isBrowserTabLabelColor(label.color);
+                      if (!valid) {
+                        const { label: _invalid, ...rest } = surface;
+                        return [rest];
+                      }
+                    }
                     if (surface.kind !== "terminal") return [surface];
                     if (
                       !("resourceId" in surface) ||
@@ -1039,6 +1061,19 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
             ),
           }));
         }),
+      setBrowserTabLabel: (ref, surfaceId, label) =>
+        set((state) =>
+          userAction(state, scopedThreadKey(ref), (current) => ({
+            ...current,
+            surfaces: current.surfaces.map((surface) => {
+              if (surface.id !== surfaceId || surface.kind !== "preview") return surface;
+              if (surface.resourceId === null) return surface;
+              const { label: _label, ...rest } = surface;
+              const text = label?.text.trim() ?? "";
+              return label === null || text === "" ? rest : { ...rest, label: { ...label, text } };
+            }),
+          })),
+        ),
       renameDevice: (ref, surfaceId, title) =>
         set((state) =>
           userAction(state, scopedThreadKey(ref), (current) => ({
@@ -1684,4 +1719,13 @@ export function selectSelectedRightPanelSurface(
 ): RightPanelSurface | null {
   const state = selectThreadRightPanelState(byThreadKey, ref);
   return state.surfaces.find((surface) => surface.id === state.activeSurfaceId) ?? null;
+}
+
+/** The user-given label of a browser tab in this thread's panel. */
+export function selectBrowserTabLabel(
+  state: ThreadRightPanelState,
+  tabId: string,
+): BrowserTabLabel | null {
+  const surface = state.surfaces.find((entry) => entry.id === `browser:${tabId}`);
+  return surface?.kind === "preview" ? (surface.label ?? null) : null;
 }

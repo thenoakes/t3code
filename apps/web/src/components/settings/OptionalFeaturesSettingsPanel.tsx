@@ -5,6 +5,7 @@ import { useGT } from "gt-react";
 import { CodeNavigationSettingsRow, CodeNavigationSwitchRow } from "./CodeNavigationSettings";
 import { ServerHubIdentityRow, ServerHubSwitchRow, ServerHubUrlRow } from "./ServerHubSettings";
 import { SettingsPageContainer, SettingsSection } from "./settingsLayout";
+import { TabHeadersListRow, TabHeadersSwitchRow } from "./TabHeadersSettings";
 
 export function OptionalFeaturesSettingsPanel() {
   const gt = useGT();
@@ -18,6 +19,10 @@ export function OptionalFeaturesSettingsPanel() {
         <ServerHubSwitchRow />
         <ServerHubUrlRow />
         <ServerHubIdentityRow />
+      </SettingsSection>
+      <SettingsSection id="tab-headers-section" title={gt`Tab headers`}>
+        <TabHeadersSwitchRow />
+        <TabHeadersListRow />
       </SettingsSection>
     </SettingsPageContainer>
   );

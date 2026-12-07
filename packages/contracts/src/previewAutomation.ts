@@ -5,6 +5,7 @@ import {
   PREVIEW_VIEWPORT_MAX_AREA,
   PreviewRenderedViewportSize,
   PreviewTabId,
+  PreviewTabLabel,
   PreviewViewportPresetId,
   PreviewViewportSetting,
   PreviewViewportSize,
@@ -18,6 +19,10 @@ const BoundedUrl = Schema.String.check(Schema.isTrimmed())
 const URL_GUIDANCE = "Absolute http(s) URL, or a bare host (https; http for loopback).";
 const PROFILE_GUIDANCE =
   "Profile id or name from preview_status, for a new tab. Default: the user's. A tab keeps its profile.";
+const OptionalTabLabel = Schema.optional(PreviewTabLabel).annotate({
+  description:
+    "Tab name, at most 16 characters, such as 'Docs' or 'Checkout'. Kept across navigation until replaced.",
+});
 const OptionalTimeoutMs = Schema.optional(
   Schema.Int.check(Schema.isGreaterThan(0)).check(Schema.isLessThanOrEqualTo(60_000)),
 ).annotate({ description: "Default 15000." });
@@ -88,6 +93,7 @@ export const PreviewAutomationStatus = Schema.Struct({
   /** Set when `visible` is false for an open tab, so an agent can tell the user where to find it. */
   notVisibleReason: Schema.optional(Schema.String),
   tabId: Schema.NullOr(PreviewTabId),
+  label: Schema.optional(PreviewTabLabel),
   url: Schema.NullOr(Schema.String),
   title: Schema.NullOr(Schema.String),
   loading: Schema.Boolean,
@@ -130,6 +136,7 @@ export const PreviewAutomationStatus = Schema.Struct({
     Schema.Array(
       Schema.Struct({
         tabId: PreviewTabId,
+        label: Schema.optional(PreviewTabLabel),
         url: Schema.NullOr(Schema.String),
         openerTabId: Schema.optional(PreviewTabId),
         owner: Schema.optional(PreviewAutomationTabOwner),
@@ -175,6 +182,7 @@ export const PreviewAutomationOpenInput = Schema.Struct({
   profileId: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(64))).annotate({
     description: PROFILE_GUIDANCE,
   }),
+  label: OptionalTabLabel,
 }).check(
   Schema.makeFilter(
     (input) =>
@@ -216,6 +224,7 @@ export const PreviewAutomationNavigateInput = Schema.Struct({
     description: `Website URL. ${URL_GUIDANCE} For public pages.`,
   }),
   target: Schema.optional(BrowserNavigationTarget),
+  label: OptionalTabLabel,
   readiness: Schema.optional(Schema.Literals(["load", "domContentLoaded", "none"])).annotate({
     description: "Default 'load'. 'none': return at once.",
   }),

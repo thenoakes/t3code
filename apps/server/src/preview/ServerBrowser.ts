@@ -49,6 +49,12 @@ import {
   type PreviewAppearancePreference,
   PREVIEW_TITLE_MAX_LENGTH,
   truncatePreviewTitle,
+  type PreviewTabHeaders,
+  type ResolvedTabHeader,
+  type TabHeaderDefinition,
+  resolveTabHeaders,
+  tabHeadersEqual,
+  tabHeadersForUrl,
 } from "@t3tools/contracts";
 import { AgentScope, agentScopeLauncherScript } from "@t3tools/shared/AgentScope";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
@@ -82,10 +88,13 @@ import type {
   FileChooser,
   Frame,
   Page,
+  Request,
+  Route,
 } from "playwright-core";
 
 import { PENDING_ATTACHMENT_THREAD_SEGMENT } from "../attachmentStore.ts";
 import * as ServerConfig from "../config.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import { resolveRootCliCommand } from "../cli/invocation.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as PreviewAutomationBroker from "../mcp/PreviewAutomationBroker.ts";
@@ -522,6 +531,10 @@ interface ServerTab {
   desktopSetting: PreviewViewportSetting;
   colorScheme: PreviewAppearancePreference;
   zoomFactor: number;
+  headerValues: PreviewTabHeaders | undefined;
+  headers: ReadonlyArray<ResolvedTabHeader>;
+  /** Intercepts requests only while the tab has headers to add. */
+  headerRoute: ((route: Route, request: Request) => Promise<void>) | null;
   /** Last usable CSS size measured on the desktop. */
   desktopViewport: { readonly width: number; readonly height: number } | null;
   desktopViewportRead: Promise<ServerTab["desktopViewport"]>;
@@ -744,6 +757,7 @@ const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   const host = { platform: yield* HostProcess.Platform, arch: yield* HostProcess.Architecture };
   const manager = yield* PreviewManager.PreviewManager;
+  const serverSettings = yield* ServerSettings.ServerSettingsService;
   const broker = yield* PreviewAutomationBroker.PreviewAutomationBroker;
   const environment = yield* ServerEnvironment.ServerEnvironment;
   const previewBrowser = yield* PreviewBrowser.PreviewBrowser;
@@ -1205,6 +1219,31 @@ const make = Effect.gen(function* () {
     }
   };
 
+  // Fork: the Tab headers optional feature.
+  let tabHeaderDefinitions: ReadonlyArray<TabHeaderDefinition> = [];
+
+  const syncHeaders = async (tab: ServerTab, reloadOnChange: boolean) => {
+    const next = resolveTabHeaders(tabHeaderDefinitions, tab.headerValues);
+    const changed = !tabHeadersEqual(next, tab.headers);
+    tab.headers = next;
+    if (next.length > 0 && tab.headerRoute === null) {
+      const route = (route: Route, request: Request) => {
+        const extra = tabHeadersForUrl(tab.headers, request.url());
+        return extra === null
+          ? route.fallback()
+          : route.fallback({ headers: { ...request.headers(), ...extra } });
+      };
+      tab.headerRoute = route;
+      await tab.page.route("**/*", route);
+    } else if (next.length === 0 && tab.headerRoute !== null) {
+      await tab.page.unroute("**/*", tab.headerRoute);
+      tab.headerRoute = null;
+    }
+    if (changed && reloadOnChange && /^https?:/i.test(tab.page.url())) {
+      await tab.page.reload({ waitUntil: "commit" }).catch(constVoid);
+    }
+  };
+
   const sessionOpen = (tab: ServerTab) => !closedSessions.has(tabKey(tab.threadId, tab.tabId));
 
   // Closing the session makes the desktop destroy its webview, which drops an unload still in
@@ -1431,6 +1470,9 @@ const make = Effect.gen(function* () {
       desktopSetting: snapshot.viewport ?? FILL_PREVIEW_VIEWPORT,
       colorScheme: "system",
       zoomFactor: 1,
+      headerValues: snapshot.headers,
+      headers: [],
+      headerRoute: null,
       desktopViewport: null,
       desktopViewportRead: Promise.resolve(null),
       desktopViewportNext: null,
@@ -1477,6 +1519,7 @@ const make = Effect.gen(function* () {
       await page.setViewportSize(fixedViewportSize(tab.setting) ?? UNATTACHED_FILL_VIEWPORT);
     }
     await applyRendering(tab, snapshot);
+    await syncHeaders(tab, false);
     if (desktop) {
       // The desktop resizes and zooms its webview itself; viewers map input with the new size.
       const remeasure = () => {
@@ -2013,6 +2056,7 @@ const make = Effect.gen(function* () {
         runtime: "server",
         ...(opener.profileId === undefined ? {} : { profileId: opener.profileId }),
         colorScheme: opener.colorScheme,
+        ...(opener.headerValues === undefined ? {} : { headers: opener.headerValues }),
         ...(opener.control.agentId === null
           ? {}
           : { automationOwner: opener.control.agentId, reveal: false }),
@@ -3364,6 +3408,8 @@ const make = Effect.gen(function* () {
             const applied = tab.desktop ? tab.desktopSetting : tab.setting;
             if (!viewportSettingsEqual(setting, applied)) await applySetting(tab, setting);
             await applyRendering(tab, event.snapshot);
+            tab.headerValues = event.snapshot.headers;
+            await syncHeaders(tab, !event.request?.hardReload);
             const request = event.request;
             if (request?.clear === "cookies") await tab.cdp.send("Network.clearBrowserCookies");
             if (request?.clear === "cache") await tab.cdp.send("Network.clearBrowserCache");
@@ -4076,6 +4122,18 @@ const make = Effect.gen(function* () {
 
   // Subscribe before forking: a forked stream subscribes only once it runs, so a tab opened
   // right after startup would publish its `opened` event to no one and never load.
+  const settingsChanges = yield* serverSettings.subscribeChanges;
+  const applyHeaderDefinitions = (settings: {
+    tabHeadersEnabled: boolean;
+    tabHeaders: ReadonlyArray<TabHeaderDefinition>;
+  }) =>
+    Effect.promise(async () => {
+      tabHeaderDefinitions = settings.tabHeadersEnabled ? settings.tabHeaders : [];
+      await Promise.all([...tabs.values()].map((tab) => syncHeaders(tab, true).catch(constVoid)));
+    });
+  yield* serverSettings.getSettings.pipe(Effect.flatMap(applyHeaderDefinitions), Effect.ignore);
+  yield* settingsChanges.pipe(Stream.runForEach(applyHeaderDefinitions), Effect.forkScoped);
+
   const managerEvents = yield* manager.subscribeEvents;
   yield* Stream.fromSubscription(managerEvents).pipe(
     Stream.runForEach(mirrorManagerEvent),

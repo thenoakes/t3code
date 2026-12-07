@@ -191,6 +191,30 @@ What the code alone does not explain:
 Not built yet: per-project server settings, and showing a server's status (starting, loading,
 failed) in the panes that use it.
 
+## Tab headers
+
+An optional feature, off by default: Settings → Optional features → Tab headers. The user defines
+request headers (name, a keyword of up to 10 characters, an icon, and the hosts it goes to), and
+each browser tab can send its own value for them, set from chips beside its address bar. The
+contract is `packages/contracts/src/tabHeaders.ts`; edits to upstream files carry `Fork:` comments.
+
+What the code alone does not explain:
+
+- A tab's values live on its server snapshot by header id, so they follow the tab to every client
+  and into tabs its page opens. Names and hosts are looked up from the definitions when a request
+  goes out, so editing a definition changes every tab at once and deleting one drops its values.
+- Desktop tabs add headers in the session's single `onBeforeSendHeaders` listener, shared with the
+  client-hint rewrite, because Electron allows one per session. The web resolves a tab's headers
+  and hands them to the desktop through `setHeaders`. Server tabs use a Playwright `page.route`
+  that is installed only while the tab has headers, since routing intercepts every request.
+- A guest starts loading before it registers, so a desktop tab with headers reloads once on
+  registration, and either runtime reloads when its headers change.
+- `apps/web/src/browser/tabHeaderSuggestions.ts` offers values by header name: recent values,
+  values other tabs use, and any source a panel registers with `registerHeaderValueSource`.
+  `rememberHeaderValue` adds to the recents from anywhere a value is applied.
+
+Not built yet: agent tools for setting a tab's headers.
+
 ## Memory indicator
 
 The figure in the sidebar footer is how much memory Nexus and everything it started are using on

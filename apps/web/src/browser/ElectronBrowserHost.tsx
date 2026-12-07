@@ -106,6 +106,7 @@ function openLinkInPreview({ tabId, url, background }: DesktopPreviewOpenLinkEve
     url,
     openPreview: (input) => runAtomCommand(appAtomRegistry, previewEnvironment.open, input),
     profileId: source.snapshot.profileId,
+    headers: source.snapshot.headers,
     background,
   });
 }
@@ -152,6 +153,7 @@ export function ElectronBrowserHost() {
             viewport={snapshot.viewport ?? FILL_PREVIEW_VIEWPORT}
             pictureInPicture={pictureInPicture}
             profileId={snapshot.profileId}
+            headers={snapshot.headers}
             zoomFactor={zoomFactor}
             serverDriven={snapshot.runtime === "server"}
             {...(snapshot.runtime === "server"

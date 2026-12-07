@@ -81,6 +81,18 @@ import type { DesktopPreviewOverlay } from "~/previewStateStore";
 import { linkedThreadTitle } from "~/linkedThreadSurface";
 import type { RightPanelSurface } from "~/rightPanelStore";
 import { cn } from "~/lib/utils";
+import {
+  BROWSER_TAB_LABEL_COLORS,
+  type BrowserTabLabel,
+  type BrowserTabLabelColor,
+  BROWSER_TAB_LABEL_MAX_LENGTH,
+  isBrowserTabLabelColor,
+  nextBrowserTabLabelColor,
+  shownBrowserTabLabels,
+} from "~/browser/browserTabLabel";
+import { BrowserTabLabelChip } from "~/components/preview/BrowserTabLabelChip";
+import { TabHeaderIcon } from "~/components/preview/TabHeaderIcon";
+import { setTabHeaders, useTabHeaderDefinitions } from "~/browser/tabHeaders";
 import { issueStatePresentation } from "~/components/issue/issuePresentation";
 import { issueEnvironment } from "~/state/issues";
 import { resolveShortcutCommand, type ShortcutMatchContext } from "~/keybindings";
@@ -158,6 +170,7 @@ export interface RightPanelTabsProps {
   terminalLabelsById: ReadonlyMap<string, string>;
   onActivate: (surface: RightPanelSurface) => void;
   onRenameDevice?: (surfaceId: string, title: string) => void;
+  onSetBrowserTabLabel?: (surfaceId: string, label: BrowserTabLabel | null) => void;
   onCloseSurface: (surface: RightPanelSurface) => void;
   onCloseSelectedSurfaces: (surfaces: readonly RightPanelSurface[]) => void;
   /** Moves a subagent, side chat or linked thread tab to the main screen. */
@@ -252,6 +265,9 @@ const SURFACE_UNAVAILABLE_HINTS = {
 type TabContextMenuAction =
   | "open-in-main-view"
   | "rename"
+  | "label"
+  | "remove-label"
+  | `label-color:${BrowserTabLabelColor}`
   | "copy-path"
   | "duplicate"
   | "toggle-mute"
@@ -799,6 +815,17 @@ function SurfaceIcon({
   }
 }
 
+const BROWSER_TAB_LABEL_COLOR_NAMES = {
+  blue: msg({ context: "a tab label colour" })`Blue`,
+  green: msg({ context: "a tab label colour" })`Green`,
+  yellow: msg({ context: "a tab label colour" })`Yellow`,
+  orange: msg({ context: "a tab label colour" })`Orange`,
+  red: msg({ context: "a tab label colour" })`Red`,
+  pink: msg({ context: "a tab label colour" })`Pink`,
+  purple: msg({ context: "a tab label colour" })`Purple`,
+  grey: msg({ context: "a tab label colour" })`Grey`,
+} as const satisfies Record<BrowserTabLabelColor, unknown>;
+
 const SIDE_CHAT_STATE_LABELS = {
   "needs approval": msg("needs approval"),
   "needs input": msg("needs input"),
@@ -1039,6 +1066,7 @@ interface RightPanelTabHandlers {
   onContextMenu: (event: ReactMouseEvent, surface: RightPanelSurface) => void;
   onStartRename: (surfaceId: string) => void;
   onFinishRename: (surfaceId: string, title: string) => void;
+  onFinishLabel: (surfaceId: string, text: string) => void;
 }
 
 // Chromium on Linux only suppresses primary-selection paste when mouseup is cancelled.
@@ -1061,6 +1089,9 @@ function RightPanelTab(
     audioRuntimeTabId: string | null;
     previewUrl: string | null;
     previewCapturedUrl: string | null;
+    labels: ReadonlyArray<BrowserTabLabel>;
+    headers: ReturnType<typeof setTabHeaders>;
+    labeling: boolean;
     theme: "light" | "dark";
     environmentId: EnvironmentId | null;
     pullRequestStatusSeed: PullRequestTabStatusSeed | undefined;
@@ -1081,6 +1112,7 @@ function RightPanelTab(
     onContextMenu,
     onStartRename,
     onFinishRename,
+    onFinishLabel,
   } = props;
   const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: surface.id,
@@ -1210,6 +1242,47 @@ function RightPanelTab(
           }
         />
       )}
+      {props.labeling ? (
+        <input
+          aria-label={gt`Tab label`}
+          placeholder={gt`Label`}
+          maxLength={BROWSER_TAB_LABEL_MAX_LENGTH}
+          className="ml-1 w-20 min-w-0 rounded-sm bg-background px-1 outline-none ring-1 ring-inset ring-ring"
+          defaultValue={props.labels.at(-1)?.text ?? ""}
+          ref={(element) => {
+            element?.focus();
+            element?.select();
+          }}
+          onBlur={(event) => onFinishLabel(surface.id, event.currentTarget.value)}
+          onKeyDown={(event) => {
+            event.stopPropagation();
+            if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+            if (event.key === "Enter") event.currentTarget.blur();
+            if (event.key === "Escape") {
+              event.currentTarget.value = props.labels.at(-1)?.text ?? "";
+              event.currentTarget.blur();
+            }
+          }}
+        />
+      ) : props.labels.length === 0 ? null : (
+        <span className="ml-1 flex gap-0.5">
+          {props.labels.map((label) => (
+            <BrowserTabLabelChip key={`${label.color}:${label.text}`} label={label} />
+          ))}
+        </span>
+      )}
+      {props.headers.length === 0 ? null : (
+        <SharedTooltipTrigger
+          render={<span className="ml-1 flex shrink-0 gap-0.5 text-warning-foreground" />}
+          label={props.headers
+            .map(({ definition, value }) => `${definition.name}: ${value}`)
+            .join(", ")}
+        >
+          {props.headers.map(({ definition }) => (
+            <TabHeaderIcon key={definition.id} icon={definition.icon} />
+          ))}
+        </SharedTooltipTrigger>
+      )}
     </>
   );
   return (
@@ -1227,7 +1300,8 @@ function RightPanelTab(
       ref={setNodeRef}
       style={{ transform: translation, transition }}
       className={cn(
-        "cursor-pointer group/tab relative isolate flex h-6 max-w-36 shrink-0 items-center gap-0.5 rounded-md pr-2 pl-1.5 text-xs",
+        "cursor-pointer group/tab relative isolate flex h-6 shrink-0 items-center gap-0.5 rounded-md pr-2 pl-1.5 text-xs",
+        props.labels.length === 0 && !props.labeling ? "max-w-36" : "max-w-72",
         props.ownsDesktopTitleBar && "[-webkit-app-region:no-drag]",
         props.active
           ? "bg-accent text-foreground"
@@ -1252,10 +1326,12 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   const focusedSurface = props.surfaces.find((surface) => surface.id === props.activeSurfaceId);
   const ownsDesktopTitleBar = isElectron && props.mode === "inline";
   const browserProfiles = useBrowserDefaults().profiles;
+  const tabHeaderDefinitions = useTabHeaderDefinitions(props.environmentId);
   const { resolvedTheme } = useTheme();
   const tabListRef = useRef<HTMLDivElement>(null);
   const addSurfaceTriggerRef = useRef<HTMLButtonElement>(null);
   const [renamingDevice, setRenamingDevice] = useState<string | null>(null);
+  const [labelingTab, setLabelingTab] = useState<string | null>(null);
   const [selection, setSelection] = useState<{
     scope: RightPanelTabsProps["selectionScope"];
     anchorId: string;
@@ -1470,6 +1546,24 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     const menuPreviewTabId = previewTabIdOf(surface, props.previewSessions);
     const menuOverlay = menuPreviewTabId ? (props.desktopByTabId[menuPreviewTabId] ?? null) : null;
     const menuMuted = menuOverlay?.audioMuted ?? false;
+    const menuLabel = surface.kind === "preview" ? (surface.label ?? null) : null;
+    if (surface.kind === "preview" && surface.resourceId !== null && props.onSetBrowserTabLabel) {
+      items.push({ id: "label", label: menuLabel === null ? gt`Add label…` : gt`Edit label…` });
+      if (menuLabel !== null) {
+        items.push(
+          {
+            id: `label-color:${menuLabel.color}`,
+            label: gt`Label colour`,
+            children: BROWSER_TAB_LABEL_COLORS.map((color) => ({
+              id: `label-color:${color}` as const,
+              label: messages(BROWSER_TAB_LABEL_COLOR_NAMES[color]),
+              checked: color === menuLabel.color,
+            })),
+          },
+          { id: "remove-label", label: gt`Remove label` },
+        );
+      }
+    }
     if (surface.kind === "preview") {
       items.push({
         id: "duplicate",
@@ -1513,6 +1607,13 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       { x: event.clientX, y: event.clientY },
       contextMenuSourceOf(event),
     );
+    if (action?.startsWith("label-color:")) {
+      const color = action.slice("label-color:".length);
+      if (menuLabel !== null && isBrowserTabLabelColor(color)) {
+        props.onSetBrowserTabLabel?.(surface.id, { ...menuLabel, color });
+      }
+      return;
+    }
     switch (action) {
       case "open-in-main-view":
         if (surface.kind === "thread" || surface.kind === "linked-thread") {
@@ -1521,6 +1622,12 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
         break;
       case "rename":
         setRenamingDevice(surface.id);
+        break;
+      case "label":
+        setLabelingTab(surface.id);
+        break;
+      case "remove-label":
+        props.onSetBrowserTabLabel?.(surface.id, null);
         break;
       case "copy-path":
         if (surface.kind === "file" && surface.attachment === undefined) {
@@ -1590,6 +1697,21 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   const onFinishRenameTab = useStableCallback((surfaceId: string, title: string) => {
     props.onRenameDevice?.(surfaceId, title);
     setRenamingDevice(null);
+  });
+  const onFinishLabelTab = useStableCallback((surfaceId: string, text: string) => {
+    setLabelingTab(null);
+    const surface = props.surfaces.find((entry) => entry.id === surfaceId);
+    const trimmed = text.trim().slice(0, BROWSER_TAB_LABEL_MAX_LENGTH);
+    if (surface?.kind !== "preview" || trimmed === (surface.label?.text ?? "")) return;
+    const usedColors = props.surfaces.flatMap((entry) =>
+      entry.kind === "preview" && entry.id !== surfaceId && entry.label ? [entry.label.color] : [],
+    );
+    props.onSetBrowserTabLabel?.(
+      surfaceId,
+      trimmed === ""
+        ? null
+        : { text: trimmed, color: surface.label?.color ?? nextBrowserTabLabelColor(usedColors) },
+    );
   });
 
   // A newly active tab, or tabs that start overflowing, can sit outside the scrolled strip.
@@ -1718,7 +1840,11 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                     <RightPanelTab
                       key={surface.id}
                       surface={surface}
-                      dragDisabled={!props.onMoveSurfaces || renamingDevice === surface.id}
+                      dragDisabled={
+                        !props.onMoveSurfaces ||
+                        renamingDevice === surface.id ||
+                        labelingTab === surface.id
+                      }
                       active={surface.id === props.activeSurfaceId}
                       selected={selectedIds.includes(surface.id)}
                       tabListRef={tabListRef}
@@ -1737,6 +1863,24 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                       }
                       previewUrl={favicon.url}
                       previewCapturedUrl={favicon.capturedUrl}
+                      labels={
+                        surface.kind === "preview"
+                          ? shownBrowserTabLabels(
+                              surface.label,
+                              surface.resourceId ? props.previewSessions[surface.resourceId] : null,
+                              props.previewSessions,
+                            )
+                          : []
+                      }
+                      headers={
+                        surface.kind === "preview" && surface.resourceId
+                          ? setTabHeaders(
+                              tabHeaderDefinitions,
+                              props.previewSessions[surface.resourceId]?.headers,
+                            )
+                          : []
+                      }
+                      labeling={labelingTab === surface.id}
                       theme={resolvedTheme}
                       environmentId={props.environmentId}
                       pullRequestStatusSeed={props.pullRequestStatusSeeds?.[surface.id]}
@@ -1749,6 +1893,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                       onContextMenu={onTabContextMenu}
                       onStartRename={onStartRenameTab}
                       onFinishRename={onFinishRenameTab}
+                      onFinishLabel={onFinishLabelTab}
                     />
                   );
                 })}

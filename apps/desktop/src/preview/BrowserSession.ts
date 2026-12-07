@@ -1,3 +1,4 @@
+import { type ResolvedTabHeader, tabHeadersForUrl } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import type { Certificate, Session, WebContents } from "electron";
 import { app, BrowserWindow, session, systemPreferences } from "electron";
@@ -321,6 +322,11 @@ export class BrowserSession extends Context.Service<
     readonly clearCache: (
       partitions?: ReadonlyArray<string>,
     ) => Effect.Effect<void, BrowserSessionCacheClearError>;
+    /** The headers a guest's requests carry, each to its hosts; empty sends none. */
+    readonly setWebContentsHeaders: (
+      webContentsId: number,
+      headers: ReadonlyArray<ResolvedTabHeader>,
+    ) => void;
   }
 >()("@t3tools/desktop/preview/BrowserSession") {}
 
@@ -679,6 +685,7 @@ ${{ url: truncateForPrompt(url) }}`),
   };
 
   const sessionsRef = yield* SynchronizedRef.make<ReadonlyMap<string, Session>>(new Map());
+  const headersByWebContents = new Map<number, ReadonlyArray<ResolvedTabHeader>>();
 
   const getPartition = Effect.fn("BrowserSession.getPartition")(function* (
     scope = "shared",
@@ -928,15 +935,24 @@ ${{ url: truncateForPrompt(url) }}`),
           );
           const clientHints = lowEntropyClientHints(process.versions.chrome, platform);
           // Electron adds client hints to subresources only; sites that compare them across a session reject navigations without them.
+          // Fork: Electron keeps one listener per session, so tab headers share it.
           browserSession.webRequest.onBeforeSendHeaders(
-            { urls: ["http://*/*", "https://*/*"] },
-            ({ url, resourceType, requestHeaders }, callback) => {
-              callback(
+            { urls: ["http://*/*", "https://*/*", "ws://*/*", "wss://*/*"] },
+            ({ url, resourceType, requestHeaders, webContentsId }, callback) => {
+              const hints =
                 (resourceType === "mainFrame" || resourceType === "subFrame") &&
-                  !Object.keys(requestHeaders).some((name) => name.toLowerCase() === "sec-ch-ua") &&
-                  isPotentiallyTrustworthy(url)
-                  ? { requestHeaders: { ...requestHeaders, ...clientHints } }
-                  : {},
+                !Object.keys(requestHeaders).some((name) => name.toLowerCase() === "sec-ch-ua") &&
+                isPotentiallyTrustworthy(url)
+                  ? clientHints
+                  : null;
+              const tabHeaders =
+                webContentsId === undefined
+                  ? null
+                  : tabHeadersForUrl(headersByWebContents.get(webContentsId) ?? [], url);
+              callback(
+                hints === null && tabHeaders === null
+                  ? {}
+                  : { requestHeaders: { ...requestHeaders, ...hints, ...tabHeaders } },
               );
             },
           );
@@ -964,6 +980,10 @@ ${{ url: truncateForPrompt(url) }}`),
   });
 
   return BrowserSession.of({
+    setWebContentsHeaders: (webContentsId, headers) => {
+      if (headers.length === 0) headersByWebContents.delete(webContentsId);
+      else headersByWebContents.set(webContentsId, headers);
+    },
     getPartition,
     isPartition: (partition) =>
       partition.startsWith(PREVIEW_PARTITION_PREFIX) ||

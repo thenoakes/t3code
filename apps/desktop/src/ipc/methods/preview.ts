@@ -1,4 +1,5 @@
 import {
+  DesktopPreviewSetHeadersInputSchema,
   DesktopPreviewAnnotationSendEnabledInputSchema,
   DesktopPreviewAnnotationThemeInputSchema,
   DesktopPreviewAnnotationVoiceStateSchema,
@@ -235,6 +236,15 @@ const setAudioMuted = DesktopIpc.makeIpcMethod({
   handler: Effect.fn("desktop.ipc.preview.setAudioMuted")(function* ({ tabId, audioMuted }) {
     const manager = yield* PreviewManager.PreviewManager;
     yield* manager.setAudioMuted(tabId, audioMuted);
+  }),
+});
+const setHeaders = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.PREVIEW_SET_HEADERS_CHANNEL,
+  payload: DesktopPreviewSetHeadersInputSchema,
+  result: Schema.Void,
+  handler: Effect.fn("desktop.ipc.preview.setHeaders")(function* ({ tabId, headers }) {
+    const manager = yield* PreviewManager.PreviewManager;
+    yield* manager.setHeaders(tabId, headers);
   }),
 });
 const setShown = DesktopIpc.makeIpcMethod({
@@ -576,6 +586,7 @@ export const methods = [
   setColorScheme,
   setZoomFactor,
   setAudioMuted,
+  setHeaders,
   setShown,
   setCaptureDrawn,
   openDevTools,

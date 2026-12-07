@@ -6,6 +6,7 @@ import { SnapShotSource } from "./chatAttachment.ts";
 import type { NexusBuildBridge } from "./forkNexusBuild.ts";
 import { EnvironmentId, PortSchema, TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { BrowserProfileId } from "./browserProfile.ts";
+import { ResolvedTabHeader } from "./tabHeaders.ts";
 import type {
   BrowserImportResult,
   BrowserImportSource,
@@ -1059,6 +1060,11 @@ export const DesktopPreviewFindInPageInputSchema = Schema.Struct({
   newSession: Schema.Boolean,
 });
 
+export const DesktopPreviewSetHeadersInputSchema = Schema.Struct({
+  tabId: DesktopPreviewTabIdSchema,
+  headers: Schema.Array(ResolvedTabHeader),
+});
+
 export const DesktopPreviewSetAudioMutedInputSchema = Schema.Struct({
   tabId: DesktopPreviewTabIdSchema,
   audioMuted: Schema.Boolean,
@@ -1366,6 +1372,8 @@ export interface DesktopPreviewBridge {
   hardReload: (tabId: string) => Promise<void>;
   setColorScheme: (tabId: string, colorScheme: DesktopPreviewColorScheme) => Promise<void>;
   setAudioMuted: (tabId: string, audioMuted: boolean) => Promise<void>;
+  /** The headers the tab's requests carry, each to its hosts; empty sends none. */
+  setHeaders: (tabId: string, headers: ReadonlyArray<ResolvedTabHeader>) => Promise<void>;
   findInPage: (
     tabId: string,
     text: string,

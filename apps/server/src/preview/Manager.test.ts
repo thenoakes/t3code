@@ -189,6 +189,23 @@ it.layer(layer)("PreviewManager", (it) => {
       }),
   );
 
+  it.effect("sets, keeps and clears a tab's header values", () =>
+    Effect.gen(function* () {
+      const threadId = freshThreadId();
+      const manager = yield* PreviewManager.PreviewManager;
+      const opened = yield* manager.open({ threadId, headers: { variant: "blue" } });
+      const { tabId } = opened;
+      expect(opened.headers).toEqual({ variant: "blue" });
+
+      const zoomed = yield* manager.adjust({ threadId, tabId, zoomFactor: 0.8 });
+      expect(zoomed.headers).toEqual({ variant: "blue" });
+      const replaced = yield* manager.adjust({ threadId, tabId, headers: { flag: "on" } });
+      expect(replaced.headers).toEqual({ flag: "on" });
+      const cleared = yield* manager.adjust({ threadId, tabId, headers: null });
+      expect("headers" in cleared).toBe(false);
+    }),
+  );
+
   it.effect("close with explicit tabId removes only that tab", () =>
     Effect.gen(function* () {
       const threadId = freshThreadId();
