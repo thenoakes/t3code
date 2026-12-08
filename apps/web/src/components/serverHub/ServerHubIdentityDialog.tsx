@@ -43,7 +43,7 @@ function embeddedChooseUrl(chooseUrl: string) {
 }
 
 /** The content height an embedded hub page posts, from the hub's own origin. */
-export function identityFrameHeight(
+function identityFrameHeight(
   event: Pick<MessageEvent, "origin" | "data">,
   hubOrigin: string,
   messageType: string,
