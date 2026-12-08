@@ -24,7 +24,13 @@ export type DiffPanelSelection =
   | ({ kind: "tool-call" } & ToolCallDiffTarget)
   | { kind: "branch"; baseRef: string | null }
   | { kind: "unstaged" }
-  | { kind: "commit"; sha: string; baseRef: string | null }
+  | {
+      kind: "commit";
+      sha: string;
+      baseRef: string | null;
+      /** Compares from this commit instead of the commit's parent. */
+      fromSha?: string;
+    }
   | {
       kind: "turn";
       turnId: RunId;
@@ -48,7 +54,12 @@ interface DiffPanelStoreState {
   selectTurn: (ref: ScopedThreadRef, turnId: RunId, filePath?: string) => void;
   selectTurnRepository: (ref: ScopedThreadRef, turnId: RunId, repository: string | null) => void;
   /** Records the checkout the commit came from; null is the thread's folder. */
-  selectCommit: (ref: ScopedThreadRef, sha: string, repositoryPath: string | null) => void;
+  selectCommit: (
+    ref: ScopedThreadRef,
+    sha: string,
+    repositoryPath: string | null,
+    fromSha?: string,
+  ) => void;
   selectGitRepository: (ref: ScopedThreadRef, repositoryPath: string | null) => void;
   reconcileTurnSelection: (ref: ScopedThreadRef, availableTurnIds: ReadonlyArray<RunId>) => void;
   removeThread: (ref: ScopedThreadRef) => void;
@@ -166,14 +177,19 @@ export const useDiffPanelStore = create<DiffPanelStoreState>()(
             },
           };
         }),
-      selectCommit: (ref, sha, repositoryPath) =>
+      selectCommit: (ref, sha, repositoryPath, fromSha) =>
         set((state) => {
           const threadKey = scopedThreadKey(ref);
           const baseRef = branchBaseRef(state, threadKey);
           return {
             byThreadKey: {
               ...state.byThreadKey,
-              [threadKey]: { kind: "commit", sha, baseRef },
+              [threadKey]: {
+                kind: "commit",
+                sha,
+                baseRef,
+                ...(fromSha === undefined ? {} : { fromSha }),
+              },
             },
             branchBaseRefByThreadKey: { ...state.branchBaseRefByThreadKey, [threadKey]: baseRef },
             gitRepositoryPathByThreadKey: withGitRepositoryPath(

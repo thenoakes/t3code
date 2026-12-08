@@ -223,7 +223,10 @@ function reviewFileQueries({
                 request: {
                   cwd,
                   ...(baseRef ? { baseRef } : {}),
-                  ...(source.kind === "commit" ? { commitSha: source.id } : {}),
+                  ...(source.kind === "commit" ? { commitSha: source.headRef ?? source.id } : {}),
+                  ...(source.kind === "commit" && previewInput?.compareFromSha
+                    ? { compareFromSha: previewInput.compareFromSha }
+                    : {}),
                   ...(source.mergeBase ? { mergeBase: source.mergeBase } : {}),
                   ignoreWhitespace,
                   file: {

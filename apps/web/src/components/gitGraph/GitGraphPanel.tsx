@@ -6,6 +6,7 @@ import type {
   GitGraphCommit,
   GitGraphLogResult,
   GitGraphScope,
+  ReviewDiffPreviewInput,
   ScopedThreadRef,
 } from "@t3tools/contracts";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
@@ -226,7 +227,13 @@ export function GitGraphPanel(props: {
   const setScope = (scope: GitGraphScope) => {
     if (scope === view.scope) return;
     gitGraphScrollOffsets.delete(viewKey);
-    updateView({ scope, selectedHash: null, laterPages: [], collapsedMerges: [] });
+    updateView({
+      scope,
+      selectedHash: null,
+      compareHash: null,
+      laterPages: [],
+      collapsedMerges: [],
+    });
   };
   const loadMore = () => {
     const last = pages.at(-1);
@@ -244,9 +251,24 @@ export function GitGraphPanel(props: {
     });
   };
   const select = (hash: string | null) => {
-    updateView({ selectedHash: hash });
+    updateView({ selectedHash: hash, compareHash: null });
     const index = hash === null ? -1 : hashes.indexOf(hash);
     if (index >= 0) void listRef.current?.scrollIndexIntoView({ index, animated: false });
+  };
+  const compare = (hash: string) => {
+    if (view.selectedHash === null || view.selectedHash === hash) return select(hash);
+    updateView({ compareHash: view.compareHash === hash ? null : hash });
+  };
+  // Lists put newer commits first, so the lower row is the side compared from.
+  const range =
+    view.selectedHash !== null && view.compareHash !== null
+      ? hashes.indexOf(view.selectedHash) > hashes.indexOf(view.compareHash)
+        ? { from: view.selectedHash, to: view.compareHash }
+        : { from: view.compareHash, to: view.selectedHash }
+      : null;
+  const openRangeDiff = (from: string, to: string) => {
+    useDiffPanelStore.getState().selectCommit(threadRef, to, null, from);
+    useRightPanelStore.getState().open(threadRef, "diff");
   };
   const setMergeCollapsed = (hash: string, collapse: boolean) => {
     const others = view.collapsedMerges.filter((entry) => entry !== hash);
@@ -274,7 +296,8 @@ export function GitGraphPanel(props: {
       }
     } else if (event.key === "Enter" && view.selectedHash) {
       event.preventDefault();
-      openDiff(view.selectedHash);
+      if (range) openRangeDiff(range.from, range.to);
+      else openDiff(view.selectedHash);
     } else if (event.key === "Escape" && view.selectedHash) {
       event.preventDefault();
       event.stopPropagation();
@@ -324,6 +347,7 @@ export function GitGraphPanel(props: {
       <div
         role="listbox"
         aria-label={gt`Commits`}
+        aria-multiselectable
         tabIndex={0}
         onKeyDown={onKeyDown}
         className="min-h-0 flex-1 outline-none"
@@ -343,7 +367,7 @@ export function GitGraphPanel(props: {
             data={items}
             keyExtractor={(item) => item.commit.hash}
             // Rows re-render when any of what they show besides their own item changes.
-            extraData={`${view.selectedHash}|${view.collapsedMerges.join()}|${graphWidth}|${nowMs}|${timestampFormat}`}
+            extraData={`${view.selectedHash}|${view.compareHash}|${view.collapsedMerges.join()}|${graphWidth}|${nowMs}|${timestampFormat}`}
             estimatedItemSize={ROW_HEIGHT}
             getFixedItemSize={() => ROW_HEIGHT}
             drawDistance={ROW_HEIGHT * 20}
@@ -359,7 +383,9 @@ export function GitGraphPanel(props: {
                 commit={item.commit}
                 row={item.row}
                 graphWidth={graphWidth}
-                selected={item.commit.hash === view.selectedHash}
+                selected={
+                  item.commit.hash === view.selectedHash || item.commit.hash === view.compareHash
+                }
                 nowMs={nowMs}
                 timestampFormat={timestampFormat}
                 mergeState={
@@ -371,6 +397,7 @@ export function GitGraphPanel(props: {
                 }
                 onToggleMerge={toggleMerge}
                 onSelect={select}
+                onCompare={compare}
                 onOpen={openDiff}
               />
             )}
@@ -384,7 +411,19 @@ export function GitGraphPanel(props: {
           />
         )}
       </div>
-      {view.selectedHash ? (
+      {range ? (
+        <DetailsPane containerRef={containerRef}>
+          <GitGraphRangeDetails
+            key={`${range.from}..${range.to}`}
+            environmentId={environmentId}
+            cwd={cwd}
+            from={graph.commits.find((commit) => commit.hash === range.from) ?? range.from}
+            to={graph.commits.find((commit) => commit.hash === range.to) ?? range.to}
+            onOpen={() => openRangeDiff(range.from, range.to)}
+            onClose={() => select(view.selectedHash)}
+          />
+        </DetailsPane>
+      ) : view.selectedHash ? (
         <DetailsPane containerRef={containerRef}>
           <GitGraphDetails
             key={view.selectedHash}
@@ -410,6 +449,7 @@ const GitGraphRow = memo(function GitGraphRow(props: {
   readonly mergeState: "expanded" | "collapsed" | null;
   readonly onToggleMerge: (hash: string) => void;
   readonly onSelect: (hash: string) => void;
+  readonly onCompare: (hash: string) => void;
   readonly onOpen: (hash: string) => void;
 }) {
   const { commit, row, selected } = props;
@@ -424,7 +464,9 @@ const GitGraphRow = memo(function GitGraphRow(props: {
         selected ? "bg-accent text-accent-foreground" : "hover:bg-accent/50",
       )}
       style={{ height: ROW_HEIGHT }}
-      onClick={() => props.onSelect(commit.hash)}
+      onClick={(event) =>
+        event.metaKey || event.ctrlKey ? props.onCompare(commit.hash) : props.onSelect(commit.hash)
+      }
       onDoubleClick={() => props.onOpen(commit.hash)}
       onContextMenu={(event) => openContextMenu(event, commit, null, props.onSelect)}
     >
@@ -811,21 +853,7 @@ function GitGraphDetails(props: {
     gitGraphEnvironment.commitDetails({ environmentId, input: { cwd, hash } }),
     messages,
   );
-  const previewInput = { cwd, commitSha: hash, metadataOnly: true };
-  const preview = useEnvironmentQuery(
-    reviewEnvironment.diffPreview({ environmentId, input: previewInput }),
-    messages,
-  );
   const { copyToClipboard, isCopied } = useCopyToClipboard();
-  const source = preview.data?.sources.find((candidate) => candidate.kind === "commit") ?? null;
-  const files = source?.files ?? [];
-  const totals = files.reduce(
-    (sum, file) => ({
-      additions: sum.additions + file.additions,
-      deletions: sum.deletions + file.deletions,
-    }),
-    { additions: 0, deletions: 0 },
-  );
   const commit = details.data;
   const [expanded, setExpanded] = useState(false);
 
@@ -966,39 +994,129 @@ function GitGraphDetails(props: {
               </dl>
             </div>
           </div>
-          <div className="flex shrink-0 items-center justify-between border-t border-border/60 px-3 py-1 text-muted-foreground">
-            <span>
-              {preview.isPending && files.length === 0 ? (
-                <Spinner size="xs" tone="muted" />
-              ) : (
-                gt`${plural(
-                  { count: files.length },
-                  {
-                    one: part`${{ count: files.length }} changed file`,
-                    other: part`${{ count: files.length }} changed files`,
-                  },
-                )}`
-              )}
-            </span>
-            {files.length > 0 ? (
-              <DiffStatLabel
-                additions={totals.additions}
-                deletions={totals.deletions}
-                layout="inline"
-              />
-            ) : null}
-          </div>
-          {source !== null && files.length > 0 ? (
-            <GitGraphCommitDiff
-              key={hash}
-              environmentId={environmentId}
-              cwd={cwd}
-              source={source}
-              previewInput={previewInput}
-            />
-          ) : null}
+          <GitGraphFiles
+            environmentId={environmentId}
+            previewInput={{ cwd, commitSha: hash, metadataOnly: true }}
+          />
         </>
       )}
+    </div>
+  );
+}
+
+/** A comparison's changed files with their totals, each file's diff folded until opened. */
+function GitGraphFiles(props: {
+  readonly environmentId: EnvironmentId;
+  readonly previewInput: ReviewDiffPreviewInput;
+}) {
+  const { environmentId, previewInput } = props;
+  const gt = useGT();
+  const messages = useMessages();
+  const preview = useEnvironmentQuery(
+    reviewEnvironment.diffPreview({ environmentId, input: previewInput }),
+    messages,
+  );
+  const source = preview.data?.sources.find((candidate) => candidate.kind === "commit") ?? null;
+  const files = source?.files ?? [];
+  const totals = files.reduce(
+    (sum, file) => ({
+      additions: sum.additions + file.additions,
+      deletions: sum.deletions + file.deletions,
+    }),
+    { additions: 0, deletions: 0 },
+  );
+  return (
+    <>
+      <div className="flex shrink-0 items-center justify-between border-t border-border/60 px-3 py-1 text-muted-foreground">
+        <span>
+          {preview.isPending && files.length === 0 ? (
+            <Spinner size="xs" tone="muted" />
+          ) : (
+            gt`${plural(
+              { count: files.length },
+              {
+                one: part`${{ count: files.length }} changed file`,
+                other: part`${{ count: files.length }} changed files`,
+              },
+            )}`
+          )}
+        </span>
+        {files.length > 0 ? (
+          <DiffStatLabel
+            additions={totals.additions}
+            deletions={totals.deletions}
+            layout="inline"
+          />
+        ) : null}
+      </div>
+      {preview.error && files.length === 0 ? (
+        <div className="px-3 py-2 text-muted-foreground">{preview.error}</div>
+      ) : null}
+      {source !== null && files.length > 0 ? (
+        <GitGraphCommitDiff
+          environmentId={environmentId}
+          cwd={previewInput.cwd}
+          source={source}
+          previewInput={previewInput}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/** The diff between two commits, from the older of the two to the newer. */
+function GitGraphRangeDetails(props: {
+  readonly environmentId: EnvironmentId;
+  readonly cwd: string;
+  readonly from: GitGraphCommit | string;
+  readonly to: GitGraphCommit | string;
+  readonly onOpen: () => void;
+  readonly onClose: () => void;
+}) {
+  const { environmentId, cwd } = props;
+  const gt = useGT();
+  const from = typeof props.from === "string" ? { hash: props.from, subject: "" } : props.from;
+  const to = typeof props.to === "string" ? { hash: props.to, subject: "" } : props.to;
+  return (
+    <div className="flex min-h-0 flex-1 flex-col text-xs">
+      <div className="flex shrink-0 items-center gap-2 ps-3 pe-3 pt-2 pb-1.5">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          {[from, to].map((commit, index) => (
+            <span key={commit.hash} className="flex min-w-0 items-center gap-1.5">
+              <span className="w-8 shrink-0 text-muted-foreground">
+                {index === 0
+                  ? gt({ context: "diff from this commit" })`From`
+                  : gt({ context: "diff to this commit" })`To`}
+              </span>
+              <span className="shrink-0 font-mono text-muted-foreground">
+                {commit.hash.slice(0, 7)}
+              </span>
+              <span className="min-w-0 truncate">{commit.subject}</span>
+            </span>
+          ))}
+        </div>
+        <Button type="button" size="xs" variant="outline" onClick={props.onOpen}>
+          {gt`Open in Diff panel`}
+        </Button>
+        <SharedTooltipTrigger
+          render={
+            <Button
+              type="button"
+              size="icon-micro"
+              variant="ghost"
+              aria-label={gt`Close comparison`}
+              onClick={props.onClose}
+            />
+          }
+          label={gt`Close comparison`}
+        >
+          <XIcon />
+        </SharedTooltipTrigger>
+      </div>
+      <GitGraphFiles
+        environmentId={environmentId}
+        previewInput={{ cwd, commitSha: to.hash, compareFromSha: from.hash, metadataOnly: true }}
+      />
     </div>
   );
 }

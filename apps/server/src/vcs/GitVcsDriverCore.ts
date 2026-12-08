@@ -6306,9 +6306,10 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       ? REVIEW_DIFF_FILE_MAX_OUTPUT_BYTES
       : REVIEW_DIFF_PATCH_MAX_OUTPUT_BYTES;
     if (
-      input.sourceKind !== undefined &&
-      input.file &&
-      input.file.sourceKind !== input.sourceKind
+      (input.sourceKind !== undefined &&
+        input.file &&
+        input.file.sourceKind !== input.sourceKind) ||
+      (input.compareFromSha !== undefined && input.commitSha === undefined)
     ) {
       return yield* new GitCommandError({
         operation: "GitVcsDriver.getReviewDiffPreview",
@@ -7229,8 +7230,14 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       if (!input.commitSha || (input.file && input.file.sourceKind !== "commit")) {
         return yield* reviewCommitError(cwd, "Selected commit request is invalid.");
       }
-      const commit = yield* resolveReviewCommit(cwd, input.commitSha);
-      const { subject } = yield* readReviewCommitMessage(cwd, commit.sha);
+      const head = yield* resolveReviewCommit(cwd, input.commitSha);
+      const from =
+        input.compareFromSha === undefined
+          ? null
+          : (yield* resolveReviewCommit(cwd, input.compareFromSha)).sha;
+      const commit = from === null ? head : { sha: head.sha, parent: from };
+      const { subject } =
+        from === null ? yield* readReviewCommitMessage(cwd, commit.sha) : { subject: "" };
       const diffArgs = [
         ...REVIEW_DIFF_ARGS,
         ...(input.ignoreWhitespace ? ["--ignore-all-space"] : []),
@@ -7278,9 +7285,12 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         generatedAt: yield* DateTime.now,
         sources: [
           {
-            id: commit.sha,
+            id: from === null ? commit.sha : `${from}..${commit.sha}`,
             kind: "commit" as const,
-            title: `Commit ${commit.sha.slice(0, 7)}`,
+            title:
+              from === null
+                ? `Commit ${commit.sha.slice(0, 7)}`
+                : `Commits ${from.slice(0, 7)}..${commit.sha.slice(0, 7)}`,
             ...(subject.trim() ? { commitSubject: subject.trim() } : {}),
             baseRef: commit.parent,
             headRef: commit.sha,

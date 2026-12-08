@@ -2538,6 +2538,29 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
           oldContents: "# test\n",
           newContents: "# side commit\n",
         });
+
+        // Between two commits on different branches, the diff is from one tree to the other.
+        const range = (yield* driver.getReviewDiffPreview({
+          cwd,
+          commitSha: mergeSha,
+          compareFromSha: elsewhereSha,
+        })).sources.find((candidate) => candidate.kind === "commit")!;
+        assert.strictEqual(range.baseRef, elsewhereSha);
+        assert.strictEqual(range.headRef, mergeSha);
+        assert.deepStrictEqual(
+          range.files?.map((file) => file.path),
+          ["README.md", "elsewhere.txt", "feature.txt"],
+        );
+        const rangePatch = yield* driver.getReviewDiffPreview({
+          cwd,
+          commitSha: mergeSha,
+          compareFromSha: elsewhereSha,
+          file: { path: "elsewhere.txt", previousPath: null, sourceKind: "commit" },
+        });
+        assert.include(
+          rangePatch.sources.find((candidate) => candidate.kind === "commit")!.diff,
+          "-elsewhere",
+        );
       }),
     );
 

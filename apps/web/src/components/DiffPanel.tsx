@@ -496,6 +496,8 @@ export default function DiffPanel({
       ? diffSelection.kind
       : "branch";
   const selectedCommitSha = diffSelection.kind === "commit" ? diffSelection.sha : null;
+  const selectedCompareFromSha =
+    diffSelection.kind === "commit" ? (diffSelection.fromSha ?? null) : null;
   const selectedBaseRef =
     diffSelection.kind === "branch" || diffSelection.kind === "commit"
       ? diffSelection.baseRef
@@ -514,7 +516,7 @@ export default function DiffPanel({
     : selectedTurn
       ? `turn:${selectedTurn.runId}`
       : selectedCommitSha !== null
-        ? `commit:${selectedCommitSha}`
+        ? `commit:${selectedCompareFromSha === null ? "" : `${selectedCompareFromSha}..`}${selectedCommitSha}`
         : selectedGitScope;
   const collapseScopeKey = panelThreadRef
     ? `${panelThreadRef.environmentId}:${panelThreadRef.threadId}:${reviewSectionId}`
@@ -565,6 +567,7 @@ export default function DiffPanel({
           gitCwd,
           selectedBaseRef,
           selectedCommitSha,
+          selectedCompareFromSha,
           selectedGitScope,
           diffIgnoreWhitespace,
         ])
@@ -575,6 +578,7 @@ export default function DiffPanel({
           cwd: gitCwd,
           ...(selectedBaseRef ? { baseRef: selectedBaseRef } : {}),
           ...(selectedCommitSha !== null ? { commitSha: selectedCommitSha } : {}),
+          ...(selectedCompareFromSha !== null ? { compareFromSha: selectedCompareFromSha } : {}),
           ignoreWhitespace: diffIgnoreWhitespace,
           metadataOnly: true,
           ...(selectedCommitSha === null
@@ -666,9 +670,15 @@ export default function DiffPanel({
     selectedCommitSha !== null && selectedGitSource?.headRef === selectedCommitSha
       ? selectedGitSource.commitSubject
       : undefined;
+  const selectedRangeLabel =
+    selectedCommitSha !== null && selectedCompareFromSha !== null
+      ? `${selectedCompareFromSha.slice(0, 7)}..${selectedCommitSha.slice(0, 7)}`
+      : null;
   const selectedGitScopeLabel =
     selectedCommitSha !== null
-      ? (selectedCommitSubject ?? gt`Commit ${{ sha: selectedCommitSha.slice(0, 7) }}`)
+      ? (selectedRangeLabel ??
+        selectedCommitSubject ??
+        gt`Commit ${{ sha: selectedCommitSha.slice(0, 7) }}`)
       : selectedGitScope === "unstaged"
         ? gt`Uncommitted`
         : gt`Changes`;
@@ -677,7 +687,7 @@ export default function DiffPanel({
     ? gt`Tool call`
     : selectedRunId === null
       ? selectedCommitSha !== null
-        ? (selectedCommitSubject ?? gt({ context: "a git commit" })`Commit`)
+        ? (selectedRangeLabel ?? selectedCommitSubject ?? gt({ context: "a git commit" })`Commit`)
         : selectedGitScopeLabel
       : selectedTurn?.runId === latestTurn?.runId
         ? gt`Latest turn`

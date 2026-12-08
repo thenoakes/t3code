@@ -5,6 +5,8 @@ import { create } from "zustand";
 export interface GitGraphView {
   readonly scope: GitGraphScope;
   readonly selectedHash: string | null;
+  /** A second commit, Cmd- or Ctrl-clicked, whose diff with the selected one the details show. */
+  readonly compareHash: string | null;
   /** Pages after the first, each starting with the last commit of the one before. */
   readonly laterPages: ReadonlyArray<GitGraphLogResult>;
   /** Merges folded down to one row, hiding what they merged in. */
@@ -14,6 +16,7 @@ export interface GitGraphView {
 export const DEFAULT_GIT_GRAPH_VIEW: GitGraphView = {
   scope: "current",
   selectedHash: null,
+  compareHash: null,
   laterPages: [],
   collapsedMerges: [],
 };
