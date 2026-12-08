@@ -688,6 +688,14 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("hub identity user sign in dialog postmessage")],
   },
   {
+    id: "server-hub-marks",
+    title: msg("Dev server tiles"),
+    to: "/settings/features",
+    targetId: "server-hub",
+    scope: "environment",
+    searchTerms: [msg("hub letters colour color icon monogram customise")],
+  },
+  {
     id: "tab-headers",
     title: msg("Tab headers"),
     to: "/settings/features",

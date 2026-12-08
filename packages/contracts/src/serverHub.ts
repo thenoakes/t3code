@@ -77,6 +77,20 @@ export type ServerHubState = typeof ServerHubState.Type;
 
 export const SERVER_HUB_LOGS_MAX_LINES = 500;
 
+export const SERVER_HUB_MARK_LETTERS_MAX = 3;
+
+/** How Nexus draws one definition's tile, keyed by its `key`; a field left out stays automatic. */
+export const ServerHubMark = Schema.Struct({
+  definition: NonBlankString,
+  letters: Schema.optionalKey(
+    NonBlankString.check(Schema.isMaxLength(SERVER_HUB_MARK_LETTERS_MAX)),
+  ),
+  hue: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 359 }))),
+});
+export type ServerHubMark = typeof ServerHubMark.Type;
+
+export const ServerHubMarks = Schema.Array(ServerHubMark).check(Schema.isMaxLength(500));
+
 export const ServerHubDefinitionsInput = Schema.Struct({ worktree: NonBlankString });
 export type ServerHubDefinitionsInput = typeof ServerHubDefinitionsInput.Type;
 

@@ -3,7 +3,11 @@ import { LanguageServerConfigs } from "./languageServer.ts";
 import { BrowserBreakpoints, DEFAULT_BROWSER_BREAKPOINTS } from "./browserBreakpoints.ts";
 import { TabHeaderDefinitions } from "./tabHeaders.ts";
 import { SignInCheckDefinitions } from "./signInChecks.ts";
-import { DEFAULT_SERVER_HUB_IDENTITY_MESSAGE_TYPE, DEFAULT_SERVER_HUB_URL } from "./serverHub.ts";
+import {
+  DEFAULT_SERVER_HUB_IDENTITY_MESSAGE_TYPE,
+  DEFAULT_SERVER_HUB_URL,
+  ServerHubMarks,
+} from "./serverHub.ts";
 import { EasDeviceHostConfigs, SimlockDeviceHostConfigs, SshDeviceHostConfigs } from "./device.ts";
 import {
   AuthOrchestrationOperateScope,
@@ -1607,6 +1611,8 @@ export const ServerSettings = Schema.Struct({
   ),
   /** Fork: a shell command that runs the hub. Set, the server starts it whenever the hub is unreachable and stops it on exit. */
   serverHubCommand: Schema.String.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
+  /** Fork: the letters and hue of each hub definition's tile, which the hub knows nothing about. */
+  serverHubMarks: ServerHubMarks.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   /** Fork: Nexus tools → Code navigation. Off ignores `languageServers` and hides the agent tool. */
   codeNavigationEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   /** Fork: language servers for go-to-definition and find-references in code views. */
@@ -2318,6 +2324,8 @@ export const ServerSettingsPatch = Schema.Struct({
   serverHubUrl: Schema.optionalKey(Schema.String),
   serverHubIdentityMessageType: Schema.optionalKey(Schema.String),
   serverHubCommand: Schema.optionalKey(Schema.String),
+  // Replaced whole, so removing a mark is leaving it out.
+  serverHubMarks: Schema.optionalKey(ServerHubMarks),
   // Fork: replaces the whole list, as the code navigation settings edit it.
   languageServers: Schema.optionalKey(LanguageServerConfigs),
   // Fork: the Tab headers optional feature; the list is replaced whole.

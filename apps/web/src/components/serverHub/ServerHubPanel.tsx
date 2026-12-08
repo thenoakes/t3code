@@ -2,6 +2,7 @@
 // and opens them; the hub owns ports, sign-in and what runs.
 import { useAtomValue } from "@effect/atom-react";
 import {
+  AuthSettingsWriteScope,
   AuthTerminalOperateScope,
   type EnvironmentId,
   type ScopedThreadRef,
@@ -19,6 +20,7 @@ import {
   ExternalLinkIcon,
   FolderGit2Icon,
   KeyRoundIcon,
+  PaletteIcon,
   PlayIcon,
   PlusIcon,
   RotateCwIcon,
@@ -28,7 +30,7 @@ import {
   TriangleAlertIcon,
   UserRoundCogIcon,
 } from "lucide-react";
-import { useState, type CSSProperties } from "react";
+import { useState } from "react";
 
 import { toastManager } from "../ui/toast";
 
@@ -50,15 +52,17 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Spinner } from "../ui/spinner";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { ServerHubIdentityDialog } from "./ServerHubIdentityDialog";
+import { ServerMark, TONE_FILL, type ServerTone } from "./ServerHubMark";
+import { ServerHubMarkDialog } from "./ServerHubMarkDialog";
 import { ServerHubStartDialog } from "./ServerHubStartDialog";
 import {
   displayAddress,
   hiddenRowCount,
   serverHubRows,
-  serverHue,
-  serverMonogram,
+  resolveServerMark,
   startableDefinitions,
   worktreeName,
+  type ResolvedServerMark,
   type ServerHubRow,
 } from "./serverHub.logic";
 
@@ -67,9 +71,7 @@ const LOG_LINES = 200;
 const ANSI_ESCAPES = /\u001b\[[0-9;]*[A-Za-z]/g;
 const stripAnsi = (text: string) => text.replace(ANSI_ESCAPES, "");
 
-type Tone = "ready" | "busy" | "failed" | "idle";
-
-const toneOf = (row: ServerHubRow): Tone =>
+const toneOf = (row: ServerHubRow): ServerTone =>
   row.failed
     ? "failed"
     : row.inProgress
@@ -78,14 +80,7 @@ const toneOf = (row: ServerHubRow): Tone =>
         ? "ready"
         : "idle";
 
-const TONE_FILL: Record<Tone, string> = {
-  ready: "bg-success",
-  busy: "bg-warning",
-  failed: "bg-destructive",
-  idle: "bg-muted-foreground/40",
-};
-
-const TONE_PILL: Record<Tone, string> = {
+const TONE_PILL: Record<ServerTone, string> = {
   ready: "bg-success/12 text-success-foreground",
   busy: "bg-warning/14 text-warning-foreground",
   failed: "bg-destructive/12 text-destructive-foreground",
@@ -178,8 +173,13 @@ function HubContent(props: {
   const [options, setOptions] = useState(false);
   const [identityUrl, setIdentityUrl] = useState<string | null>(null);
   const [launching, setLaunching] = useState<ReadonlySet<string>>(new Set());
-  const messageType = useAtomValue(serverEnvironment.configValueAtom(environmentId))?.settings
-    .serverHubIdentityMessageType;
+  const settings = useAtomValue(serverEnvironment.configValueAtom(environmentId))?.settings;
+  const messageType = settings?.serverHubIdentityMessageType;
+  const marks = settings?.serverHubMarks ?? [];
+  const markOf = (key: string, name: string) => resolveServerMark(marks, key, name);
+  const [customising, setCustomising] = useState<{ key: string; name: string } | null>(null);
+  const canCustomise = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
+  const updateSettings = useAtomCommand(serverEnvironment.updateSettings);
   const canOperate = useEnvironmentScope(environmentId, AuthTerminalOperateScope);
   const reachableHere = useHubUrlsReachable(environmentId);
   const openLink = useOpenLink(threadRef);
@@ -245,7 +245,7 @@ function HubContent(props: {
           <MenuPopup align="end">
             {(definitions ?? []).map((definition) => (
               <MenuItem key={definition.key} onClick={() => startServer(definition)}>
-                <ServerMark definitionKey={definition.key} name={definition.name} size="xs" />
+                <ServerMark mark={markOf(definition.key, definition.name)} size="xs" />
                 {definition.name}
               </MenuItem>
             ))}
@@ -280,6 +280,7 @@ function HubContent(props: {
               <ServerCard
                 key={row.server.id}
                 row={row}
+                mark={markOf(row.server.definition, row.name)}
                 showWorktree={showAll}
                 environmentId={environmentId}
                 canOperate={canOperate}
@@ -291,6 +292,11 @@ function HubContent(props: {
                 onRestart={() => restart(row)}
                 onStartCopy={() => startCopy(row)}
                 onStop={() => void stop({ environmentId, input: { id: row.server.id } })}
+                onCustomise={
+                  canCustomise
+                    ? () => setCustomising({ key: row.server.definition, name: row.name })
+                    : null
+                }
               />
             ))}
           </ul>
@@ -298,6 +304,7 @@ function HubContent(props: {
         {startable.length > 0 ? (
           <QuickStart
             definitions={startable}
+            markOf={markOf}
             anyRunning={rows.length > 0}
             launching={launching}
             disabled={!canOperate}
@@ -324,6 +331,18 @@ function HubContent(props: {
                 title: gt`Reload the server's tabs to sign in as the new user.`,
               });
             }
+          }}
+        />
+      ) : null}
+      {customising ? (
+        <ServerHubMarkDialog
+          definitionKey={customising.key}
+          name={customising.name}
+          marks={marks}
+          onClose={() => setCustomising(null)}
+          onSave={(next) => {
+            setCustomising(null);
+            void updateSettings({ environmentId, input: { patch: { serverHubMarks: next } } });
           }}
         />
       ) : null}
@@ -373,46 +392,6 @@ function NothingRunning(props: { readonly hidden: number; readonly onShowAll: ()
         </button>
       ) : null}
     </div>
-  );
-}
-
-/** A server's colour mark: its initials on its own hue, with a status dot when it runs. */
-function ServerMark(props: {
-  readonly definitionKey: string;
-  readonly name: string;
-  readonly tone?: Tone;
-  readonly size?: "xs" | "sm" | "md";
-}) {
-  const size = props.size ?? "md";
-  const hue = serverHue(props.definitionKey);
-  // Hues come from data, so they can't be theme tokens.
-  const style: CSSProperties = {
-    backgroundColor: `oklch(0.66 0.15 ${hue} / 0.16)`,
-    color: `color-mix(in srgb, oklch(0.62 0.16 ${hue}) 75%, var(--color-foreground))`,
-    boxShadow: `inset 0 0 0 1px oklch(0.66 0.15 ${hue} / 0.3)`,
-  };
-  return (
-    <span
-      aria-hidden
-      style={style}
-      className={cn(
-        "relative grid shrink-0 place-items-center font-semibold tracking-wide",
-        size === "md" && "size-8 rounded-lg text-2xs",
-        size === "sm" && "size-5.5 rounded-md text-3xs",
-        size === "xs" && "size-4.5 rounded-sm text-4xs",
-        props.tone === "idle" && "grayscale",
-      )}
-    >
-      {serverMonogram(props.name)}
-      {props.tone ? (
-        <span
-          className={cn(
-            "absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ring-background",
-            TONE_FILL[props.tone],
-          )}
-        />
-      ) : null}
-    </span>
   );
 }
 
@@ -525,7 +504,7 @@ function HoverCopyButton(props: {
   );
 }
 
-function StatePill(props: { readonly row: ServerHubRow; readonly tone: Tone }) {
+function StatePill(props: { readonly row: ServerHubRow; readonly tone: ServerTone }) {
   const gt = useGT();
   const { status } = props.row.server;
   const label =
@@ -584,6 +563,7 @@ function RowAction(props: {
 
 function ServerCard(props: {
   readonly row: ServerHubRow;
+  readonly mark: ResolvedServerMark;
   readonly showWorktree: boolean;
   readonly environmentId: EnvironmentId;
   readonly canOperate: boolean;
@@ -595,6 +575,7 @@ function ServerCard(props: {
   readonly onRestart: () => void;
   readonly onStartCopy: () => void;
   readonly onStop: () => void;
+  readonly onCustomise: (() => void) | null;
 }) {
   const gt = useGT();
   const { row } = props;
@@ -620,7 +601,7 @@ function ServerCard(props: {
         className={cn("absolute top-3 bottom-3 -left-px w-[3px] rounded-r-full", TONE_FILL[tone])}
       />
       <div className="flex min-w-0 items-center gap-2.5">
-        <ServerMark definitionKey={server.definition} name={row.name} tone={tone} />
+        <ServerMark mark={props.mark} tone={tone} />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <div className="flex min-w-0 items-center gap-1.5">
             <span className="truncate text-sm leading-5 font-semibold">{row.name}</span>
@@ -704,6 +685,11 @@ function ServerCard(props: {
                   <UserRoundCogIcon /> <T>Change user</T>
                 </MenuItem>
               ) : null}
+              {props.onCustomise ? (
+                <MenuItem onClick={props.onCustomise}>
+                  <PaletteIcon /> <T>Customise…</T>
+                </MenuItem>
+              ) : null}
               <MenuSeparator />
               <MenuItem onClick={() => copyToClipboard(server.url, undefined)}>
                 <CopyIcon /> <T>Copy address</T>
@@ -747,6 +733,7 @@ function ServerCard(props: {
 /** One-click starts for what this checkout can run but isn't running yet. */
 function QuickStart(props: {
   readonly definitions: ReadonlyArray<ServerHubDefinition>;
+  readonly markOf: (key: string, name: string) => ResolvedServerMark;
   readonly anyRunning: boolean;
   readonly launching: ReadonlySet<string>;
   readonly disabled: boolean;
@@ -770,7 +757,7 @@ function QuickStart(props: {
               onClick={() => props.onStart(definition)}
               className="group/start inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-lg border border-dashed border-border py-1 pr-2 pl-1 text-xs transition-colors not-disabled:hover:border-solid not-disabled:hover:border-primary/45 not-disabled:hover:bg-primary/6 disabled:opacity-60"
             >
-              <ServerMark definitionKey={definition.key} name={definition.name} size="sm" />
+              <ServerMark mark={props.markOf(definition.key, definition.name)} size="sm" />
               <span className="truncate">{definition.name}</span>
               {launching ? (
                 <Spinner size="xs" />

@@ -1,7 +1,9 @@
 // Fork: the Server hub tab's pure logic.
 import {
   SERVER_HUB_IN_PROGRESS_STATUSES,
+  SERVER_HUB_MARK_LETTERS_MAX,
   type ServerHubDefinition,
+  type ServerHubMark,
   type ServerHubServer,
   type ServerHubState,
 } from "@t3tools/contracts";
@@ -72,6 +74,54 @@ export function serverHue(key: string): number {
   let hash = 0;
   for (const char of key) hash = (hash * 31 + char.codePointAt(0)!) >>> 0;
   return hash % 360;
+}
+
+/** The hues a tile can be given; any hue reads in both themes, since lightness and chroma are fixed. */
+export const SERVER_HUB_MARK_HUES = [25, 55, 95, 145, 175, 210, 250, 285, 320, 355] as const;
+
+export interface ResolvedServerMark {
+  readonly letters: string;
+  readonly hue: number;
+}
+
+/** A definition's tile: what Settings chose for it, else its initials and hashed hue. */
+export function resolveServerMark(
+  marks: ReadonlyArray<ServerHubMark>,
+  key: string,
+  name: string,
+): ResolvedServerMark {
+  const mark = marks.find((entry) => entry.definition === key);
+  return { letters: mark?.letters ?? serverMonogram(name), hue: mark?.hue ?? serverHue(key) };
+}
+
+/** Letters and digits only, upper-cased, cut to what a tile holds. */
+export function normalizeMarkLetters(text: string): string {
+  let letters = "";
+  for (const char of text.toUpperCase()) {
+    if (!/[\p{L}\p{N}]/u.test(char)) continue;
+    if ((letters + char).length > SERVER_HUB_MARK_LETTERS_MAX) break;
+    letters += char;
+  }
+  return letters;
+}
+
+/** The marks with one definition's replaced; an entry with nothing chosen is dropped. */
+export function withServerMark(
+  marks: ReadonlyArray<ServerHubMark>,
+  key: string,
+  change: { readonly letters: string; readonly hue: number | null },
+): ReadonlyArray<ServerHubMark> {
+  const others = marks.filter((entry) => entry.definition !== key);
+  const letters = normalizeMarkLetters(change.letters);
+  if (letters === "" && change.hue === null) return others;
+  return [
+    ...others,
+    {
+      definition: key,
+      ...(letters === "" ? {} : { letters }),
+      ...(change.hue === null ? {} : { hue: change.hue }),
+    },
+  ];
 }
 
 /** Definitions with nothing running in this checkout yet: the panel's one-click starts. */

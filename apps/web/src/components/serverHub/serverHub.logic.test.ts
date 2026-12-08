@@ -7,8 +7,11 @@ import {
   serverHubBadgeKey,
   envToText,
   hiddenRowCount,
+  resolveServerMark,
   serverHubRows,
+  serverHue,
   startOptionsRequest,
+  withServerMark,
   worktreeName,
 } from "./serverHub.logic";
 
@@ -103,5 +106,18 @@ describe("serverHubBadgeKey", () => {
     expect(serverHubBadgeKey(state([server({})]), "/repo/none")).toBe("");
     expect(serverHubBadgeKey(null, "/repo/a")).toBe("");
     expect(serverHubBadgeKey(state([server({})]), null)).toBe("");
+  });
+});
+
+describe("server marks", () => {
+  it("falls back per field, and drops an entry once nothing is chosen", () => {
+    const marks = withServerMark([], "maths", { letters: " tp-3!x ", hue: null });
+    expect(marks).toEqual([{ definition: "maths", letters: "TP3" }]);
+    expect(resolveServerMark(marks, "maths", "Maths teacher")).toEqual({
+      letters: "TP3",
+      hue: serverHue("maths"),
+    });
+    expect(resolveServerMark(marks, "reader", "Reader offline").letters).toBe("RO");
+    expect(withServerMark(marks, "maths", { letters: "", hue: null })).toEqual([]);
   });
 });

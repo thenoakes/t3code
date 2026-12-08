@@ -7,6 +7,7 @@ import { CodeNavigationSettingsRow, CodeNavigationSwitchRow } from "./CodeNaviga
 import {
   ServerHubCommandRow,
   ServerHubIdentityRow,
+  ServerHubMarksRow,
   ServerHubSwitchRow,
   ServerHubUrlRow,
 } from "./ServerHubSettings";
@@ -27,6 +28,7 @@ export function OptionalFeaturesSettingsPanel() {
         <ServerHubUrlRow />
         <ServerHubCommandRow />
         <ServerHubIdentityRow />
+        <ServerHubMarksRow />
       </SettingsSection>
       <SettingsSection id="tab-headers-section" title={gt`Tab headers`}>
         <TabHeadersSwitchRow />
