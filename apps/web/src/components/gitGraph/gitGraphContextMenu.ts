@@ -1,0 +1,67 @@
+import type { ContextMenuItem, ContextMenuSource, GitGraphCommit } from "@t3tools/contracts";
+import { msg } from "gt-react";
+
+import { namedClipboardTarget, writeTextToClipboard } from "~/hooks/useCopyToClipboard";
+import { m } from "~/i18n/messages";
+import { readLocalApi } from "~/localApi";
+
+import { toastManager } from "../ui/toast";
+import { refLabels, type RefLabel } from "./gitGraph.logic";
+
+const copyNameLabel = (labels: ReadonlyArray<RefLabel>) =>
+  labels.every((label) => label.kind === "tag")
+    ? m(msg("Copy tag name"))
+    : labels.every((label) => label.kind !== "tag")
+      ? m(msg("Copy branch name"))
+      : m(msg("Copy branch or tag name"));
+
+function gitGraphContextMenuItems(commit: GitGraphCommit, ref: RefLabel | null): ContextMenuItem[] {
+  const sha: ContextMenuItem = { id: "sha", label: m(msg("Copy commit SHA")), icon: "copy" };
+  if (ref) return [{ id: `ref:${ref.name}`, label: copyNameLabel([ref]), icon: "copy" }, sha];
+  // A detached HEAD label names no branch, so there is nothing to copy for it.
+  const named = refLabels(commit.refs).filter((label) => label.name !== "HEAD");
+  const only = named.length === 1 ? named[0] : undefined;
+  if (only) return [sha, { id: `ref:${only.name}`, label: copyNameLabel(named), icon: "copy" }];
+  if (named.length === 0) return [sha];
+  return [
+    sha,
+    {
+      id: "names",
+      label: copyNameLabel(named),
+      icon: "copy",
+      children: named.map((label) => ({ id: `ref:${label.name}`, label: label.name })),
+    },
+  ];
+}
+
+/** Copies a commit's SHA, or one of its branch or tag names; `ref` is the chip right-clicked. */
+export async function showGitGraphContextMenu(input: {
+  readonly commit: GitGraphCommit;
+  readonly ref: RefLabel | null;
+  readonly position: { readonly x: number; readonly y: number };
+  readonly source: ContextMenuSource;
+}): Promise<void> {
+  const api = readLocalApi();
+  if (!api) return;
+  let action: string | null;
+  try {
+    action = await api.contextMenu.show(
+      gitGraphContextMenuItems(input.commit, input.ref),
+      input.position,
+      input.source,
+    );
+  } catch {
+    return;
+  }
+  if (action === null) return;
+  const isSha = action === "sha";
+  if (!isSha && !action.startsWith("ref:")) return;
+  try {
+    await writeTextToClipboard(
+      isSha ? input.commit.hash : action.slice("ref:".length),
+      namedClipboardTarget(isSha ? "commit SHA" : "ref name"),
+    );
+  } catch {
+    toastManager.add({ type: "error", title: m(msg("Could not copy to the clipboard")) });
+  }
+}

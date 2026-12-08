@@ -26,11 +26,13 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type MouseEvent,
   type PointerEvent,
   type ReactNode,
   type RefObject,
 } from "react";
 
+import { contextMenuSourceOf } from "~/contextMenuSource";
 import { useDiffPanelStore } from "~/diffPanelStore";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useNowMinute } from "~/hooks/useNowMinute";
@@ -46,6 +48,7 @@ import { formatFullTimestamp } from "~/timestampFormat";
 import { DiffStatLabel } from "../chat/DiffStatLabel";
 import { Button } from "../ui/button";
 import { GitGraphCommitDiff } from "./GitGraphCommitDiff";
+import { showGitGraphContextMenu } from "./gitGraphContextMenu";
 import { RefreshIcon } from "../ui/refresh-icon";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Spinner } from "../ui/spinner";
@@ -423,6 +426,7 @@ const GitGraphRow = memo(function GitGraphRow(props: {
       style={{ height: ROW_HEIGHT }}
       onClick={() => props.onSelect(commit.hash)}
       onDoubleClick={() => props.onOpen(commit.hash)}
+      onContextMenu={(event) => openContextMenu(event, commit, null, props.onSelect)}
     >
       <GraphCell
         row={row}
@@ -452,7 +456,7 @@ const GitGraphRow = memo(function GitGraphRow(props: {
         </Button>
       </span>
       <span className="flex min-w-0 flex-1 items-center gap-1.5">
-        <RefLabels commit={commit} color={row.color} />
+        <RefLabels commit={commit} color={row.color} onSelect={props.onSelect} />
         <span className="truncate">{commit.subject}</span>
       </span>
       <SharedTooltipTrigger
@@ -465,6 +469,23 @@ const GitGraphRow = memo(function GitGraphRow(props: {
     </div>
   );
 });
+
+function openContextMenu(
+  event: MouseEvent,
+  commit: GitGraphCommit,
+  ref: RefLabel | null,
+  onSelect: (hash: string) => void,
+) {
+  event.preventDefault();
+  event.stopPropagation();
+  onSelect(commit.hash);
+  void showGitGraphContextMenu({
+    commit,
+    ref,
+    position: { x: event.clientX, y: event.clientY },
+    source: contextMenuSourceOf(event),
+  });
+}
 
 /** Who wrote and who committed a commit, with exact times, for the row's date column. */
 function CommitTimesCard(props: {
@@ -604,7 +625,11 @@ function GraphCell(props: {
 }
 
 // Labels take their commit's lane colour; icons say what kind of ref each is.
-function RefLabels(props: { readonly commit: GitGraphCommit; readonly color: number }) {
+function RefLabels(props: {
+  readonly commit: GitGraphCommit;
+  readonly color: number;
+  readonly onSelect: (hash: string) => void;
+}) {
   const gt = useGT();
   if (props.commit.refs.length === 0) return null;
   const color = laneColor(props.color);
@@ -621,6 +646,9 @@ function RefLabels(props: { readonly commit: GitGraphCommit; readonly color: num
               borderColor: `color-mix(in srgb, ${color} 55%, transparent)`,
               backgroundColor: `color-mix(in srgb, ${color} 15%, transparent)`,
             }}
+            onContextMenu={(event) =>
+              openContextMenu(event, props.commit, detached ? null : label, props.onSelect)
+            }
           />
         }
         label={<RefLabelCard label={label} color={color} />}
