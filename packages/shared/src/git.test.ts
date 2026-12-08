@@ -13,6 +13,8 @@ import {
   resolveAutoFeatureBranchName,
   sanitizeFeatureBranchName,
   WORKTREE_BRANCH_PREFIX,
+  worktreeFolderName,
+  isWorktreeFolderName,
 } from "./git.ts";
 
 describe("normalizeGitRemoteUrl", () => {
@@ -282,5 +284,30 @@ describe("formatGeneratedBranchName", () => {
         instructions: "",
       }),
     ).toBe("feat/add-search");
+  });
+});
+
+describe("worktreeFolderName", () => {
+  it("names the folder from the prompt's opening words", () => {
+    expect(worktreeFolderName("Fix the seating export bug", "1a2b")).toBe(
+      "fix-the-seating-export-bug-1a2b",
+    );
+  });
+
+  it("cuts long prompts at a word and drops trailing filler", () => {
+    const name = worktreeFolderName(
+      "Add a setting for the worktree folder names in the settings page",
+      "1a2b",
+    );
+    expect(name).toBe("add-a-setting-1a2b");
+    expect(isWorktreeFolderName(name!)).toBe(true);
+  });
+
+  it("folds accents and strips punctuation and path characters", () => {
+    expect(worktreeFolderName("Café ../../etc/passwd!", "ab12")).toBe("cafe-etc-passwd-ab12");
+  });
+
+  it("returns null when the prompt has no words", () => {
+    expect(worktreeFolderName("  ?! 🙂 ", "1a2b")).toBeNull();
   });
 });

@@ -49,6 +49,7 @@ import {
   flattenTemporaryWorktreeBranchName,
   formatGeneratedBranchName,
   isTemporaryWorktreeBranch,
+  worktreeFolderName,
 } from "@t3tools/shared/git";
 
 import * as CheckpointStore from "../checkpointing/CheckpointStore.ts";
@@ -756,6 +757,11 @@ const make = Effect.gen(function* () {
       } else {
         branch = yield* launchBranch(input.workspaceStrategy, project.workspaceRoot);
       }
+      // Named from the first message so the folder says what the work is; the branch is renamed later.
+      const folderName =
+        generatedTemporaryBranch && initialMessage !== undefined && branch !== null
+          ? (worktreeFolderName(initialMessage.text, branch.slice(-4)) ?? undefined)
+          : undefined;
       let worktreePath =
         input.workspaceStrategy.type === "existing_worktree"
           ? input.workspaceStrategy.worktreePath
@@ -925,7 +931,7 @@ const make = Effect.gen(function* () {
                     baseRefName,
                     path: null,
                   },
-                  { progress },
+                  { progress, folderName },
                 )
                 .pipe(
                   Effect.catchIf(
@@ -947,6 +953,7 @@ const make = Effect.gen(function* () {
                 .create({
                   plan: taskPlan,
                   branch: branch!,
+                  folderName,
                   projectStart: { refName: startRef, baseRefName },
                   baseBranch: input.workspaceStrategy.baseRef,
                   startFromOrigin: input.workspaceStrategy.startFromOrigin === true,

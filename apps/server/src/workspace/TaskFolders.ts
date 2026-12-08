@@ -21,7 +21,11 @@ import {
   T3_PROJECT_FILE_NAME,
 } from "@t3tools/contracts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
-import { flattenTemporaryWorktreeBranchName, isTemporaryWorktreeBranch } from "@t3tools/shared/git";
+import {
+  flattenTemporaryWorktreeBranchName,
+  isTemporaryWorktreeBranch,
+  isWorktreeFolderName,
+} from "@t3tools/shared/git";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { windowsSystem32Path } from "@t3tools/shared/windowsSystem";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
@@ -137,6 +141,8 @@ export class TaskFolders extends Context.Service<
     readonly create: (input: {
       readonly plan: TaskFolderPlan;
       readonly branch: string;
+      /** Folder name in place of the branch-derived one. */
+      readonly folderName?: string | undefined;
       /** Where the project folder's branch starts; unused when it is not a repository. */
       readonly projectStart: { readonly refName: string; readonly baseRefName: string };
       /**
@@ -861,6 +867,7 @@ const make = Effect.gen(function* () {
   const allocateRoot = Effect.fn("TaskFolders.allocateRoot")(function* (
     taskPlan: TaskFolderPlan,
     branch: string,
+    folderName: string | undefined,
   ) {
     const parent = resolveWorktreesDirectory(
       (yield* settings.getSettings.pipe(Effect.orElseSucceed(() => ({ worktreesDirectory: "" }))))
@@ -876,21 +883,23 @@ const make = Effect.gen(function* () {
           "The worktree location must be an absolute folder on this machine, not a drive root. Change it in Settings → Worktrees.",
       });
     }
-    const hash = yield* digest.digest(
-      Digest.sha256,
-      new TextEncoder().encode(`${taskPlan.projectId}\0${taskPlan.anchor}\0${branch}`),
-    );
-    // UTF-8 bytes bound UTF-16 length too, leaving room for files on Windows.
-    let prefix = "";
-    for (const character of branch.replace(/\//g, "-")) {
-      if (Buffer.byteLength(prefix + character) > 23) break;
-      prefix += character;
-    }
-    const base = path.join(
-      parent,
-      path.basename(taskPlan.anchor) || "workspace",
-      `${prefix}-${Hex.encode(hash).slice(0, 16)}`,
-    );
+    const leaf =
+      folderName !== undefined && isWorktreeFolderName(folderName)
+        ? folderName
+        : yield* Effect.gen(function* () {
+            const hash = yield* digest.digest(
+              Digest.sha256,
+              new TextEncoder().encode(`${taskPlan.projectId}\0${taskPlan.anchor}\0${branch}`),
+            );
+            // UTF-8 bytes bound UTF-16 length too, leaving room for files on Windows.
+            let prefix = "";
+            for (const character of branch.replace(/\//g, "-")) {
+              if (Buffer.byteLength(prefix + character) > 23) break;
+              prefix += character;
+            }
+            return `${prefix}-${Hex.encode(hash).slice(0, 16)}`;
+          });
+    const base = path.join(parent, path.basename(taskPlan.anchor) || "workspace", leaf);
     const allocateFailed = fail("create", "Could not create the worktree folder");
     yield* fileSystem
       .makeDirectory(path.dirname(base), { recursive: true })
@@ -1182,7 +1191,7 @@ const make = Effect.gen(function* () {
       const branch = projectNames.some((existing) => collides(existing, requested))
         ? requested
         : yield* freeBranchName("create", requested, [...names, projectNames]);
-      const root = yield* allocateRoot(taskPlan, branch);
+      const root = yield* allocateRoot(taskPlan, branch, input.folderName);
       const empty: TaskFolder = {
         root,
         projectId: taskPlan.projectId,

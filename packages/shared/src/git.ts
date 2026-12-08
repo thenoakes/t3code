@@ -118,6 +118,65 @@ export function buildTemporaryWorktreeBranchName(
   return `${WORKTREE_BRANCH_PREFIX}/${token}`;
 }
 
+const FOLDER_WORDS_BUDGET = 28;
+const FOLDER_TRAILING_NOISE = new Set([
+  "a",
+  "an",
+  "and",
+  "as",
+  "at",
+  "be",
+  "but",
+  "by",
+  "for",
+  "from",
+  "if",
+  "in",
+  "into",
+  "is",
+  "it",
+  "of",
+  "on",
+  "or",
+  "that",
+  "the",
+  "their",
+  "this",
+  "to",
+  "via",
+  "when",
+  "with",
+]);
+const WORKTREE_FOLDER_NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/**
+ * A readable worktree folder name from a thread's first message: "Fix the seating export bug"
+ * with token "1a2b" gives "fix-the-seating-export-1a2b". Null when the prompt has no words.
+ */
+export function worktreeFolderName(prompt: string, token: string): string | null {
+  const words = foldLatinDiacritics(prompt)
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+  const kept: string[] = [];
+  let length = 0;
+  for (const word of words) {
+    if (kept.length > 0 && length + 1 + word.length > FOLDER_WORDS_BUDGET) break;
+    length += (kept.length > 0 ? 1 : 0) + word.length;
+    kept.push(word.slice(0, FOLDER_WORDS_BUDGET));
+  }
+  if (kept.length < words.length) {
+    while (kept.length > 1 && FOLDER_TRAILING_NOISE.has(kept.at(-1)!)) kept.pop();
+  }
+  const suffix = token.toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (kept.length === 0) return null;
+  return suffix ? `${kept.join("-")}-${suffix}` : kept.join("-");
+}
+
+export function isWorktreeFolderName(name: string): boolean {
+  return name.length <= 64 && WORKTREE_FOLDER_NAME_PATTERN.test(name);
+}
+
 /** Flatten temporary t3/<hex> refs because an existing t3 branch blocks nested refs. */
 export function flattenTemporaryWorktreeBranchName(refName: string): string {
   const normalized = refName.trim().toLowerCase();
