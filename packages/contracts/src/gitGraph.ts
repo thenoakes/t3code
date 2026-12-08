@@ -1,4 +1,4 @@
-// Fork: the Git graph panel's read-only history of a thread's checkout.
+// Fork: the Git graph panel's history of a thread's checkout, with fetch, push and search.
 import * as Schema from "effect/Schema";
 import { NonBlankString, NonNegativeInt } from "./baseSchemas.ts";
 
@@ -70,6 +70,60 @@ export const GitGraphCommitDetails = Schema.Struct({
   message: Schema.String,
 });
 export type GitGraphCommitDetails = typeof GitGraphCommitDetails.Type;
+
+export const GitGraphSearchInput = Schema.Struct({
+  cwd: NonBlankString,
+  scope: GitGraphScope,
+  query: NonBlankString.check(Schema.isMaxLength(200)),
+});
+export type GitGraphSearchInput = typeof GitGraphSearchInput.Type;
+
+export const GitGraphSearchResult = Schema.Struct({
+  /** Commits whose message contains the query, newest first in the graph's order. */
+  hashes: Schema.Array(Schema.String),
+  /** More commits match than were returned. */
+  truncated: Schema.Boolean,
+});
+export type GitGraphSearchResult = typeof GitGraphSearchResult.Type;
+
+export const GitGraphFetchInput = Schema.Struct({ cwd: NonBlankString });
+export type GitGraphFetchInput = typeof GitGraphFetchInput.Type;
+
+// Passed to git after `--` inside a refspec, so it cannot be an option or hold the `:` separator.
+const GitGraphBranchName = NonBlankString.check(Schema.isPattern(/^[^-:\s][^:\s]*$/));
+
+export const GitGraphPushPreviewInput = Schema.Struct({
+  cwd: NonBlankString,
+  branch: GitGraphBranchName,
+  /** A remote to push to; omitted picks the branch's upstream remote, then `origin`. */
+  remote: Schema.optionalKey(NonBlankString),
+});
+export type GitGraphPushPreviewInput = typeof GitGraphPushPreviewInput.Type;
+
+export const GitGraphPushPreview = Schema.Struct({
+  remotes: Schema.Array(Schema.String),
+  /** Null when the repository has no remotes. */
+  remote: Schema.NullOr(Schema.String),
+  remoteBranch: Schema.String,
+  /** The target is the branch's configured upstream. */
+  isUpstream: Schema.Boolean,
+  /** The remote-tracking branch exists locally, as of the last fetch. */
+  remoteExists: Schema.Boolean,
+  /** Commits the branch has that the remote-tracking branch does not. */
+  ahead: NonNegativeInt,
+  /** Commits the remote-tracking branch has that the branch does not; a plain push is rejected. */
+  behind: NonNegativeInt,
+});
+export type GitGraphPushPreview = typeof GitGraphPushPreview.Type;
+
+export const GitGraphPushInput = Schema.Struct({
+  cwd: NonBlankString,
+  branch: GitGraphBranchName,
+  remote: NonBlankString,
+  remoteBranch: GitGraphBranchName,
+  forceWithLease: Schema.Boolean,
+});
+export type GitGraphPushInput = typeof GitGraphPushInput.Type;
 
 export class GitGraphError extends Schema.TaggedError<GitGraphError>()("GitGraphError", {
   operation: Schema.String,

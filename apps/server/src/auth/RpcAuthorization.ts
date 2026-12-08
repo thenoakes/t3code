@@ -239,6 +239,8 @@ export const RPC_REQUIRED_SCOPES = {
   // Fork: the Git graph panel reads history as the Diff panel does.
   [WS_METHODS.gitGraphLog]: AuthFilesystemReadScope,
   [WS_METHODS.gitGraphCommitDetails]: AuthFilesystemReadScope,
+  [WS_METHODS.gitGraphSearch]: AuthFilesystemReadScope,
+  [WS_METHODS.gitGraphPushPreview]: AuthFilesystemReadScope,
   // Fork: the Server hub tab shows what dev servers run in a checkout, and starts and stops them as
   // a terminal would.
   [WS_METHODS.serverHubSubscribe]: AuthTerminalReadScope,

@@ -1,4 +1,4 @@
-// Fork: the Git graph panel's history queries.
+// Fork: the Git graph panel's history queries, fetch and push.
 import { WS_METHODS } from "@t3tools/contracts";
 import type { Atom } from "effect/reactivity";
 
@@ -24,6 +24,22 @@ export function createGitGraphEnvironmentAtoms<R, E>(
       tag: WS_METHODS.gitGraphCommitDetails,
       // A commit never changes.
       staleTimeMs: Number.POSITIVE_INFINITY,
+    }),
+    search: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:git-graph:search",
+      tag: WS_METHODS.gitGraphSearch,
+    }),
+    pushPreview: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:git-graph:push-preview",
+      tag: WS_METHODS.gitGraphPushPreview,
+    }),
+    fetch: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:git-graph:fetch",
+      tag: WS_METHODS.gitGraphFetch,
+    }),
+    push: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:git-graph:push",
+      tag: WS_METHODS.gitGraphPush,
     }),
   };
 }

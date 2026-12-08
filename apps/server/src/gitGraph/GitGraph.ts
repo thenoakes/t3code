@@ -1,4 +1,4 @@
-// Fork: the Git graph panel's read-only history of a thread's checkout.
+// Fork: the Git graph panel's history of a thread's checkout, with fetch, push and search.
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -10,9 +10,16 @@ import {
   type GitGraphCommit,
   type GitGraphCommitDetails,
   type GitGraphCommitDetailsInput,
+  type GitGraphFetchInput,
   type GitGraphLogInput,
   type GitGraphLogResult,
+  type GitGraphPushInput,
+  type GitGraphPushPreview,
+  type GitGraphPushPreviewInput,
   type GitGraphRef,
+  type GitGraphScope,
+  type GitGraphSearchInput,
+  type GitGraphSearchResult,
 } from "@t3tools/contracts";
 
 import * as ServerConfig from "../config.ts";
@@ -23,6 +30,24 @@ const LOG_FIELDS = ["%H", "%P", "%D", "%an", "%ae", "%aI", "%cn", "%ce", "%cI", 
 const DETAILS_FIELDS = ["%H", "%P", "%an", "%ae", "%aI", "%cn", "%ce", "%cI", "%B"] as const;
 const LOG_MAX_OUTPUT_BYTES = 4 * 1024 * 1024;
 const DETAILS_MAX_OUTPUT_BYTES = 1024 * 1024;
+const SMALL_OUTPUT_BYTES = 64 * 1024;
+const SEARCH_LIMIT = 1000;
+const FETCH_TIMEOUT_MS = 120_000;
+// Remote commands fail rather than wait on a credential prompt nobody can answer.
+const REMOTE_ENV = { GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never", LANGUAGE: "C" };
+
+// Tags are labels here, not tips that start lines of their own.
+const scopeRevisions = (scope: GitGraphScope) =>
+  scope === "all" ? ["--branches", "--remotes", "HEAD"] : ["HEAD"];
+
+/** Git's own explanation of a failed fetch or push, without its advice lines. */
+const remoteFailureDetail = (stderr: string, fallback: string) =>
+  stderr
+    .split(/\r?\n/)
+    .map((line) => line.trimEnd())
+    .filter((line) => line !== "" && !line.startsWith("hint:"))
+    .slice(-12)
+    .join("\n") || fallback;
 
 // Only branches, remotes, tags and HEAD label a commit; checkpoint refs and remote HEADs do not.
 const DECORATE_ARGS = [
@@ -160,6 +185,14 @@ export class GitGraph extends Context.Service<
     readonly commitDetails: (
       input: GitGraphCommitDetailsInput,
     ) => Effect.Effect<GitGraphCommitDetails, GitGraphError>;
+    readonly search: (
+      input: GitGraphSearchInput,
+    ) => Effect.Effect<GitGraphSearchResult, GitGraphError>;
+    readonly fetch: (input: GitGraphFetchInput) => Effect.Effect<void, GitGraphError>;
+    readonly pushPreview: (
+      input: GitGraphPushPreviewInput,
+    ) => Effect.Effect<GitGraphPushPreview, GitGraphError>;
+    readonly push: (input: GitGraphPushInput) => Effect.Effect<void, GitGraphError>;
   }
 >()("t3/gitGraph/GitGraph") {}
 
@@ -203,19 +236,56 @@ const make = Effect.gen(function* () {
       })
       .pipe(Effect.mapError((cause) => fail(operation, cwd, cause.detail)));
 
+  /** Fetches and pushes, which talk to a remote and, for a push, run the repository's hooks. */
+  const runRemote = (
+    operation: "fetch" | "push",
+    cwd: string,
+    args: ReadonlyArray<string>,
+    timeoutMs: number | null,
+  ) =>
+    git
+      .execute({
+        operation: `GitGraph.${operation}`,
+        cwd,
+        args,
+        allowNonZeroExit: true,
+        maxOutputBytes: SMALL_OUTPUT_BYTES,
+        timeoutMs,
+        env: REMOTE_ENV,
+        ...(operation === "push" ? { pushes: true } : {}),
+      })
+      .pipe(
+        Effect.mapError((cause) => fail(operation, cwd, cause.detail)),
+        Effect.flatMap((result) =>
+          result.exitCode === 0
+            ? Effect.void
+            : Effect.fail(
+                fail(
+                  operation,
+                  cwd,
+                  remoteFailureDetail(result.stderr, `git ${operation} failed.`),
+                ),
+              ),
+        ),
+      );
+
+  /** False for a repository with no commits yet; fails when the folder is not a repository. */
+  const hasHead = (operation: string, cwd: string) =>
+    run(operation, cwd, ["rev-parse", "--verify", "--quiet", "HEAD^{commit}"], 4096).pipe(
+      Effect.flatMap((head) =>
+        head.exitCode === 0
+          ? Effect.succeed(true)
+          : head.exitCode === 1
+            ? Effect.succeed(false)
+            : Effect.fail(fail(operation, cwd, head.stderr.trim() || "Not a Git repository.")),
+      ),
+    );
+
+  const stdoutLines = (stdout: string) => stdout.split("\n").filter((line) => line.trim() !== "");
+
   const log: GitGraph["Service"]["log"] = Effect.fn("GitGraph.log")(function* (input) {
     yield* assertKnownWorkspace("log", input.cwd);
-    const head = yield* run(
-      "log",
-      input.cwd,
-      ["rev-parse", "--verify", "--quiet", "HEAD^{commit}"],
-      4096,
-    );
-    if (head.exitCode !== 0) {
-      // Exit 1 is a repository with no commits yet; anything else is not a repository.
-      if (head.exitCode === 1) return { commits: [], hasMore: false };
-      return yield* fail("log", input.cwd, head.stderr.trim() || "Not a Git repository.");
-    }
+    if (!(yield* hasHead("log", input.cwd))) return { commits: [], hasMore: false };
     const logArgs = [
       "log",
       "--topo-order",
@@ -227,9 +297,7 @@ const make = Effect.gen(function* () {
       `--format=${LOG_FIELDS.join("%x00")}`,
       `--skip=${input.skip}`,
       `--max-count=${input.limit + 1}`,
-      // Tags are labels here, not tips that start lines of their own.
-      ...(input.scope === "all" ? ["--branches", "--remotes"] : []),
-      "HEAD",
+      ...scopeRevisions(input.scope),
       "--",
     ];
     // The current checkout's branch is the `head` ref, so a branch's worktree is always another one.
@@ -292,7 +360,135 @@ const make = Effect.gen(function* () {
     },
   );
 
-  return GitGraph.of({ log, commitDetails });
+  const search: GitGraph["Service"]["search"] = Effect.fn("GitGraph.search")(function* (input) {
+    yield* assertKnownWorkspace("search", input.cwd);
+    if (!(yield* hasHead("search", input.cwd))) return { hashes: [], truncated: false };
+    const result = yield* run(
+      "search",
+      input.cwd,
+      [
+        "log",
+        "--topo-order",
+        "--no-color",
+        "--format=%H",
+        "--regexp-ignore-case",
+        "--fixed-strings",
+        `--grep=${input.query}`,
+        `--max-count=${SEARCH_LIMIT + 1}`,
+        ...scopeRevisions(input.scope),
+        "--",
+      ],
+      DETAILS_MAX_OUTPUT_BYTES,
+    );
+    if (result.exitCode !== 0) {
+      return yield* fail("search", input.cwd, result.stderr.trim() || "git log failed.");
+    }
+    const hashes = stdoutLines(result.stdout);
+    return { hashes: hashes.slice(0, SEARCH_LIMIT), truncated: hashes.length > SEARCH_LIMIT };
+  });
+
+  const fetch: GitGraph["Service"]["fetch"] = Effect.fn("GitGraph.fetch")(function* (input) {
+    yield* assertKnownWorkspace("fetch", input.cwd);
+    yield* runRemote(
+      "fetch",
+      input.cwd,
+      ["fetch", "--all", "--prune", "--quiet"],
+      FETCH_TIMEOUT_MS,
+    );
+  });
+
+  /** The branch's upstream remote and branch, or null; fails when the branch does not exist. */
+  const readUpstream = Effect.fn("GitGraph.readUpstream")(function* (
+    operation: string,
+    cwd: string,
+    branch: string,
+  ) {
+    const result = yield* run(
+      operation,
+      cwd,
+      [
+        "for-each-ref",
+        "--format=%(refname)%00%(upstream:remotename)%00%(upstream:remoteref)",
+        `refs/heads/${branch}`,
+      ],
+      SMALL_OUTPUT_BYTES,
+    );
+    const line = stdoutLines(result.stdout).find((entry) =>
+      entry.startsWith(`refs/heads/${branch}\0`),
+    );
+    if (result.exitCode !== 0 || line === undefined) {
+      return yield* fail(operation, cwd, `There is no local branch named ${branch}.`);
+    }
+    const [, remote = "", remoteRef = ""] = line.split("\0");
+    return remote !== "" && remoteRef.startsWith("refs/heads/")
+      ? { remote, branch: remoteRef.slice("refs/heads/".length) }
+      : null;
+  });
+
+  const pushPreview: GitGraph["Service"]["pushPreview"] = Effect.fn("GitGraph.pushPreview")(
+    function* (input) {
+      yield* assertKnownWorkspace("pushPreview", input.cwd);
+      const [remotesResult, upstream] = yield* Effect.all(
+        [
+          run("pushPreview", input.cwd, ["remote"], SMALL_OUTPUT_BYTES),
+          readUpstream("pushPreview", input.cwd, input.branch),
+        ],
+        { concurrency: "unbounded" },
+      );
+      const remotes = stdoutLines(remotesResult.stdout);
+      if (input.remote !== undefined && !remotes.includes(input.remote)) {
+        return yield* fail("pushPreview", input.cwd, `There is no remote named ${input.remote}.`);
+      }
+      const remote =
+        input.remote ??
+        upstream?.remote ??
+        (remotes.includes("origin") ? "origin" : (remotes[0] ?? null));
+      const isUpstream = upstream !== null && remote === upstream.remote;
+      const remoteBranch = isUpstream ? upstream.branch : input.branch;
+      const empty = { remotes, remote, remoteBranch, isUpstream, remoteExists: false };
+      if (remote === null) return { ...empty, ahead: 0, behind: 0 };
+      const counts = yield* run(
+        "pushPreview",
+        input.cwd,
+        [
+          "rev-list",
+          "--left-right",
+          "--count",
+          `refs/heads/${input.branch}...refs/remotes/${remote}/${remoteBranch}`,
+          "--",
+        ],
+        SMALL_OUTPUT_BYTES,
+      );
+      const [ahead, behind] = counts.stdout.trim().split(/\s+/).map(Number);
+      // A missing remote-tracking branch fails the range: the branch is new on that remote.
+      if (counts.exitCode !== 0 || !Number.isInteger(ahead) || !Number.isInteger(behind)) {
+        return { ...empty, ahead: 0, behind: 0 };
+      }
+      return { ...empty, remoteExists: true, ahead: ahead!, behind: behind! };
+    },
+  );
+
+  const push: GitGraph["Service"]["push"] = Effect.fn("GitGraph.push")(function* (input) {
+    yield* assertKnownWorkspace("push", input.cwd);
+    const upstream = yield* readUpstream("push", input.cwd, input.branch);
+    yield* runRemote(
+      "push",
+      input.cwd,
+      [
+        "push",
+        // Without a value the lease is the remote-tracking branch, as of the last fetch.
+        ...(input.forceWithLease ? ["--force-with-lease"] : []),
+        ...(upstream === null ? ["--set-upstream"] : []),
+        "--",
+        input.remote,
+        `refs/heads/${input.branch}:refs/heads/${input.remoteBranch}`,
+      ],
+      // Push hooks such as test runs may take as long as they need.
+      null,
+    );
+  });
+
+  return GitGraph.of({ log, commitDetails, search, fetch, pushPreview, push });
 });
 
 export const layer = Layer.effect(GitGraph, make);

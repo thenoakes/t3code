@@ -103,4 +103,55 @@ it.layer(NodeServices.layer)("GitGraph", (it) => {
       }).pipe(Effect.provide(layer(repo)));
     }),
   );
+
+  it.effect("searches messages, fetches and pushes with a lease", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const repo = yield* fs.makeTempDirectoryScoped({ prefix: "t3-git-graph-" });
+      const remote = yield* fs.makeTempDirectoryScoped({ prefix: "t3-git-graph-remote-" });
+
+      yield* Effect.gen(function* () {
+        const graph = yield* GitGraph.GitGraph;
+        yield* git(remote, "init", "-q", "--bare");
+        yield* git(repo, "init", "-q", "-b", "main");
+        yield* git(repo, "remote", "add", "origin", remote);
+        yield* git(repo, "commit", "-q", "--allow-empty", "-m", "first", "-m", "Fixes PROJ-12");
+        yield* git(repo, "commit", "-q", "--allow-empty", "-m", "second (#34)");
+
+        const found = yield* graph.search({ cwd: repo, scope: "current", query: "proj-12" });
+        assert.deepStrictEqual(found.hashes, [yield* git(repo, "rev-parse", "HEAD~1")]);
+
+        const fresh = yield* graph.pushPreview({ cwd: repo, branch: "main" });
+        assert.deepInclude(fresh, { remote: "origin", remoteBranch: "main", remoteExists: false });
+        yield* graph.push({
+          cwd: repo,
+          branch: "main",
+          remote: "origin",
+          remoteBranch: "main",
+          forceWithLease: false,
+        });
+        assert.deepInclude(yield* graph.pushPreview({ cwd: repo, branch: "main" }), {
+          isUpstream: true,
+          remoteExists: true,
+          ahead: 0,
+          behind: 0,
+        });
+
+        yield* git(repo, "commit", "-q", "--amend", "--allow-empty", "-m", "rewritten");
+        yield* graph.fetch({ cwd: repo });
+        assert.deepInclude(yield* graph.pushPreview({ cwd: repo, branch: "main" }), {
+          ahead: 1,
+          behind: 1,
+        });
+        const push = { cwd: repo, branch: "main", remote: "origin", remoteBranch: "main" };
+        const rejected = yield* graph.push({ ...push, forceWithLease: false }).pipe(Effect.flip);
+        assert.include(rejected.detail, "rejected");
+        yield* graph.push({ ...push, forceWithLease: true });
+        assert.strictEqual(
+          yield* git(repo, "ls-remote", "origin", "refs/heads/main"),
+          `${yield* git(repo, "rev-parse", "main")}\trefs/heads/main`,
+        );
+      }).pipe(Effect.provide(layer(repo)));
+    }),
+  );
 });

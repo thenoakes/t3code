@@ -4331,6 +4331,10 @@ export const layerWsRpc = (
         // Fork: the Git graph panel.
         [WS_METHODS.gitGraphLog]: (input) => gitGraph.log(input),
         [WS_METHODS.gitGraphCommitDetails]: (input) => gitGraph.commitDetails(input),
+        [WS_METHODS.gitGraphSearch]: (input) => gitGraph.search(input),
+        [WS_METHODS.gitGraphFetch]: (input) => gitGraph.fetch(input),
+        [WS_METHODS.gitGraphPushPreview]: (input) => gitGraph.pushPreview(input),
+        [WS_METHODS.gitGraphPush]: (input) => gitGraph.push(input),
         // Fork: the Server hub tab.
         [WS_METHODS.serverHubSubscribe]: (_input) => serverHub.states,
         [WS_METHODS.serverHubRefresh]: (_input) => serverHub.refresh,

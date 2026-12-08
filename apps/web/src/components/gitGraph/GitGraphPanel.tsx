@@ -1,4 +1,4 @@
-// Fork: a read-only Git history graph of the thread's checkout, as a right-panel tab.
+// Fork: a Git history graph of the thread's checkout, as a right-panel tab.
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { normalizeProjectPathForComparison } from "@t3tools/shared/path";
@@ -17,16 +17,20 @@ import {
   CheckIcon,
   ChevronDownIcon,
   ChevronRightIcon,
+  ChevronUpIcon,
+  CloudDownloadIcon,
   CloudIcon,
   CopyIcon,
   FolderGit2Icon,
   LaptopIcon,
+  SearchIcon,
   TagIcon,
   XIcon,
 } from "lucide-react";
 import {
   Fragment,
   memo,
+  useEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -55,7 +59,9 @@ import { formatWorktreePathForDisplay } from "~/worktreeCleanup";
 
 import { DiffStatLabel } from "../chat/DiffStatLabel";
 import { Button } from "../ui/button";
+import { toastManager } from "../ui/toast";
 import { GitGraphCommitDiff } from "./GitGraphCommitDiff";
+import { gitGraphFailureDetail, GitGraphPushDialog } from "./GitGraphPushDialog";
 import { showGitGraphContextMenu } from "./gitGraphContextMenu";
 import { RefreshIcon } from "../ui/refresh-icon";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -85,6 +91,10 @@ import {
 } from "./gitGraphViewStore";
 
 const PAGE_SIZE = 300;
+// How far back stepping to a search hit loads history before giving up.
+const SEARCH_MAX_PAGES = 40;
+const SEARCH_DEBOUNCE_MS = 250;
+const NO_HITS: ReadonlyArray<string> = [];
 const ROW_HEIGHT = 24;
 const LANE_WIDTH = 12;
 const MID = ROW_HEIGHT / 2;
@@ -215,9 +225,27 @@ export function GitGraphPanel(props: {
     messages,
   );
   const loadPage = useAtomCommand(gitGraphEnvironment.logPage, { reportFailure: false });
+  const runFetch = useAtomCommand(gitGraphEnvironment.fetch, { reportFailure: false });
   const [loadingMore, setLoadingMore] = useState(false);
+  const [fetching, setFetching] = useState(false);
+  const [revealing, setRevealing] = useState(false);
+  const [pushBranch, setPushBranch] = useState<string | null>(null);
   const listRef = useRef<LegendListRef | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  // A search hit whose row should scroll into view once its page has rendered.
+  const pendingScrollRef = useRef<string | null>(null);
+  const search = useEnvironmentQuery(
+    view.searchQuery.trim() === ""
+      ? null
+      : gitGraphEnvironment.search({
+          environmentId,
+          input: { cwd, scope: view.scope, query: view.searchQuery.trim() },
+        }),
+    messages,
+  );
+  const hits = search.data?.hashes ?? NO_HITS;
+  const hitSet = new Set(hits);
 
   const pages = firstPage.data ? joinPages(firstPage.data, view.laterPages) : [];
   const graph = layoutVisible(pages, view.collapsedMerges);
@@ -230,6 +258,18 @@ export function GitGraphPanel(props: {
   const refresh = () => {
     updateView({ laterPages: [] });
     firstPage.refresh();
+    search.refresh();
+  };
+  const fetchRemotes = async () => {
+    if (fetching) return;
+    setFetching(true);
+    const result = await runFetch({ environmentId, input: { cwd } });
+    setFetching(false);
+    if (result._tag === "Success") return refresh();
+    const detail = gitGraphFailureDetail(result, messages);
+    if (detail !== null) {
+      toastManager.add({ type: "error", title: gt`Could not fetch`, description: detail });
+    }
   };
   const setScope = (scope: GitGraphScope) => {
     if (scope === view.scope) return;
@@ -262,6 +302,65 @@ export function GitGraphPanel(props: {
     const index = hash === null ? -1 : hashes.indexOf(hash);
     if (index >= 0) void listRef.current?.scrollIndexIntoView({ index, animated: false });
   };
+  // Selects a search hit, loading history until it is there and unfolding merges that hide it.
+  const reveal = async (hash: string) => {
+    if (hashes.includes(hash)) return select(hash);
+    if (revealing) return;
+    const loaded = [...pages];
+    const loadedHashes = new Set(loaded.flatMap((page) => page.commits.map((c) => c.hash)));
+    setRevealing(true);
+    while (!loadedHashes.has(hash) && loaded.length < SEARCH_MAX_PAGES) {
+      const last = loaded.at(-1);
+      if (!last?.hasMore) break;
+      const skip =
+        loaded.reduce((sum, page, index) => sum + page.commits.length - (index > 0 ? 1 : 0), 0) - 1;
+      const result = await loadPage({
+        environmentId,
+        input: { cwd, scope: view.scope, skip, limit: PAGE_SIZE },
+      });
+      if (result._tag !== "Success") break;
+      if (!continuesFrom(last, result.value)) {
+        setRevealing(false);
+        return refresh();
+      }
+      loaded.push(result.value);
+      for (const commit of result.value.commits) loadedHashes.add(commit.hash);
+    }
+    setRevealing(false);
+    if (!loadedHashes.has(hash)) {
+      toastManager.add({ type: "info", title: gt`That commit is too far back to show` });
+      return;
+    }
+    const hidden = !layoutVisible(loaded, view.collapsedMerges).commits.some(
+      (commit) => commit.hash === hash,
+    );
+    pendingScrollRef.current = hash;
+    updateView({
+      laterPages: loaded.slice(1),
+      selectedHash: hash,
+      compareHash: null,
+      ...(hidden ? { collapsedMerges: [] } : {}),
+    });
+  };
+  const stepHit = (direction: 1 | -1) => {
+    if (hits.length === 0) return;
+    const current = view.selectedHash === null ? -1 : hits.indexOf(view.selectedHash);
+    const next =
+      current < 0
+        ? direction === 1
+          ? 0
+          : hits.length - 1
+        : (current + direction + hits.length) % hits.length;
+    void reveal(hits[next]!);
+  };
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the virtual list to a revealed hit once its row exists
+  useEffect(() => {
+    const hash = pendingScrollRef.current;
+    const index = hash === null ? -1 : hashes.indexOf(hash);
+    if (index < 0) return;
+    pendingScrollRef.current = null;
+    void listRef.current?.scrollIndexIntoView({ index, animated: false });
+  });
   const compare = (hash: string) => {
     if (view.selectedHash === null || view.selectedHash === hash) return select(hash);
     updateView({ compareHash: view.compareHash === hash ? null : hash });
@@ -288,7 +387,11 @@ export function GitGraphPanel(props: {
     useRightPanelStore.getState().open(threadRef, "diff");
   };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    if (event.key === "f" && (event.metaKey || event.ctrlKey)) {
+      event.preventDefault();
+      searchInputRef.current?.focus();
+      searchInputRef.current?.select();
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       select(stepSelection(hashes, view.selectedHash, event.key === "ArrowDown" ? 1 : -1));
     } else if ((event.key === "ArrowLeft" || event.key === "ArrowRight") && view.selectedHash) {
@@ -336,20 +439,49 @@ export function GitGraphPanel(props: {
             <T>All</T>
           </Toggle>
         </ToggleGroup>
-        <SharedTooltipTrigger
-          render={
-            <Button
-              type="button"
-              size="icon-sm"
-              variant="ghost"
-              aria-label={gt`Refresh history`}
-              onClick={refresh}
-            />
-          }
-          label={gt`Refresh history`}
-        >
-          <RefreshIcon size="sm" refreshing={firstPage.isPending} />
-        </SharedTooltipTrigger>
+        <GitGraphSearchBox
+          key={viewKey}
+          inputRef={searchInputRef}
+          query={view.searchQuery}
+          hitCount={hits.length}
+          truncated={search.data?.truncated === true}
+          current={view.selectedHash === null ? -1 : hits.indexOf(view.selectedHash)}
+          pending={search.isPending || revealing}
+          error={search.error}
+          onQueryChange={(searchQuery) => updateView({ searchQuery })}
+          onStep={stepHit}
+        />
+        <div className="flex shrink-0 items-center">
+          <SharedTooltipTrigger
+            render={
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="ghost"
+                aria-label={gt`Fetch all remotes`}
+                disabled={fetching}
+                onClick={() => void fetchRemotes()}
+              />
+            }
+            label={gt`Fetch all remotes`}
+          >
+            {fetching ? <Spinner size="sm" tone="muted" /> : <CloudDownloadIcon />}
+          </SharedTooltipTrigger>
+          <SharedTooltipTrigger
+            render={
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="ghost"
+                aria-label={gt`Refresh history`}
+                onClick={refresh}
+              />
+            }
+            label={gt`Refresh history`}
+          >
+            <RefreshIcon size="sm" refreshing={firstPage.isPending} />
+          </SharedTooltipTrigger>
+        </div>
       </div>
       <div
         role="listbox"
@@ -374,7 +506,7 @@ export function GitGraphPanel(props: {
             data={items}
             keyExtractor={(item) => item.commit.hash}
             // Rows re-render when any of what they show besides their own item changes.
-            extraData={`${view.selectedHash}|${view.compareHash}|${view.collapsedMerges.join()}|${graphWidth}|${nowMs}|${timestampFormat}|${environmentId}`}
+            extraData={`${view.selectedHash}|${view.compareHash}|${view.collapsedMerges.join()}|${graphWidth}|${nowMs}|${timestampFormat}|${environmentId}|${search.dataUpdatedAt}`}
             estimatedItemSize={ROW_HEIGHT}
             getFixedItemSize={() => ROW_HEIGHT}
             drawDistance={ROW_HEIGHT * 20}
@@ -404,9 +536,11 @@ export function GitGraphPanel(props: {
                       : null
                 }
                 onToggleMerge={toggleMerge}
+                highlight={hitSet.has(item.commit.hash) ? view.searchQuery.trim() : null}
                 onSelect={select}
                 onCompare={compare}
                 onOpen={openDiff}
+                onPush={setPushBranch}
               />
             )}
             ListFooterComponent={
@@ -443,8 +577,156 @@ export function GitGraphPanel(props: {
           />
         </DetailsPane>
       ) : null}
+      {pushBranch === null ? null : (
+        <GitGraphPushDialog
+          environmentId={environmentId}
+          cwd={cwd}
+          branch={pushBranch}
+          onClose={() => setPushBranch(null)}
+          onPushed={(target) => {
+            setPushBranch(null);
+            toastManager.add({
+              type: "success",
+              title: gt`Pushed ${{ branch: pushBranch }} to ${{ target }}`,
+            });
+            refresh();
+          }}
+        />
+      )}
     </div>
   );
+}
+
+/** Finds commits by message; Enter and Shift+Enter step through them in the graph. */
+function GitGraphSearchBox(props: {
+  readonly inputRef: RefObject<HTMLInputElement | null>;
+  readonly query: string;
+  readonly hitCount: number;
+  readonly truncated: boolean;
+  /** The selected commit's place among the hits, or -1. */
+  readonly current: number;
+  readonly pending: boolean;
+  readonly error: string | null;
+  readonly onQueryChange: (query: string) => void;
+  readonly onStep: (direction: 1 | -1) => void;
+}) {
+  const gt = useGT();
+  const [text, setText] = useState(props.query);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const commit = (value: string) => {
+    clearTimeout(timerRef.current);
+    props.onQueryChange(value);
+  };
+  const searching = text.trim() !== "";
+  const pending = props.pending || text.trim() !== props.query.trim();
+  const count = props.truncated ? `${props.hitCount}+` : String(props.hitCount);
+  return (
+    <div className="flex h-7 min-w-0 max-w-64 flex-1 items-center gap-1 rounded-md border border-input bg-background ps-2 pe-0.5 text-xs focus-within:border-ring">
+      <SearchIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+      <input
+        ref={props.inputRef}
+        type="search"
+        value={text}
+        placeholder={gt`Search messages`}
+        aria-label={gt`Search commit messages`}
+        className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
+        onChange={(event) => {
+          const value = event.target.value;
+          setText(value);
+          clearTimeout(timerRef.current);
+          timerRef.current = setTimeout(() => props.onQueryChange(value), SEARCH_DEBOUNCE_MS);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            // A changed query searches first; the next Enter steps through its hits.
+            if (text === props.query) props.onStep(event.shiftKey ? -1 : 1);
+            else commit(text);
+          } else if (event.key === "Escape" && searching) {
+            event.preventDefault();
+            event.stopPropagation();
+            setText("");
+            commit("");
+          }
+        }}
+      />
+      {searching ? (
+        <>
+          {props.error && !pending ? (
+            <SharedTooltipTrigger
+              render={<span className="shrink-0 text-destructive-foreground" />}
+              label={props.error}
+            >
+              {gt`Error`}
+            </SharedTooltipTrigger>
+          ) : (
+            <span className="shrink-0 text-muted-foreground tabular-nums">
+              {pending ? (
+                <Spinner size="xs" tone="muted" />
+              ) : props.current >= 0 ? (
+                `${props.current + 1}/${count}`
+              ) : (
+                count
+              )}
+            </span>
+          )}
+          <Button
+            type="button"
+            size="icon-micro"
+            variant="ghost"
+            aria-label={gt`Previous match`}
+            disabled={props.hitCount === 0}
+            onClick={() => props.onStep(-1)}
+          >
+            <ChevronUpIcon />
+          </Button>
+          <Button
+            type="button"
+            size="icon-micro"
+            variant="ghost"
+            aria-label={gt`Next match`}
+            disabled={props.hitCount === 0}
+            onClick={() => props.onStep(1)}
+          >
+            <ChevronDownIcon />
+          </Button>
+          <Button
+            type="button"
+            size="icon-micro"
+            variant="ghost"
+            aria-label={gt`Clear search`}
+            onClick={() => {
+              setText("");
+              commit("");
+            }}
+          >
+            <XIcon />
+          </Button>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+/** The subject with each case-insensitive occurrence of `query` marked. */
+function HighlightedSubject(props: { readonly subject: string; readonly query: string | null }) {
+  const { subject, query } = props;
+  if (!query) return <span className="truncate">{subject}</span>;
+  const lower = subject.toLowerCase();
+  const needle = query.toLowerCase();
+  const parts: ReactNode[] = [];
+  let from = 0;
+  for (let at = lower.indexOf(needle); at >= 0; at = lower.indexOf(needle, from)) {
+    if (at > from) parts.push(subject.slice(from, at));
+    parts.push(
+      <mark key={at} className="rounded-xs bg-warning/40 text-foreground">
+        {subject.slice(at, at + needle.length)}
+      </mark>,
+    );
+    from = at + needle.length;
+  }
+  parts.push(subject.slice(from));
+  return <span className="truncate">{parts}</span>;
 }
 
 const GitGraphRow = memo(function GitGraphRow(props: {
@@ -456,10 +738,13 @@ const GitGraphRow = memo(function GitGraphRow(props: {
   readonly nowMs: number;
   readonly timestampFormat: TimestampFormat;
   readonly mergeState: "expanded" | "collapsed" | null;
+  /** The search query when this commit is a hit. */
+  readonly highlight: string | null;
   readonly onToggleMerge: (hash: string) => void;
   readonly onSelect: (hash: string) => void;
   readonly onCompare: (hash: string) => void;
   readonly onOpen: (hash: string) => void;
+  readonly onPush: (branch: string) => void;
 }) {
   const { commit, row, selected } = props;
   const gt = useGT();
@@ -470,14 +755,18 @@ const GitGraphRow = memo(function GitGraphRow(props: {
       aria-selected={selected}
       className={cn(
         "group/row flex cursor-default items-center gap-2 ps-1.5 pe-2 text-xs",
-        selected ? "bg-accent text-accent-foreground" : "hover:bg-accent/50",
+        selected
+          ? "bg-accent text-accent-foreground"
+          : props.highlight !== null
+            ? "bg-warning/10 hover:bg-warning/20"
+            : "hover:bg-accent/50",
       )}
       style={{ height: ROW_HEIGHT }}
       onClick={(event) =>
         event.metaKey || event.ctrlKey ? props.onCompare(commit.hash) : props.onSelect(commit.hash)
       }
       onDoubleClick={() => props.onOpen(commit.hash)}
-      onContextMenu={(event) => openContextMenu(event, commit, null, props.onSelect)}
+      onContextMenu={(event) => openContextMenu(event, commit, null, props.onSelect, props.onPush)}
     >
       <GraphCell
         row={row}
@@ -512,8 +801,9 @@ const GitGraphRow = memo(function GitGraphRow(props: {
           commit={commit}
           color={row.color}
           onSelect={props.onSelect}
+          onPush={props.onPush}
         />
-        <span className="truncate">{commit.subject}</span>
+        <HighlightedSubject subject={commit.subject} query={props.highlight} />
       </span>
       <SharedTooltipTrigger
         render={<span className="w-12 shrink-0 text-right text-muted-foreground tabular-nums" />}
@@ -531,6 +821,7 @@ function openContextMenu(
   commit: GitGraphCommit,
   ref: RefLabel | null,
   onSelect: (hash: string) => void,
+  onPush: (branch: string) => void,
 ) {
   event.preventDefault();
   event.stopPropagation();
@@ -540,6 +831,7 @@ function openContextMenu(
     ref,
     position: { x: event.clientX, y: event.clientY },
     source: contextMenuSourceOf(event),
+    onPush,
   });
 }
 
@@ -686,6 +978,7 @@ function RefLabels(props: {
   readonly commit: GitGraphCommit;
   readonly color: number;
   readonly onSelect: (hash: string) => void;
+  readonly onPush: (branch: string) => void;
 }) {
   const gt = useGT();
   if (props.commit.refs.length === 0) return null;
@@ -704,7 +997,13 @@ function RefLabels(props: {
               backgroundColor: `color-mix(in srgb, ${color} 15%, transparent)`,
             }}
             onContextMenu={(event) =>
-              openContextMenu(event, props.commit, detached ? null : label, props.onSelect)
+              openContextMenu(
+                event,
+                props.commit,
+                detached ? null : label,
+                props.onSelect,
+                props.onPush,
+              )
             }
           />
         }

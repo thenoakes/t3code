@@ -17,7 +17,11 @@ const copyNameLabel = (labels: ReadonlyArray<RefLabel>) =>
 
 function gitGraphContextMenuItems(commit: GitGraphCommit, ref: RefLabel | null): ContextMenuItem[] {
   const sha: ContextMenuItem = { id: "sha", label: m(msg("Copy commit SHA")), icon: "copy" };
-  if (ref) return [{ id: `ref:${ref.name}`, label: copyNameLabel([ref]), icon: "copy" }, sha];
+  if (ref) {
+    const copy = [{ id: `ref:${ref.name}`, label: copyNameLabel([ref]), icon: "copy" }, sha];
+    if (ref.kind !== "head" && ref.kind !== "branch") return copy;
+    return [{ id: "push", label: m(msg("Push…")), icon: "cloud-upload" }, ...copy];
+  }
   // A detached HEAD label names no branch, so there is nothing to copy for it.
   const named = refLabels(commit.refs).filter((label) => label.name !== "HEAD");
   const only = named.length === 1 ? named[0] : undefined;
@@ -34,12 +38,16 @@ function gitGraphContextMenuItems(commit: GitGraphCommit, ref: RefLabel | null):
   ];
 }
 
-/** Copies a commit's SHA, or one of its branch or tag names; `ref` is the chip right-clicked. */
+/**
+ * Copies a commit's SHA, or one of its branch or tag names; `ref` is the chip right-clicked, and a
+ * local branch's chip also offers to push it.
+ */
 export async function showGitGraphContextMenu(input: {
   readonly commit: GitGraphCommit;
   readonly ref: RefLabel | null;
   readonly position: { readonly x: number; readonly y: number };
   readonly source: ContextMenuSource;
+  readonly onPush: (branch: string) => void;
 }): Promise<void> {
   const api = readLocalApi();
   if (!api) return;
@@ -54,6 +62,7 @@ export async function showGitGraphContextMenu(input: {
     return;
   }
   if (action === null) return;
+  if (action === "push" && input.ref) return input.onPush(input.ref.name);
   const isSha = action === "sha";
   if (!isSha && !action.startsWith("ref:")) return;
   try {

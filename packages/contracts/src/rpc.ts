@@ -195,8 +195,14 @@ import {
   GitGraphCommitDetails,
   GitGraphCommitDetailsInput,
   GitGraphError,
+  GitGraphFetchInput,
   GitGraphLogInput,
   GitGraphLogResult,
+  GitGraphPushInput,
+  GitGraphPushPreview,
+  GitGraphPushPreviewInput,
+  GitGraphSearchInput,
+  GitGraphSearchResult,
 } from "./gitGraph.ts";
 import {
   ReviewBranchCommitsInput,
@@ -625,6 +631,10 @@ export const WS_METHODS = {
   // Fork: the Git graph panel.
   gitGraphLog: "gitGraph.log",
   gitGraphCommitDetails: "gitGraph.commitDetails",
+  gitGraphSearch: "gitGraph.search",
+  gitGraphFetch: "gitGraph.fetch",
+  gitGraphPushPreview: "gitGraph.pushPreview",
+  gitGraphPush: "gitGraph.push",
   serverHubSubscribe: "serverHub.subscribe",
   serverHubRefresh: "serverHub.refresh",
   serverHubDefinitions: "serverHub.definitions",
@@ -2171,6 +2181,28 @@ const WsGitGraphCommitDetailsRpc = Rpc.make(WS_METHODS.gitGraphCommitDetails, {
   error: Schema.Union([GitGraphError, EnvironmentAuthorizationError]),
 });
 
+const WsGitGraphSearchRpc = Rpc.make(WS_METHODS.gitGraphSearch, {
+  payload: GitGraphSearchInput,
+  success: GitGraphSearchResult,
+  error: Schema.Union([GitGraphError, EnvironmentAuthorizationError]),
+});
+
+const WsGitGraphFetchRpc = Rpc.make(WS_METHODS.gitGraphFetch, {
+  payload: GitGraphFetchInput,
+  error: Schema.Union([GitGraphError, EnvironmentAuthorizationError]),
+});
+
+const WsGitGraphPushPreviewRpc = Rpc.make(WS_METHODS.gitGraphPushPreview, {
+  payload: GitGraphPushPreviewInput,
+  success: GitGraphPushPreview,
+  error: Schema.Union([GitGraphError, EnvironmentAuthorizationError]),
+});
+
+const WsGitGraphPushRpc = Rpc.make(WS_METHODS.gitGraphPush, {
+  payload: GitGraphPushInput,
+  error: Schema.Union([GitGraphError, EnvironmentAuthorizationError]),
+});
+
 // Fork: the Server hub optional feature.
 const ServerHubRpcError = Schema.Union([ServerHubError, EnvironmentAuthorizationError]);
 
@@ -3039,6 +3071,10 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerHubStopRpc,
   WsServerHubLogsRpc,
   WsGitGraphCommitDetailsRpc,
+  WsGitGraphSearchRpc,
+  WsGitGraphFetchRpc,
+  WsGitGraphPushPreviewRpc,
+  WsGitGraphPushRpc,
   WsTerminalOpenRpc,
   WsTerminalAttachRpc,
   WsTerminalObserveRpc,

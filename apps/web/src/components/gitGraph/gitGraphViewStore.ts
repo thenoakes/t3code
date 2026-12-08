@@ -11,6 +11,8 @@ export interface GitGraphView {
   readonly laterPages: ReadonlyArray<GitGraphLogResult>;
   /** Merges folded down to one row, hiding what they merged in. */
   readonly collapsedMerges: ReadonlyArray<string>;
+  /** Text searched for in commit messages; empty when not searching. */
+  readonly searchQuery: string;
 }
 
 export const DEFAULT_GIT_GRAPH_VIEW: GitGraphView = {
@@ -19,6 +21,7 @@ export const DEFAULT_GIT_GRAPH_VIEW: GitGraphView = {
   compareHash: null,
   laterPages: [],
   collapsedMerges: [],
+  searchQuery: "",
 };
 
 interface GitGraphViewStore {

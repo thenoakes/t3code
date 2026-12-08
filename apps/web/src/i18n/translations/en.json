@@ -23053,5 +23053,48 @@
   "c06b2fa2352e0207": "M",
   "1385dbf1d12edecf": "Medium",
   "8dd6a09ff50a2861": "L",
-  "7ce4f48092215ce1": "Floating preview size"
+  "7ce4f48092215ce1": "Floating preview size",
+  "145d14bcbe546b67": "Could not fetch",
+  "8e21468fed903388": "That commit is too far back to show",
+  "2ccf3184e783e0ed": "Fetch all remotes",
+  "c62e377991249945": ["Pushed ", ["branch"], " to ", ["target"]],
+  "e33d833421eaad1d": "Search messages",
+  "15a3d5fbd6e77c53": "Search commit messages",
+  "7396d44bd1e6a2d7": "Clear search",
+  "0a3be89d3384d9f9": "The push failed.",
+  "2376e26d78c43a96": ["Updates ", ["target"], "."],
+  "17edaa2c62f34428": ["Creates ", ["target"], "."],
+  "827fb9f28278ba83": [["target"], " does not exist yet, as of your last fetch."],
+  "a9ca6a52a8cc5487": ["Already up to date with ", ["target"], "."],
+  "ca60f3da39470a7d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " commit ahead of ", ["target"], "."],
+        "other": [["count"], " commits ahead of ", ["target"], "."]
+      }
+    ]
+  ],
+  "39fe7ed0d17076d0": [["ahead"], " ahead and ", ["behind"], " behind ", ["target"], "."],
+  "f571ed895426204d": "Force push",
+  "eb4b4bdfec9dbb03": "Push",
+  "75c2216c298a2d19": [
+    "Push",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    }
+  ],
+  "039c264ced837315": "This repository has no remotes to push to.",
+  "8483a29f54430a23": "Remote",
+  "e5c20b377ba85d3b": "The remote has commits this branch does not. A plain push will be rejected; force with lease replaces them.",
+  "b48cd0e3a8fd5349": "Force with lease",
+  "cb192e0953cae222": "Overwrites the remote branch, but only if it still matches your last fetch.",
+  "a812ef230c6c28ea": "Push…"
 }
