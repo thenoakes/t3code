@@ -13,7 +13,11 @@ export const PREVIEW_MINI_PLAYER_EDGE_GAP = 12;
 export const PREVIEW_MINI_PLAYER_CORNER_RADIUS = 12;
 // The mini-player shell straddles this webview at 47 and 49: above --z-sheet, under dialogs (50).
 export const PREVIEW_MINI_PLAYER_WEBVIEW_Z_INDEX = 48;
-const PREVIEW_MINI_PLAYER_DEFAULT_BOX = { width: 320, height: 320 } as const;
+export const PREVIEW_MINI_PLAYER_TITLE_BAR_HEIGHT = 36;
+/** Content boxes the size presets fit the source into; the first is the default size. */
+export const PREVIEW_MINI_PLAYER_PRESET_BOXES = { small: 320, medium: 480, large: 720 } as const;
+export type PreviewMiniPlayerPreset = keyof typeof PREVIEW_MINI_PLAYER_PRESET_BOXES;
+/** Content size; the frame adds the title bar's height. */
 export const PREVIEW_MINI_PLAYER_MIN_SIZE = { width: 240, height: 150 } as const;
 
 export interface PreviewMiniPlayerFrame extends PreviewMiniPlayerPosition, PreviewMiniPlayerSize {}
@@ -120,16 +124,21 @@ function fitPreviewMiniPlayerWidth(
   const width = Math.min(
     Math.max(desiredWidth, minimumWidth),
     Math.max(1, max.width),
-    Math.max(1, max.height * aspectRatio),
+    Math.max(1, (max.height - PREVIEW_MINI_PLAYER_TITLE_BAR_HEIGHT) * aspectRatio),
   );
-  return { width: Math.round(width), height: Math.round(width / aspectRatio) };
+  return {
+    width: Math.round(width),
+    height: Math.round(width / aspectRatio) + PREVIEW_MINI_PLAYER_TITLE_BAR_HEIGHT,
+  };
 }
 
-function defaultPreviewMiniPlayerWidth(source: PreviewMiniPlayerSize): number {
-  return Math.min(
-    PREVIEW_MINI_PLAYER_DEFAULT_BOX.width,
-    (PREVIEW_MINI_PLAYER_DEFAULT_BOX.height * source.width) / source.height,
-  );
+/** The width that fits the source inside a preset's square content box. */
+export function previewMiniPlayerPresetWidth(
+  source: PreviewMiniPlayerSize,
+  preset: PreviewMiniPlayerPreset,
+): number {
+  const box = PREVIEW_MINI_PLAYER_PRESET_BOXES[preset];
+  return Math.round(Math.min(box, (box * source.width) / source.height));
 }
 
 const clampToContainer = (
@@ -237,7 +246,7 @@ export function resolvePreviewMiniPlayerFrame(input: {
     obstacles = NO_PREVIEW_MINI_PLAYER_OBSTACLES,
   } = input;
   const size = fitPreviewMiniPlayerWidth(
-    width ?? defaultPreviewMiniPlayerWidth(source),
+    width ?? previewMiniPlayerPresetWidth(source, "small"),
     source,
     availableArea(
       container,
@@ -298,7 +307,8 @@ export function resizePreviewMiniPlayer(input: {
         : floor - ceiling - PREVIEW_MINI_PLAYER_EDGE_GAP * 2,
   };
   const desiredWidth = start.width + (east ? delta.x : west ? -delta.x : 0);
-  const desiredHeight = start.height + (south ? delta.y : north ? -delta.y : 0);
+  const desiredHeight =
+    start.height - PREVIEW_MINI_PLAYER_TITLE_BAR_HEIGHT + (south ? delta.y : north ? -delta.y : 0);
   const horizontal = east || west;
   const vertical = north || south;
   const aspectRatio = source.width / source.height;

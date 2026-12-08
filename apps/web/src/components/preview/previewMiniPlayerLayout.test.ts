@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   clampPreviewMiniPlayerPosition,
   PREVIEW_MINI_PLAYER_EDGE_GAP,
+  PREVIEW_MINI_PLAYER_TITLE_BAR_HEIGHT,
   type PreviewMiniPlayerObstacles,
   resizePreviewMiniPlayer,
   resolvePreviewMiniPlayerFrame,
@@ -11,6 +12,7 @@ import {
 const container = { width: 1_000, height: 700 };
 const source = { width: 1_600, height: 1_000 };
 const gap = PREVIEW_MINI_PLAYER_EDGE_GAP;
+const bar = PREVIEW_MINI_PLAYER_TITLE_BAR_HEIGHT;
 const composer = { left: 100, right: 900, height: 150 };
 const obstacles: PreviewMiniPlayerObstacles = { composer, detailsCard: null };
 const tallComposer: PreviewMiniPlayerObstacles = {
@@ -27,7 +29,7 @@ describe("resolvePreviewMiniPlayerFrame", () => {
         source: { width: 390, height: 844 },
         container,
       }),
-    ).toMatchObject({ width: 148, height: 320 });
+    ).toMatchObject({ width: 148, height: 320 + bar });
   });
 
   it("shrinks to the space above the composer without losing the stored width", () => {
@@ -38,12 +40,17 @@ describe("resolvePreviewMiniPlayerFrame", () => {
       container,
       obstacles: tallComposer,
     });
-    expect(frame).toEqual({ x: 100, y: PREVIEW_MINI_PLAYER_EDGE_GAP, width: 602, height: 376 });
+    expect(frame).toEqual({
+      x: 100,
+      y: PREVIEW_MINI_PLAYER_EDGE_GAP,
+      width: 544,
+      height: 340 + bar,
+    });
   });
 });
 
 describe("resizePreviewMiniPlayer", () => {
-  const start = { x: 300, y: 200, width: 320, height: 200 };
+  const start = { x: 300, y: 200, width: 320, height: 200 + bar };
 
   it("projects corner motion onto the aspect-ratio diagonal", () => {
     expect(
@@ -54,19 +61,19 @@ describe("resizePreviewMiniPlayer", () => {
         source,
         container,
       }),
-    ).toEqual({ x: 300, y: 200, width: 379, height: 237 });
+    ).toEqual({ x: 300, y: 200, width: 379, height: 237 + bar });
   });
 
   it("stops at the container edge in the drag direction", () => {
     expect(
       resizePreviewMiniPlayer({
-        start: { x: 600, y: 12, width: 320, height: 200 },
+        start: { x: 600, y: 12, width: 320, height: 200 + bar },
         direction: "east",
         delta: { x: 500, y: 0 },
         source,
         container,
       }),
-    ).toEqual({ x: 600, y: 12, width: 388, height: 243 });
+    ).toEqual({ x: 600, y: 12, width: 388, height: 243 + bar });
   });
 });
 
