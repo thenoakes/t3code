@@ -145,6 +145,13 @@ export const BROWSER_IMPORT_SOURCES: ReadonlyArray<BrowserImportSourceDefinition
     macSegments: ["Arc", "User Data"],
   }),
   chromiumSource({
+    id: "dia",
+    name: "Dia",
+    keychainService: "Dia Safe Storage",
+    keychainAccount: "Dia",
+    macSegments: ["Dia", "User Data"],
+  }),
+  chromiumSource({
     id: "helium",
     name: "Helium",
     keychainService: "Helium Storage Key",
