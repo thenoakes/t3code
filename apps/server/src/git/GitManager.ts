@@ -3168,6 +3168,7 @@ export const make = Effect.gen(function* () {
     emit: GitActionProgressEmitter,
     pushRemoteRef: { readonly remoteName: string; readonly upstreamRef: string } | undefined,
     expectedBranch: string | undefined,
+    draft: boolean,
   ) =>
     openPrFromBranch(
       cwd,
@@ -3175,7 +3176,7 @@ export const make = Effect.gen(function* () {
       emit,
       pushRemoteRef,
       undefined,
-      false,
+      draft,
       ({ provider, baseBranch, baseRef, headBranch }) =>
         Effect.gen(function* () {
           const terms = sourceControlDefinitions.get(provider.kind).changeRequest;
@@ -3505,10 +3506,14 @@ export const make = Effect.gen(function* () {
   const createPullRequest: GitManager["Service"]["createPullRequest"] = Effect.fn(
     "GitManager.createPullRequest",
   )(function* (request) {
-    const input =
+    const located =
       request.headBranch === undefined
         ? request
         : { ...request, cwd: yield* worktreeOfBranch(request.cwd, request.headBranch) };
+    const input =
+      located.draft !== undefined
+        ? located
+        : { ...located, draft: yield* openAsDraftByDefault(located) };
     const opening =
       input.private === true ? openPrivatePullRequest(input) : pushAndOpenPullRequest(input);
     const opened = yield* input.pushHooks === undefined
@@ -3547,6 +3552,29 @@ export const make = Effect.gen(function* () {
           ),
         ));
     return { ...result, labelsAdded };
+  });
+
+  const openAsDraftByDefault = (input: {
+    readonly cwd: string;
+    readonly threadId?: ThreadId | undefined;
+    readonly projectId?: ProjectId | undefined;
+  }) =>
+    projectSettingsFor(input).pipe(
+      Effect.map(({ settings }) => settings.pullRequestsOpenAsDraft),
+      Effect.orElseSucceed(() => false),
+    );
+
+  /** Drafts a new PR on a host that cannot open one as a draft. */
+  const draftIfNotNative = Effect.fn("GitManager.draftIfNotNative")(function* (
+    input: { readonly cwd: string; readonly projectId?: ProjectId | undefined },
+    draft: boolean,
+    opened: GitCreatePullRequestResult,
+  ) {
+    if (!draft || opened.status !== "created" || input.projectId === undefined) return;
+    if ((yield* sourceControlProvider(input.cwd)).createsDraftChangeRequests === true) return;
+    const failure = yield* draftOpened({ cwd: input.cwd, projectId: input.projectId }, opened);
+    if (failure !== undefined)
+      yield* Effect.logWarning("GitManager could not make the new PR a draft", { failure });
   });
 
   /**
@@ -4815,6 +4843,7 @@ export const make = Effect.gen(function* () {
               )
           : { status: "skipped_not_requested" as const };
 
+        const openAsDraft = wantsPr && (yield* openAsDraftByDefault(input));
         const pr = wantsPr
           ? yield* progress
               .emit({
@@ -4836,8 +4865,10 @@ export const make = Effect.gen(function* () {
                       : undefined,
                     // The push sent this branch, so the request must not follow a later checkout.
                     currentBranch ?? undefined,
+                    openAsDraft,
                   ),
                 ),
+                Effect.tap((opened) => draftIfNotNative(input, openAsDraft, opened)),
               )
           : { status: "skipped_not_requested" as const };
 

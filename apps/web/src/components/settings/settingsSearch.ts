@@ -1429,6 +1429,13 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("auto pull default branch current checkout fast forward upstream")],
   },
   {
+    id: "pull-requests-open-as-draft",
+    title: msg("Open pull requests as drafts"),
+    to: "/settings/source-control",
+    scope: "project-defaults",
+    searchTerms: [msg("pull request draft ready for review create open default")],
+  },
+  {
     id: "remove-agent-credits-on-merge",
     title: msg("Remove agent credits when merging"),
     to: "/settings/source-control",

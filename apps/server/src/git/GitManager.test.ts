@@ -3747,6 +3747,23 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       ).toEqual([true]);
       expect(newActions).toEqual([]);
 
+      // With drafts on by default, a request that does not say opens a draft.
+      const byDefault = yield* makeManager({
+        providerScenario: { prListSequence: [[], [open]] },
+        serverSettings: { pullRequestsOpenAsDraft: true },
+      });
+      yield* byDefault.manager.createPullRequest({
+        cwd: repoDir,
+        projectId: ProjectId.make("project-1"),
+        title: "Feature",
+        body: "Body",
+      });
+      expect(
+        byDefault.providerCalls.flatMap((call) =>
+          call.operation === "createChangeRequest" ? [call.draft] : [],
+        ),
+      ).toEqual([true]);
+
       // A host failure after the push says the branch was pushed, and a retry that none was needed.
       NodeFS.writeFileSync(NodePath.join(repoDir, "limited.txt"), "limited\n");
       yield* runGit(repoDir, ["add", "limited.txt"]);

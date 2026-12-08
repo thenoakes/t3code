@@ -110,6 +110,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
   const mixedWorkspace = useScopedSettingsMixed(["defaultThreadEnvMode"]);
   const mixedAutoPull = useScopedSettingsMixed(["defaultAutoPull"]);
   const mixedAgentCredits = useScopedSettingsMixed(["removeAgentCreditsOnMerge"]);
+  const mixedOpenAsDraft = useScopedSettingsMixed(["pullRequestsOpenAsDraft"]);
   const mixedMergeMethod = useScopedSettingsMixed(["pullRequestMergeMethod"]);
   const modelSource = useScopedSettingSource(["defaultModelSelection"]);
   const isProjectScope = scope.kind === "project" || scope.kind === "checkout";
@@ -465,6 +466,34 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
                 mixed={mixedAutoPull}
                 checked={mixedAutoPull ? false : settings.defaultAutoPull}
                 onCheckedChange={(enabled) => updateSettings({ defaultAutoPull: enabled })}
+              />
+            }
+          />
+          <SettingsRow
+            serverScoped
+            settingKeys={["pullRequestsOpenAsDraft"]}
+            mixed={mixedOpenAsDraft}
+            {...searchableSetting("pull-requests-open-as-draft")}
+            description={
+              isProjectScope
+                ? gt`Pull requests Nexus opens in this project, from the git actions or by an agent, start as drafts unless the agent asks otherwise.`
+                : gt`Pull requests Nexus opens, from the git actions or by an agent, start as drafts unless the agent asks otherwise. Projects can override it.`
+            }
+            resetAction={
+              settings.pullRequestsOpenAsDraft ? (
+                <SettingResetButton
+                  ariaLabel={gt`Reset open as draft to default`}
+                  tooltip={gt`Open pull requests as ready for review`}
+                  onClick={() => updateSettings({ pullRequestsOpenAsDraft: false })}
+                />
+              ) : null
+            }
+            control={
+              <Switch
+                aria-label={gt`Open pull requests as drafts`}
+                mixed={mixedOpenAsDraft}
+                checked={mixedOpenAsDraft ? false : settings.pullRequestsOpenAsDraft}
+                onCheckedChange={(enabled) => updateSettings({ pullRequestsOpenAsDraft: enabled })}
               />
             }
           />
