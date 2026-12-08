@@ -15,13 +15,20 @@ import {
   ChevronDownIcon,
   CopyIcon,
   CopyPlusIcon,
+  EllipsisIcon,
+  ExternalLinkIcon,
+  FolderGit2Icon,
+  KeyRoundIcon,
   PlayIcon,
+  PlusIcon,
   RotateCwIcon,
   ScrollTextIcon,
+  ServerIcon,
   SquareIcon,
+  TriangleAlertIcon,
   UserRoundCogIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 
 import { toastManager } from "../ui/toast";
 
@@ -36,7 +43,6 @@ import { serverEnvironment } from "~/state/server";
 import { serverHubEnvironment } from "~/state/serverHub";
 import { useAtomCommand } from "~/state/use-atom-command";
 
-import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
@@ -45,9 +51,46 @@ import { Spinner } from "../ui/spinner";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { ServerHubIdentityDialog } from "./ServerHubIdentityDialog";
 import { ServerHubStartDialog } from "./ServerHubStartDialog";
-import { hiddenRowCount, serverHubRows, worktreeName, type ServerHubRow } from "./serverHub.logic";
+import {
+  displayAddress,
+  hiddenRowCount,
+  serverHubRows,
+  serverHue,
+  serverMonogram,
+  startableDefinitions,
+  worktreeName,
+  type ServerHubRow,
+} from "./serverHub.logic";
 
 const LOG_LINES = 200;
+
+const ANSI_ESCAPES = /\u001b\[[0-9;]*[A-Za-z]/g;
+const stripAnsi = (text: string) => text.replace(ANSI_ESCAPES, "");
+
+type Tone = "ready" | "busy" | "failed" | "idle";
+
+const toneOf = (row: ServerHubRow): Tone =>
+  row.failed
+    ? "failed"
+    : row.inProgress
+      ? "busy"
+      : row.server.status === "ready"
+        ? "ready"
+        : "idle";
+
+const TONE_FILL: Record<Tone, string> = {
+  ready: "bg-success",
+  busy: "bg-warning",
+  failed: "bg-destructive",
+  idle: "bg-muted-foreground/40",
+};
+
+const TONE_PILL: Record<Tone, string> = {
+  ready: "bg-success/12 text-success-foreground",
+  busy: "bg-warning/14 text-warning-foreground",
+  failed: "bg-destructive/12 text-destructive-foreground",
+  idle: "bg-foreground/7 text-muted-foreground",
+};
 
 /** `*.localhost` hub URLs resolve only on the machine the hub runs on. */
 function useHubUrlsReachable(environmentId: EnvironmentId) {
@@ -134,6 +177,7 @@ function HubContent(props: {
   const [logsFor, setLogsFor] = useState<string | null>(null);
   const [options, setOptions] = useState(false);
   const [identityUrl, setIdentityUrl] = useState<string | null>(null);
+  const [launching, setLaunching] = useState<ReadonlySet<string>>(new Set());
   const messageType = useAtomValue(serverEnvironment.configValueAtom(environmentId))?.settings
     .serverHubIdentityMessageType;
   const canOperate = useEnvironmentScope(environmentId, AuthTerminalOperateScope);
@@ -147,9 +191,19 @@ function HubContent(props: {
 
   const rows = serverHubRows(status, cwd, showAll);
   const hidden = hiddenRowCount(status, cwd);
+  const here = status.running.length - hidden;
+  const startable = showAll ? [] : startableDefinitions(definitions ?? [], rows);
   // The hub takes up to two minutes, so the row shows from its own events, not from this call.
-  const startServer = (definition: ServerHubDefinition) =>
-    void start({ environmentId, input: { name: definition.key, worktree: cwd } });
+  const startServer = (definition: ServerHubDefinition) => {
+    setLaunching((keys) => new Set(keys).add(definition.key));
+    void start({ environmentId, input: { name: definition.key, worktree: cwd } }).finally(() =>
+      setLaunching((keys) => {
+        const next = new Set(keys);
+        next.delete(definition.key);
+        return next;
+      }),
+    );
+  };
   const restart = (row: ServerHubRow) =>
     void start({
       environmentId,
@@ -176,9 +230,11 @@ function HubContent(props: {
         >
           <Toggle value="checkout">
             <T>This checkout</T>
+            <ToggleCount count={here} />
           </Toggle>
           <Toggle value="all">
             <T>All</T>
+            <ToggleCount count={status.running.length} />
           </Toggle>
         </ToggleGroup>
         <Menu>
@@ -189,6 +245,7 @@ function HubContent(props: {
           <MenuPopup align="end">
             {(definitions ?? []).map((definition) => (
               <MenuItem key={definition.key} onClick={() => startServer(definition)}>
+                <ServerMark definitionKey={definition.key} name={definition.name} size="xs" />
                 {definition.name}
               </MenuItem>
             ))}
@@ -207,7 +264,7 @@ function HubContent(props: {
           </MenuPopup>
         </Menu>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-2">
         {status.identity ? (
           <DefaultIdentity
             identity={status.identity}
@@ -216,15 +273,11 @@ function HubContent(props: {
           />
         ) : null}
         {rows.length === 0 ? (
-          <p className="px-3 py-6 text-center text-xs text-muted-foreground">
-            {hidden > 0 && !showAll
-              ? gt`Nothing running in this checkout. ${{ count: hidden }} running elsewhere.`
-              : gt`Nothing running.`}
-          </p>
+          <NothingRunning hidden={showAll ? 0 : hidden} onShowAll={() => setShowAll(true)} />
         ) : (
-          <ul className="divide-y divide-border/60">
+          <ul className="flex flex-col gap-2">
             {rows.map((row) => (
-              <HubRowItem
+              <ServerCard
                 key={row.server.id}
                 row={row}
                 showWorktree={showAll}
@@ -232,7 +285,7 @@ function HubContent(props: {
                 canOperate={canOperate}
                 reachableHere={reachableHere}
                 logsOpen={logsFor === row.server.id}
-                onOpen={(event) => void openLink(row.server.url, { event })}
+                onOpen={(event) => void openLink(row.server.url, event ? { event } : undefined)}
                 onChangeUser={() => setIdentityUrl(row.server.identity?.chooseUrl ?? null)}
                 onLogs={() => setLogsFor(logsFor === row.server.id ? null : row.server.id)}
                 onRestart={() => restart(row)}
@@ -242,8 +295,18 @@ function HubContent(props: {
             ))}
           </ul>
         )}
+        {startable.length > 0 ? (
+          <QuickStart
+            definitions={startable}
+            anyRunning={rows.length > 0}
+            launching={launching}
+            disabled={!canOperate}
+            onStart={startServer}
+          />
+        ) : null}
         {(status.definitionErrors?.length ?? 0) > 0 ? (
-          <p className="px-3 py-2 text-xs text-warning-foreground">
+          <p className="flex items-center gap-1.5 px-1 text-xs text-warning-foreground">
+            <TriangleAlertIcon className="size-3.5 shrink-0" />
             {gt`${{ count: status.definitionErrors?.length ?? 0 }} definition files failed to load.`}
           </p>
         ) : null}
@@ -281,46 +344,135 @@ function HubContent(props: {
   );
 }
 
+function ToggleCount(props: { readonly count: number }) {
+  if (props.count === 0) return null;
+  return (
+    <span className="ml-1 rounded-full bg-foreground/8 px-1.5 text-2xs leading-4 font-medium tabular-nums">
+      {props.count}
+    </span>
+  );
+}
+
+function NothingRunning(props: { readonly hidden: number; readonly onShowAll: () => void }) {
+  const gt = useGT();
+  return (
+    <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border px-4 py-6 text-center">
+      <span className="grid size-9 place-items-center rounded-full bg-foreground/5 text-muted-foreground">
+        <ServerIcon className="size-4" />
+      </span>
+      <p className="text-sm font-medium">
+        <T>Nothing running here</T>
+      </p>
+      {props.hidden > 0 ? (
+        <button
+          type="button"
+          className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+          onClick={props.onShowAll}
+        >
+          {gt`${{ count: props.hidden }} running in other checkouts`}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/** A server's colour mark: its initials on its own hue, with a status dot when it runs. */
+function ServerMark(props: {
+  readonly definitionKey: string;
+  readonly name: string;
+  readonly tone?: Tone;
+  readonly size?: "xs" | "sm" | "md";
+}) {
+  const size = props.size ?? "md";
+  const hue = serverHue(props.definitionKey);
+  // Hues come from data, so they can't be theme tokens.
+  const style: CSSProperties = {
+    backgroundColor: `oklch(0.66 0.15 ${hue} / 0.16)`,
+    color: `color-mix(in srgb, oklch(0.62 0.16 ${hue}) 75%, var(--color-foreground))`,
+    boxShadow: `inset 0 0 0 1px oklch(0.66 0.15 ${hue} / 0.3)`,
+  };
+  return (
+    <span
+      aria-hidden
+      style={style}
+      className={cn(
+        "relative grid shrink-0 place-items-center font-semibold tracking-wide",
+        size === "md" && "size-8 rounded-lg text-2xs",
+        size === "sm" && "size-5.5 rounded-md text-3xs",
+        size === "xs" && "size-4.5 rounded-sm text-4xs",
+        props.tone === "idle" && "grayscale",
+      )}
+    >
+      {serverMonogram(props.name)}
+      {props.tone ? (
+        <span
+          className={cn(
+            "absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ring-background",
+            TONE_FILL[props.tone],
+          )}
+        />
+      ) : null}
+    </span>
+  );
+}
+
 function DefaultIdentity(props: {
   readonly identity: ServerHubIdentity;
   readonly canChange: boolean;
   readonly onChange: () => void;
 }) {
   return (
-    <div className="flex items-center gap-2 border-b border-border/60 px-3 py-1.5 text-xs">
-      <span className="text-muted-foreground">
+    <div className="flex min-w-0 items-center gap-2 px-1 text-xs">
+      <span className="shrink-0 text-muted-foreground">
         <T>Signs in as</T>
       </span>
-      <IdentityText identity={props.identity} />
-      <Button
-        className="ml-auto"
-        size="xs"
-        variant="ghost"
+      <IdentityPill
+        identity={props.identity}
         disabled={!props.canChange}
         onClick={props.onChange}
-      >
-        <T>Change</T>
-      </Button>
+      />
     </div>
   );
 }
 
-function IdentityText(props: { readonly identity: ServerHubIdentity }) {
+function IdentityPill(props: {
+  readonly identity: ServerHubIdentity;
+  readonly disabled: boolean;
+  readonly onClick: () => void;
+}) {
   const gt = useGT();
   const { identity } = props;
+  const healthy = identity.state === "ok";
   return (
     <span className="group/subject flex min-w-0 items-center gap-0.5">
-      <span className="min-w-0 truncate">
-        <span className={cn(identity.state !== "ok" && "text-warning-foreground")}>
+      <SharedTooltipTrigger
+        render={
+          <button
+            type="button"
+            disabled={props.disabled}
+            onClick={props.onClick}
+            className={cn(
+              "inline-flex min-w-0 items-center gap-1 rounded-full border px-2 py-px text-2xs leading-4 font-medium transition-colors disabled:cursor-default",
+              healthy
+                ? "border-border bg-foreground/5 text-muted-foreground not-disabled:hover:border-foreground/25 not-disabled:hover:text-foreground"
+                : "border-warning/40 bg-warning/10 text-warning-foreground not-disabled:hover:border-warning/70",
+            )}
+          />
+        }
+        label={props.disabled ? gt`Opens only on the hub's machine` : gt`Change user`}
+      >
+        {healthy ? (
+          <KeyRoundIcon className="size-3 shrink-0" />
+        ) : (
+          <TriangleAlertIcon className="size-3 shrink-0" />
+        )}
+        <span className="min-w-0 truncate">
           {identity.label}
+          {identity.detail ? <span className="opacity-70"> · {identity.detail}</span> : null}
+          {healthy ? null : <span> · {identity.state}</span>}
         </span>
-        {identity.detail ? (
-          <span className="text-muted-foreground"> · {identity.detail}</span>
-        ) : null}
-        {identity.state !== "ok" ? (
-          <span className="text-warning-foreground"> · {identity.state}</span>
-        ) : null}
-      </span>
+        {identity.own ? <span className="shrink-0 opacity-70">{gt`own`}</span> : null}
+      </SharedTooltipTrigger>
       {identity.subject ? (
         <HoverCopyButton
           group="subject"
@@ -360,7 +512,7 @@ function HoverCopyButton(props: {
           <Button
             type="button"
             size="icon-micro"
-            variant="ghost"
+            variant="ghost-muted"
             aria-label={label}
             onClick={() => copyToClipboard(props.value, undefined)}
           />
@@ -373,43 +525,39 @@ function HoverCopyButton(props: {
   );
 }
 
-function StatusBadge(props: { readonly row: ServerHubRow }) {
+function StatePill(props: { readonly row: ServerHubRow; readonly tone: Tone }) {
   const gt = useGT();
-  const { row } = props;
+  const { status } = props.row.server;
   const label =
-    row.server.status === "installing"
+    status === "installing"
       ? gt`Installing`
-      : row.server.status === "starting"
+      : status === "starting"
         ? gt`Starting`
-        : row.server.status === "ready"
-          ? gt`Ready`
-          : row.server.status === "failed"
+        : status === "ready"
+          ? gt`Running`
+          : status === "failed"
             ? gt`Failed`
-            : row.server.status === "stopped"
+            : status === "stopped"
               ? gt`Stopped`
-              : row.server.status;
+              : status;
   return (
-    <Badge
-      size="sm"
-      variant={
-        row.failed
-          ? "error"
-          : row.inProgress
-            ? "info"
-            : row.server.status === "ready"
-              ? "success"
-              : "outline"
-      }
+    <span
+      className={cn(
+        "inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 text-3xs leading-4 font-semibold tracking-wider uppercase",
+        TONE_PILL[props.tone],
+      )}
     >
-      {row.inProgress ? <Spinner size="xs" /> : null}
+      {props.row.inProgress ? <Spinner size="xs" /> : null}
       {label}
-    </Badge>
+    </span>
   );
 }
 
 function RowAction(props: {
   readonly label: string;
   readonly disabled?: boolean;
+  readonly pressed?: boolean;
+  readonly destructive?: boolean;
   readonly onClick: () => void;
   readonly children: React.ReactNode;
 }) {
@@ -418,9 +566,11 @@ function RowAction(props: {
       render={
         <Button
           type="button"
-          size="icon-sm"
-          variant="ghost"
+          size="icon-xs"
+          variant={props.destructive ? "ghost-destructive" : "ghost-muted"}
           aria-label={props.label}
+          aria-pressed={props.pressed}
+          data-pressed={props.pressed ? "" : undefined}
           disabled={props.disabled}
           onClick={props.onClick}
         />
@@ -432,14 +582,14 @@ function RowAction(props: {
   );
 }
 
-function HubRowItem(props: {
+function ServerCard(props: {
   readonly row: ServerHubRow;
   readonly showWorktree: boolean;
   readonly environmentId: EnvironmentId;
   readonly canOperate: boolean;
   readonly reachableHere: boolean;
   readonly logsOpen: boolean;
-  readonly onOpen: (event: React.MouseEvent) => void;
+  readonly onOpen: (event?: React.MouseEvent) => void;
   readonly onChangeUser: () => void;
   readonly onLogs: () => void;
   readonly onRestart: () => void;
@@ -449,90 +599,189 @@ function HubRowItem(props: {
   const gt = useGT();
   const { row } = props;
   const { server } = row;
-  const address = server.url.replace(/^https?:\/\//, "");
+  const tone = toneOf(row);
+  const address = displayAddress(server.url);
   const openable = props.reachableHere && server.status === "ready";
+  const stopped = tone === "idle" || tone === "failed";
+  const { copyToClipboard } = useCopyToClipboard({
+    onError: () => toastManager.add({ type: "error", title: gt`Could not copy the address.` }),
+  });
   return (
-    <li className="px-3 py-2">
-      <div className="flex items-center gap-2">
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          <span className="truncate text-sm font-medium">{row.name}</span>
-          {row.copy ? <span className="text-xs text-muted-foreground">{row.copy}</span> : null}
-          <StatusBadge row={row} />
+    <li
+      className={cn(
+        "relative min-w-0 rounded-xl border bg-foreground/[0.025] py-2.5 pr-2 pl-3 shadow-xs/5 transition-[border-color,box-shadow]",
+        props.logsOpen
+          ? "border-primary/45 ring-1 ring-primary/20"
+          : "border-border hover:border-foreground/20 hover:shadow-sm/5",
+      )}
+    >
+      <span
+        aria-hidden
+        className={cn("absolute top-3 bottom-3 -left-px w-[3px] rounded-r-full", TONE_FILL[tone])}
+      />
+      <div className="flex min-w-0 items-center gap-2.5">
+        <ServerMark definitionKey={server.definition} name={row.name} tone={tone} />
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate text-sm leading-5 font-semibold">{row.name}</span>
+            {row.copy ? (
+              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                {row.copy}
+              </span>
+            ) : null}
+            <StatePill row={row} tone={tone} />
+          </div>
+          <span className="group/address flex min-w-0 items-center gap-0.5">
+            {openable ? (
+              <a
+                href={server.url}
+                className="truncate font-mono text-xs font-medium text-primary hover:underline"
+                onClick={(event) => {
+                  event.preventDefault();
+                  props.onOpen(event);
+                }}
+                onAuxClick={(event) => {
+                  if (event.button !== 1) return;
+                  event.preventDefault();
+                  props.onOpen(event);
+                }}
+              >
+                {address}
+              </a>
+            ) : (
+              <span className="truncate font-mono text-xs text-muted-foreground">{address}</span>
+            )}
+            <HoverCopyButton
+              group="address"
+              value={server.url}
+              label={gt`Copy address`}
+              failure={gt`Could not copy the address.`}
+            />
+          </span>
         </div>
-        <div className="flex shrink-0 items-center">
-          {server.identity ? (
+        <div className="flex shrink-0 items-center gap-0.5 self-start">
+          <RowAction
+            label={props.reachableHere ? gt`Open` : gt`Opens only on the hub's machine`}
+            disabled={!openable}
+            onClick={() => props.onOpen()}
+          >
+            <ExternalLinkIcon />
+          </RowAction>
+          <RowAction label={gt`Logs`} pressed={props.logsOpen} onClick={props.onLogs}>
+            <ScrollTextIcon />
+          </RowAction>
+          {stopped ? (
+            <RowAction label={gt`Start`} disabled={!props.canOperate} onClick={props.onRestart}>
+              <PlayIcon />
+            </RowAction>
+          ) : (
             <RowAction
-              label={gt`Change user`}
+              label={gt`Stop`}
+              destructive
+              disabled={!props.canOperate}
+              onClick={props.onStop}
+            >
+              <SquareIcon />
+            </RowAction>
+          )}
+          <Menu>
+            <MenuTrigger
+              render={
+                <Button type="button" size="icon-xs" variant="ghost-muted" aria-label={gt`More`} />
+              }
+            >
+              <EllipsisIcon />
+            </MenuTrigger>
+            <MenuPopup align="end">
+              <MenuItem disabled={!props.canOperate} onClick={props.onRestart}>
+                <RotateCwIcon /> <T>Restart</T>
+              </MenuItem>
+              <MenuItem disabled={!props.canOperate} onClick={props.onStartCopy}>
+                <CopyPlusIcon /> <T>Start another copy</T>
+              </MenuItem>
+              {server.identity ? (
+                <MenuItem disabled={!props.reachableHere} onClick={props.onChangeUser}>
+                  <UserRoundCogIcon /> <T>Change user</T>
+                </MenuItem>
+              ) : null}
+              <MenuSeparator />
+              <MenuItem onClick={() => copyToClipboard(server.url, undefined)}>
+                <CopyIcon /> <T>Copy address</T>
+              </MenuItem>
+              {stopped ? null : (
+                <MenuItem disabled={!props.canOperate} onClick={props.onStop}>
+                  <SquareIcon /> <T>Stop</T>
+                </MenuItem>
+              )}
+            </MenuPopup>
+          </Menu>
+        </div>
+      </div>
+      {props.showWorktree || server.identity ? (
+        <div className="mt-2 flex min-w-0 flex-wrap items-center gap-1.5 pl-10.5">
+          {props.showWorktree ? (
+            <span className="inline-flex min-w-0 items-center gap-1 rounded-full bg-foreground/5 px-2 py-px text-2xs leading-4 text-muted-foreground">
+              <FolderGit2Icon className="size-3 shrink-0" />
+              <span className="truncate">{worktreeName(server.worktree)}</span>
+            </span>
+          ) : null}
+          {server.identity ? (
+            <IdentityPill
+              identity={server.identity}
               disabled={!props.reachableHere}
               onClick={props.onChangeUser}
-            >
-              <UserRoundCogIcon className="size-3.5" />
-            </RowAction>
+            />
           ) : null}
-          <RowAction label={gt`Logs`} onClick={props.onLogs}>
-            <ScrollTextIcon className={cn("size-3.5", props.logsOpen && "text-foreground")} />
-          </RowAction>
-          <RowAction label={gt`Restart`} disabled={!props.canOperate} onClick={props.onRestart}>
-            <RotateCwIcon className="size-3.5" />
-          </RowAction>
-          <RowAction
-            label={gt`Start another copy`}
-            disabled={!props.canOperate}
-            onClick={props.onStartCopy}
-          >
-            <CopyPlusIcon className="size-3.5" />
-          </RowAction>
-          <RowAction label={gt`Stop`} disabled={!props.canOperate} onClick={props.onStop}>
-            <SquareIcon className="size-3.5" />
-          </RowAction>
         </div>
-      </div>
-      <div className="mt-0.5 flex min-w-0 items-baseline gap-2 text-xs text-muted-foreground">
-        {props.showWorktree ? (
-          <span className="shrink-0">{worktreeName(server.worktree)}</span>
-        ) : null}
-        <span className="group/address flex min-w-0 items-center gap-0.5">
-          {openable ? (
-            <a
-              href={server.url}
-              className="truncate font-mono hover:text-foreground hover:underline"
-              onClick={(event) => {
-                event.preventDefault();
-                props.onOpen(event);
-              }}
-              onAuxClick={(event) => {
-                if (event.button !== 1) return;
-                event.preventDefault();
-                props.onOpen(event);
-              }}
-            >
-              {address}
-            </a>
-          ) : props.reachableHere ? (
-            <span className="truncate font-mono">{address}</span>
-          ) : (
-            <SharedTooltipTrigger
-              render={<span className="truncate font-mono" />}
-              label={gt`Opens only on the hub's machine`}
-            >
-              {address}
-            </SharedTooltipTrigger>
-          )}
-          <HoverCopyButton
-            group="address"
-            value={server.url}
-            label={gt`Copy address`}
-            failure={gt`Could not copy the address.`}
-          />
-        </span>
-        {server.identity ? <IdentityText identity={server.identity} /> : null}
-        {server.identity?.own ? <span className="shrink-0">{gt`own`}</span> : null}
-      </div>
+      ) : null}
       {row.failed && server.error ? (
-        <p className="mt-1 text-xs text-destructive-foreground">{server.error}</p>
+        <p className="mt-2 ml-10.5 rounded-md bg-destructive/8 px-2 py-1.5 text-xs break-words text-destructive-foreground">
+          {server.error}
+        </p>
       ) : null}
       {props.logsOpen ? <HubLogs environmentId={props.environmentId} id={server.id} /> : null}
     </li>
+  );
+}
+
+/** One-click starts for what this checkout can run but isn't running yet. */
+function QuickStart(props: {
+  readonly definitions: ReadonlyArray<ServerHubDefinition>;
+  readonly anyRunning: boolean;
+  readonly launching: ReadonlySet<string>;
+  readonly disabled: boolean;
+  readonly onStart: (definition: ServerHubDefinition) => void;
+}) {
+  const gt = useGT();
+  return (
+    <section className="flex flex-col gap-1.5">
+      <h3 className="px-1 text-3xs font-semibold tracking-wider text-muted-foreground uppercase">
+        {props.anyRunning ? <T>Start another</T> : <T>Start a dev server</T>}
+      </h3>
+      <div className="flex flex-wrap gap-1.5">
+        {props.definitions.map((definition) => {
+          const launching = props.launching.has(definition.key);
+          return (
+            <button
+              key={definition.key}
+              type="button"
+              disabled={props.disabled || launching}
+              aria-label={gt`Start ${{ name: definition.name }}`}
+              onClick={() => props.onStart(definition)}
+              className="group/start inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-lg border border-dashed border-border py-1 pr-2 pl-1 text-xs transition-colors not-disabled:hover:border-solid not-disabled:hover:border-primary/45 not-disabled:hover:bg-primary/6 disabled:opacity-60"
+            >
+              <ServerMark definitionKey={definition.key} name={definition.name} size="sm" />
+              <span className="truncate">{definition.name}</span>
+              {launching ? (
+                <Spinner size="xs" />
+              ) : (
+                <PlusIcon className="size-3 shrink-0 text-muted-foreground group-hover/start:text-primary" />
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 
@@ -544,8 +793,8 @@ function HubLogs(props: { readonly environmentId: EnvironmentId; readonly id: st
     }),
   );
   return (
-    <pre className="mt-2 max-h-64 overflow-auto rounded-md bg-muted/40 p-2 font-mono text-2xs leading-4 whitespace-pre-wrap break-all">
-      {logs.data === null ? (logs.error ?? "") : logs.data.logs.join("\n")}
+    <pre className="mt-2.5 max-h-64 overflow-auto rounded-lg border border-border/60 bg-foreground/[0.04] p-2 font-mono text-2xs leading-4 whitespace-pre-wrap break-all text-muted-foreground">
+      {logs.data === null ? (logs.error ?? "") : stripAnsi(logs.data.logs.join("\n"))}
     </pre>
   );
 }

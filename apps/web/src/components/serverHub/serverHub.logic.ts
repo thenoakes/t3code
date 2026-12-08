@@ -50,6 +50,39 @@ export const hiddenRowCount = (
     ? 0
     : status.running.filter((server) => !sameWorktree(server.worktree, cwd)).length;
 
+/** A server URL without its scheme, query or hash, which can carry a sign-in token. */
+export const displayAddress = (url: string) =>
+  url
+    .replace(/^https?:\/\//, "")
+    .replace(/[?#].*$/, "")
+    .replace(/\/$/, "");
+
+/** Up to two initials of a definition's name, ignoring a trailing `(…)` qualifier. */
+export function serverMonogram(name: string): string {
+  const words = name
+    .replace(/\(.*?\)/g, " ")
+    .split(/[\s\-_/]+/)
+    .filter((word) => /[\p{L}\p{N}]/u.test(word));
+  const initials = words.slice(0, 2).map((word) => [...word][0]!.toUpperCase());
+  return initials.join("") || "?";
+}
+
+/** A stable hue per definition key, so each server keeps its colour everywhere. */
+export function serverHue(key: string): number {
+  let hash = 0;
+  for (const char of key) hash = (hash * 31 + char.codePointAt(0)!) >>> 0;
+  return hash % 360;
+}
+
+/** Definitions with nothing running in this checkout yet: the panel's one-click starts. */
+export const startableDefinitions = (
+  definitions: ReadonlyArray<ServerHubDefinition>,
+  rows: ReadonlyArray<ServerHubRow>,
+) => {
+  const running = new Set(rows.map((row) => row.server.definition));
+  return definitions.filter((definition) => !running.has(definition.key));
+};
+
 export const envToText = (env: Readonly<Record<string, string>>) =>
   Object.entries(env)
     .map(([key, value]) => `${key}=${value}`)
