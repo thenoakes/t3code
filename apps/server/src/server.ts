@@ -184,6 +184,8 @@ import * as ReviewService from "./review/ReviewService.ts";
 import * as GitGraph from "./gitGraph/GitGraph.ts";
 // Fork: the Server hub tab.
 import * as ServerHub from "./serverHub/ServerHub.ts";
+// Fork: Nexus tools → Sign-in checks.
+import * as SignInChecks from "./signInChecks/SignInChecks.ts";
 import * as SourceControlProviderRegistry from "./sourceControl/SourceControlProviderRegistry.ts";
 import * as PullRequestReadCache from "./pullRequest/PullRequestReadCache.ts";
 import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
@@ -372,6 +374,8 @@ const layerResourceDiagnostics = Layer.mergeAll(
   MemoryReports.layer.pipe(Layer.provide(layerResourceTelemetry)),
   // Fork: the Server hub tab.
   layerServerHub,
+  // Fork: Nexus tools → Sign-in checks.
+  SignInChecks.layer.pipe(Layer.provide(layerServerSettings)),
 );
 
 const layerRelayClient = Layer.unwrap(

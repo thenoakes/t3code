@@ -281,6 +281,7 @@ import * as ReviewService from "./review/ReviewService.ts";
 import * as GitGraph from "./gitGraph/GitGraph.ts";
 // Fork: the Server hub tab.
 import * as ServerHub from "./serverHub/ServerHub.ts";
+import * as SignInChecks from "./signInChecks/SignInChecks.ts";
 import * as ProjectEnrichmentService from "./project/ProjectEnrichmentService.ts";
 import * as ProjectService from "./project/ProjectService.ts";
 import { threadWorkspaceRoot } from "./project/threadWorkspaceRoot.ts";
@@ -2109,6 +2110,8 @@ export const layerWsRpc = (
       const gitGraph = yield* GitGraph.GitGraph;
       // Fork: the Server hub tab.
       const serverHub = yield* ServerHub.ServerHub;
+      // Fork: Nexus tools → Sign-in checks.
+      const signInChecks = yield* SignInChecks.SignInChecks;
       const vcsProvisioning = yield* VcsProvisioningService.VcsProvisioningService;
       const vcsStatusBroadcaster = yield* VcsStatusBroadcaster.VcsStatusBroadcaster;
       const terminalManager = yield* TerminalManager.TerminalManager;
@@ -4316,6 +4319,8 @@ export const layerWsRpc = (
         [WS_METHODS.serverHubStart]: (input) => serverHub.start(input),
         [WS_METHODS.serverHubStop]: (input) => serverHub.stop(input),
         [WS_METHODS.serverHubLogs]: (input) => serverHub.logs(input),
+        // Fork: Nexus tools → Sign-in checks.
+        [WS_METHODS.signInChecksStatus]: (_input) => signInChecks.status,
         [WS_METHODS.terminalOpen]: (input) =>
           prepareTerminalLaunch(input).pipe(
             Effect.flatMap((launch) =>

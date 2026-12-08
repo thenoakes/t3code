@@ -264,6 +264,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.serverHubSubscribe]: "workspace",
   [WS_METHODS.serverHubRefresh]: "workspace",
   [WS_METHODS.serverHubDefinitions]: "workspace",
+  [WS_METHODS.signInChecksStatus]: "workspace",
   [WS_METHODS.serverHubStart]: "workspace",
   [WS_METHODS.serverHubStop]: "workspace",
   [WS_METHODS.serverHubLogs]: "workspace",

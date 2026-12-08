@@ -445,6 +445,8 @@ import {
   type EnvironmentUnavailableState,
   useSystemComposerBanners,
 } from "./chat/useSystemComposerBanners";
+// Fork: Nexus tools → Sign-in checks.
+import { useSignInCheckBanners } from "./chat/useSignInCheckBanners";
 import { useDraftHeroLayoutTransition } from "./chat/useDraftHeroLayoutTransition";
 import { useLocalDispatchState } from "./chat/useLocalDispatchState";
 import { draftFanoutSelectionsAtom, draftSendState } from "./chat/chatViewSend";
@@ -2253,6 +2255,11 @@ export default function ChatView(props: ChatViewProps) {
     setTerminalUiLaunchContext,
     setThreadError,
   });
+  // Fork: Nexus tools → Sign-in checks.
+  const signInCheckBannerItems = useSignInCheckBanners({
+    environmentId,
+    runInTerminal: activeThread ? runShellCommandStable : null,
+  });
   const {
     saveProjectScript: saveProjectScriptStable,
     updateProjectScript: updateProjectScriptStable,
@@ -3033,6 +3040,7 @@ export default function ChatView(props: ChatViewProps) {
         ...freshSessionItems,
         ...heldSendItems,
         ...systemComposerBannerItems,
+        ...signInCheckBannerItems,
         ...handoffItems,
       ];
     }
@@ -3046,6 +3054,7 @@ export default function ChatView(props: ChatViewProps) {
       ...freshSessionItems,
       ...heldSendItems,
       ...systemComposerBannerItems,
+      ...signInCheckBannerItems,
       ...handoffItems,
       branchMismatchBannerItem(
         {

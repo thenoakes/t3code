@@ -178,6 +178,7 @@ import * as ResourceTelemetry from "./resourceTelemetry/ResourceTelemetry.ts";
 import * as ReviewService from "./review/ReviewService.ts";
 import * as GitGraph from "./gitGraph/GitGraph.ts";
 // Fork: the Server hub tab.
+import * as SignInChecks from "./signInChecks/SignInChecks.ts";
 import * as ServerHub from "./serverHub/ServerHub.ts";
 import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
 import * as Workflows from "./workflows/Workflows.ts";
@@ -1678,6 +1679,7 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(ReviewService.ReviewService)({}),
   Layer.mock(GitGraph.GitGraph)({}),
   Layer.mock(ServerHub.ServerHub)({}),
+  Layer.mock(SignInChecks.SignInChecks)({}),
   Layer.mock(ScheduledTasks.ScheduledTaskService)({}),
   Workflows.layerDisabled,
   Layer.mock(WorkflowRuntime.WorkflowDefinitions)({}),

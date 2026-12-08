@@ -2,6 +2,7 @@ import { ReadAloudPreference, ReadAloudSettings } from "./readAloud.ts";
 import { LanguageServerConfigs } from "./languageServer.ts";
 import { BrowserBreakpoints, DEFAULT_BROWSER_BREAKPOINTS } from "./browserBreakpoints.ts";
 import { TabHeaderDefinitions } from "./tabHeaders.ts";
+import { SignInCheckDefinitions } from "./signInChecks.ts";
 import { DEFAULT_SERVER_HUB_IDENTITY_MESSAGE_TYPE, DEFAULT_SERVER_HUB_URL } from "./serverHub.ts";
 import { EasDeviceHostConfigs, SimlockDeviceHostConfigs, SshDeviceHostConfigs } from "./device.ts";
 import {
@@ -1608,6 +1609,9 @@ export const ServerSettings = Schema.Struct({
   /** Fork: Nexus tools → Tab headers. Off sends none of them and hides their chips. */
   tabHeadersEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   tabHeaders: TabHeaderDefinitions.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+  /** Fork: Nexus tools → Sign-in checks. Off runs none of them and hides their banners. */
+  signInChecksEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  signInChecks: SignInCheckDefinitions.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   /** Fork: Nexus tools → Breakpoints, shown with the device toolbar. */
   browserBreakpointsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   browserBreakpoints: BrowserBreakpoints.pipe(
@@ -2313,6 +2317,8 @@ export const ServerSettingsPatch = Schema.Struct({
   // Fork: the Tab headers optional feature; the list is replaced whole.
   tabHeadersEnabled: Schema.optionalKey(Schema.Boolean),
   tabHeaders: Schema.optionalKey(TabHeaderDefinitions),
+  signInChecksEnabled: Schema.optionalKey(Schema.Boolean),
+  signInChecks: Schema.optionalKey(SignInCheckDefinitions),
   // Fork: the Breakpoints optional feature; the list is replaced whole.
   browserBreakpointsEnabled: Schema.optionalKey(Schema.Boolean),
   browserBreakpoints: Schema.optionalKey(BrowserBreakpoints),

@@ -11,6 +11,7 @@ import {
   ServerHubUrlRow,
 } from "./ServerHubSettings";
 import { SettingsPageContainer, SettingsSection } from "./settingsLayout";
+import { SignInChecksListRow, SignInChecksSwitchRow } from "./SignInChecksSettings";
 import { TabHeadersListRow, TabHeadersSwitchRow } from "./TabHeadersSettings";
 
 export function OptionalFeaturesSettingsPanel() {
@@ -30,6 +31,10 @@ export function OptionalFeaturesSettingsPanel() {
       <SettingsSection id="tab-headers-section" title={gt`Tab headers`}>
         <TabHeadersSwitchRow />
         <TabHeadersListRow />
+      </SettingsSection>
+      <SettingsSection id="sign-in-checks-section" title={gt`Sign-in checks`}>
+        <SignInChecksSwitchRow />
+        <SignInChecksListRow />
       </SettingsSection>
       <SettingsSection id="browser-breakpoints-section" title={gt`Breakpoints`}>
         <BrowserBreakpointsSwitchRow />

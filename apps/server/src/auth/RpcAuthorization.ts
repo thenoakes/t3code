@@ -244,6 +244,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.serverHubSubscribe]: AuthTerminalReadScope,
   [WS_METHODS.serverHubRefresh]: AuthTerminalReadScope,
   [WS_METHODS.serverHubDefinitions]: AuthTerminalReadScope,
+  [WS_METHODS.signInChecksStatus]: AuthTerminalReadScope,
   [WS_METHODS.serverHubLogs]: AuthTerminalReadScope,
   [WS_METHODS.serverHubStart]: AuthTerminalOperateScope,
   [WS_METHODS.serverHubStop]: AuthTerminalOperateScope,

@@ -697,6 +697,22 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("custom headers hosts keyword icon")],
   },
   {
+    id: "sign-in-checks",
+    title: msg("Sign-in checks"),
+    to: "/settings/features",
+    scope: "environment",
+    searchTerms: [msg("optional feature signed out login auth gcloud expired banner")],
+  },
+  {
+    id: "sign-in-check-list",
+    title: msg("Sign-in check list"),
+    to: "/settings/features",
+    // Shown only while sign-in checks are on, so search lands on the switch that turns them on.
+    targetId: "sign-in-checks",
+    scope: "environment",
+    searchTerms: [msg("check command sign-in command")],
+  },
+  {
     id: "browser-breakpoints",
     title: msg("Breakpoints"),
     to: "/settings/features",

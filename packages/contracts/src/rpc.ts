@@ -378,6 +378,7 @@ import {
   ServerHubStartInput,
   ServerHubState,
 } from "./serverHub.ts";
+import { SignInChecksStatus } from "./signInChecks.ts";
 import {
   DiscoveredLocalServerList,
   ConfiguredLocalServerUrls,
@@ -627,6 +628,7 @@ export const WS_METHODS = {
   serverHubSubscribe: "serverHub.subscribe",
   serverHubRefresh: "serverHub.refresh",
   serverHubDefinitions: "serverHub.definitions",
+  signInChecksStatus: "signInChecks.status",
   serverHubStart: "serverHub.start",
   serverHubStop: "serverHub.stop",
   serverHubLogs: "serverHub.logs",
@@ -2185,6 +2187,12 @@ const WsServerHubRefreshRpc = Rpc.make(WS_METHODS.serverHubRefresh, {
   error: ServerHubRpcError,
 });
 
+const WsSignInChecksStatusRpc = Rpc.make(WS_METHODS.signInChecksStatus, {
+  payload: Schema.Struct({}),
+  success: SignInChecksStatus,
+  error: EnvironmentAuthorizationError,
+});
+
 const WsServerHubDefinitionsRpc = Rpc.make(WS_METHODS.serverHubDefinitions, {
   payload: ServerHubDefinitionsInput,
   success: ServerHubDefinitions,
@@ -3026,6 +3034,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerHubSubscribeRpc,
   WsServerHubRefreshRpc,
   WsServerHubDefinitionsRpc,
+  WsSignInChecksStatusRpc,
   WsServerHubStartRpc,
   WsServerHubStopRpc,
   WsServerHubLogsRpc,
