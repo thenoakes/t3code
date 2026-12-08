@@ -22,6 +22,8 @@ export const GitGraphRef = Schema.Struct({
   kind: GitGraphRefKind,
   /** Short name: `main`, `origin/main`, `v1.0`. */
   name: Schema.String,
+  /** The other worktree a local branch is checked out in. */
+  worktreePath: Schema.optionalKey(Schema.String),
 });
 export type GitGraphRef = typeof GitGraphRef.Type;
 

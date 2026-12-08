@@ -81,6 +81,16 @@ it.layer(NodeServices.layer)("GitGraph", (it) => {
           "second",
         ]);
 
+        const worktree = yield* fs.makeTempDirectoryScoped({ prefix: "t3-git-graph-worktree-" });
+        yield* git(repo, "worktree", "add", "-q", worktree, "feature");
+        const worktreeRoot = yield* git(worktree, "rev-parse", "--show-toplevel");
+        const withWorktree = yield* graph.log({ cwd: repo, scope: "all", skip: 0, limit: 10 });
+        assert.deepStrictEqual(
+          withWorktree.commits.find((commit) => commit.subject === "on feature")?.refs,
+          [{ kind: "branch", name: "feature", worktreePath: worktreeRoot }],
+        );
+        yield* git(repo, "worktree", "remove", worktree);
+
         const details = yield* graph.commitDetails({ cwd: repo, hash: head });
         assert.strictEqual(details.message, "second\n\nbody");
         assert.strictEqual(details.author, "Ada");

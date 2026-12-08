@@ -158,20 +158,20 @@ describe("collapseMerges", () => {
 });
 
 describe("refLabels", () => {
-  it("merges tracking branches into their local label and sorts by kind", () => {
+  it("merges tracking branches into their local label, keeps worktrees and sorts by kind", () => {
     expect(
       refLabels([
         { kind: "tag", name: "v1" },
         { kind: "remote", name: "origin/main" },
         { kind: "remote", name: "origin/other" },
-        { kind: "branch", name: "feat" },
+        { kind: "branch", name: "feat", worktreePath: "/wt/feat" },
         { kind: "head", name: "main" },
       ]),
     ).toEqual([
-      { kind: "head", name: "main", remotes: ["origin"] },
-      { kind: "branch", name: "feat", remotes: [] },
-      { kind: "remote", name: "origin/other", remotes: [] },
-      { kind: "tag", name: "v1", remotes: [] },
+      { kind: "head", name: "main", remotes: ["origin"], worktreePath: null },
+      { kind: "branch", name: "feat", remotes: [], worktreePath: "/wt/feat" },
+      { kind: "remote", name: "origin/other", remotes: [], worktreePath: null },
+      { kind: "tag", name: "v1", remotes: [], worktreePath: null },
     ]);
   });
 });

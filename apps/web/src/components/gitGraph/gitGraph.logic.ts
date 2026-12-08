@@ -217,15 +217,20 @@ export interface RefLabel {
   readonly name: string;
   /** Remotes whose tracking branch sits on the same commit, shown with the local branch. */
   readonly remotes: ReadonlyArray<string>;
+  /** The other worktree a local branch is checked out in. */
+  readonly worktreePath: string | null;
 }
 
 const REF_ORDER: Record<GitGraphRef["kind"], number> = { head: 0, branch: 1, remote: 2, tag: 3 };
 
 export function refLabels(refs: ReadonlyArray<GitGraphRef>): RefLabel[] {
-  const locals = new Map<string, { kind: GitGraphRef["kind"]; remotes: string[] }>();
+  const locals = new Map<
+    string,
+    { kind: GitGraphRef["kind"]; remotes: string[]; worktreePath: string | null }
+  >();
   for (const ref of refs) {
     if (ref.kind === "head" || ref.kind === "branch")
-      locals.set(ref.name, { kind: ref.kind, remotes: [] });
+      locals.set(ref.name, { kind: ref.kind, remotes: [], worktreePath: ref.worktreePath ?? null });
   }
   const labels: RefLabel[] = [];
   for (const ref of refs) {
@@ -238,10 +243,15 @@ export function refLabels(refs: ReadonlyArray<GitGraphRef>): RefLabel[] {
       }
     }
     if (ref.kind === "head" || ref.kind === "branch") continue;
-    labels.push({ kind: ref.kind, name: ref.name, remotes: [] });
+    labels.push({ kind: ref.kind, name: ref.name, remotes: [], worktreePath: null });
   }
   for (const [name, local] of locals)
-    labels.push({ kind: local.kind, name, remotes: local.remotes });
+    labels.push({
+      kind: local.kind,
+      name,
+      remotes: local.remotes,
+      worktreePath: local.worktreePath,
+    });
   return labels.toSorted((left, right) => REF_ORDER[left.kind] - REF_ORDER[right.kind]);
 }
 

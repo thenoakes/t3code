@@ -70,6 +70,34 @@ export const parseRefs = (decorations: string): GitGraphRef[] => {
   return refs;
 };
 
+/** Reads `for-each-ref --format=%(refname)%00%(worktreepath)` into branch → worktree. */
+const parseBranchWorktrees = (stdout: string): Map<string, string> => {
+  const worktrees = new Map<string, string>();
+  for (const line of stdout.split("\n")) {
+    const [refName = "", worktreePath = ""] = line.split("\0");
+    if (refName.startsWith("refs/heads/") && worktreePath !== "") {
+      worktrees.set(refName.slice("refs/heads/".length), worktreePath);
+    }
+  }
+  return worktrees;
+};
+
+const withWorktrees = (
+  commits: ReadonlyArray<GitGraphCommit>,
+  worktrees: ReadonlyMap<string, string>,
+): GitGraphCommit[] =>
+  commits.map((commit) =>
+    commit.refs.some((ref) => ref.kind === "branch" && worktrees.has(ref.name))
+      ? {
+          ...commit,
+          refs: commit.refs.map((ref) => {
+            const worktreePath = ref.kind === "branch" ? worktrees.get(ref.name) : undefined;
+            return worktreePath === undefined ? ref : { ...ref, worktreePath };
+          }),
+        }
+      : commit,
+  );
+
 export const parseLog = (stdout: string): GitGraphCommit[] =>
   nulRecords(stdout, LOG_FIELDS.length).map(
     ([
@@ -188,26 +216,41 @@ const make = Effect.gen(function* () {
       if (head.exitCode === 1) return { commits: [], hasMore: false };
       return yield* fail("log", input.cwd, head.stderr.trim() || "Not a Git repository.");
     }
-    const result = yield* run(
+    const logArgs = [
       "log",
-      input.cwd,
+      "--topo-order",
+      "-z",
+      "--no-color",
+      "--no-notes",
+      "--no-show-signature",
+      ...DECORATE_ARGS,
+      `--format=${LOG_FIELDS.join("%x00")}`,
+      `--skip=${input.skip}`,
+      `--max-count=${input.limit + 1}`,
+      // Tags are labels here, not tips that start lines of their own.
+      ...(input.scope === "all" ? ["--branches", "--remotes"] : []),
+      "HEAD",
+      "--",
+    ];
+    // The current checkout's branch is the `head` ref, so a branch's worktree is always another one.
+    const [result, branchWorktrees] = yield* Effect.all(
       [
-        "log",
-        "--topo-order",
-        "-z",
-        "--no-color",
-        "--no-notes",
-        "--no-show-signature",
-        ...DECORATE_ARGS,
-        `--format=${LOG_FIELDS.join("%x00")}`,
-        `--skip=${input.skip}`,
-        `--max-count=${input.limit + 1}`,
-        // Tags are labels here, not tips that start lines of their own.
-        ...(input.scope === "all" ? ["--branches", "--remotes"] : []),
-        "HEAD",
-        "--",
+        run("log", input.cwd, logArgs, LOG_MAX_OUTPUT_BYTES),
+        run(
+          "log",
+          input.cwd,
+          ["for-each-ref", "--format=%(refname)%00%(worktreepath)", "refs/heads/"],
+          LOG_MAX_OUTPUT_BYTES,
+        ).pipe(
+          Effect.map((worktrees) =>
+            worktrees.exitCode === 0 && !worktrees.stdoutTruncated
+              ? parseBranchWorktrees(worktrees.stdout)
+              : new Map<string, string>(),
+          ),
+          Effect.orElseSucceed(() => new Map<string, string>()),
+        ),
       ],
-      LOG_MAX_OUTPUT_BYTES,
+      { concurrency: "unbounded" },
     );
     if (result.exitCode !== 0) {
       return yield* fail("log", input.cwd, result.stderr.trim() || "git log failed.");
@@ -215,7 +258,7 @@ const make = Effect.gen(function* () {
     if (result.stdoutTruncated) {
       return yield* fail("log", input.cwd, "The history page was too large to read.");
     }
-    const commits = parseLog(result.stdout);
+    const commits = withWorktrees(parseLog(result.stdout), branchWorktrees);
     return { commits: commits.slice(0, input.limit), hasMore: commits.length > input.limit };
   });
 

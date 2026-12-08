@@ -1,6 +1,8 @@
 // Fork: a read-only Git history graph of the thread's checkout, as a right-panel tab.
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { normalizeProjectPathForComparison } from "@t3tools/shared/path";
+import { Link } from "@tanstack/react-router";
 import type {
   EnvironmentId,
   GitGraphCommit,
@@ -17,6 +19,7 @@ import {
   ChevronRightIcon,
   CloudIcon,
   CopyIcon,
+  FolderGit2Icon,
   LaptopIcon,
   TagIcon,
   XIcon,
@@ -38,13 +41,17 @@ import { useDiffPanelStore } from "~/diffPanelStore";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useNowMinute } from "~/hooks/useNowMinute";
 import { useClientSettings } from "~/hooks/useSettings";
+import { useArchivedThreadSnapshots } from "~/lib/archivedThreadsState";
 import { cn } from "~/lib/utils";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { gitGraphEnvironment } from "~/state/gitGraph";
+import { useQuietThreadShells } from "~/state/entities";
 import { useEnvironmentQuery } from "~/state/query";
 import { reviewEnvironment } from "~/state/review";
 import { useAtomCommand } from "~/state/use-atom-command";
+import { buildThreadRouteParams } from "~/threadRoutes";
 import { formatFullTimestamp } from "~/timestampFormat";
+import { formatWorktreePathForDisplay } from "~/worktreeCleanup";
 
 import { DiffStatLabel } from "../chat/DiffStatLabel";
 import { Button } from "../ui/button";
@@ -367,7 +374,7 @@ export function GitGraphPanel(props: {
             data={items}
             keyExtractor={(item) => item.commit.hash}
             // Rows re-render when any of what they show besides their own item changes.
-            extraData={`${view.selectedHash}|${view.compareHash}|${view.collapsedMerges.join()}|${graphWidth}|${nowMs}|${timestampFormat}`}
+            extraData={`${view.selectedHash}|${view.compareHash}|${view.collapsedMerges.join()}|${graphWidth}|${nowMs}|${timestampFormat}|${environmentId}`}
             estimatedItemSize={ROW_HEIGHT}
             getFixedItemSize={() => ROW_HEIGHT}
             drawDistance={ROW_HEIGHT * 20}
@@ -380,6 +387,7 @@ export function GitGraphPanel(props: {
             className="h-full overflow-x-hidden overscroll-y-contain"
             renderItem={({ item }) => (
               <GitGraphRow
+                environmentId={environmentId}
                 commit={item.commit}
                 row={item.row}
                 graphWidth={graphWidth}
@@ -440,6 +448,7 @@ export function GitGraphPanel(props: {
 }
 
 const GitGraphRow = memo(function GitGraphRow(props: {
+  readonly environmentId: EnvironmentId;
   readonly commit: GitGraphCommit;
   readonly row: GraphRow;
   readonly graphWidth: number;
@@ -498,7 +507,12 @@ const GitGraphRow = memo(function GitGraphRow(props: {
         </Button>
       </span>
       <span className="flex min-w-0 flex-1 items-center gap-1.5">
-        <RefLabels commit={commit} color={row.color} onSelect={props.onSelect} />
+        <RefLabels
+          environmentId={props.environmentId}
+          commit={commit}
+          color={row.color}
+          onSelect={props.onSelect}
+        />
         <span className="truncate">{commit.subject}</span>
       </span>
       <SharedTooltipTrigger
@@ -668,6 +682,7 @@ function GraphCell(props: {
 
 // Labels take their commit's lane colour; icons say what kind of ref each is.
 function RefLabels(props: {
+  readonly environmentId: EnvironmentId;
   readonly commit: GitGraphCommit;
   readonly color: number;
   readonly onSelect: (hash: string) => void;
@@ -693,7 +708,7 @@ function RefLabels(props: {
             }
           />
         }
-        label={<RefLabelCard label={label} color={color} />}
+        label={<RefLabelCard environmentId={props.environmentId} label={label} color={color} />}
         side="bottom"
         align="start"
       >
@@ -703,6 +718,14 @@ function RefLabels(props: {
             aria-label={gt`Checked out`}
             className="size-1.5 shrink-0 rounded-full"
             style={{ backgroundColor: color }}
+          />
+        ) : null}
+        {label.worktreePath !== null ? (
+          <span
+            role="img"
+            aria-label={gt`Checked out in another worktree`}
+            className="size-1.5 shrink-0 rounded-full border"
+            style={{ borderColor: color }}
           />
         ) : null}
         <span className={cn("truncate", label.kind === "head" && "font-semibold")}>
@@ -723,7 +746,11 @@ function RefLabels(props: {
 }
 
 /** What a ref label stands for, in full: its kind and the remote branches on the same commit. */
-function RefLabelCard(props: { readonly label: RefLabel; readonly color: string }) {
+function RefLabelCard(props: {
+  readonly environmentId: EnvironmentId;
+  readonly label: RefLabel;
+  readonly color: string;
+}) {
   const { label, color } = props;
   const gt = useGT();
   const detached = label.kind === "head" && label.name === "HEAD";
@@ -762,7 +789,82 @@ function RefLabelCard(props: { readonly label: RefLabel; readonly color: string 
           {gt`Tag`}
         </span>
       ) : null}
+      {label.worktreePath !== null ? (
+        <WorktreeDetails
+          environmentId={props.environmentId}
+          worktreePath={label.worktreePath}
+          color={color}
+        />
+      ) : null}
     </div>
+  );
+}
+
+const WORKTREE_THREAD_LIMIT = 5;
+
+/** Where a branch is checked out, and the threads working there; mounted only while hovered. */
+function WorktreeDetails(props: {
+  readonly environmentId: EnvironmentId;
+  readonly worktreePath: string;
+  readonly color: string;
+}) {
+  const { environmentId, worktreePath, color } = props;
+  const gt = useGT();
+  const key = normalizeProjectPathForComparison(worktreePath);
+  const inWorktree = (thread: {
+    readonly environmentId?: EnvironmentId;
+    readonly worktreePath: string | null;
+  }) =>
+    thread.worktreePath !== null && normalizeProjectPathForComparison(thread.worktreePath) === key;
+  const open = useQuietThreadShells().filter(
+    (thread) =>
+      thread.environmentId === environmentId && thread.archivedAt === null && inWorktree(thread),
+  );
+  const archived = useArchivedThreadSnapshots([environmentId]);
+  const archivedThreads = (
+    archived.snapshots.find((entry) => entry.environmentId === environmentId)?.snapshot.threads ??
+    []
+  ).filter(inWorktree);
+  const threads = [
+    ...open.map((thread) => ({ id: thread.id, title: thread.title, archived: false })),
+    ...archivedThreads.map((thread) => ({ id: thread.id, title: thread.title, archived: true })),
+  ];
+  return (
+    <>
+      <span className="flex items-center gap-1.5 text-muted-foreground">
+        <span className="size-2 shrink-0 rounded-full border" style={{ borderColor: color }} />
+        {gt`Checked out in another worktree`}
+      </span>
+      <span className="flex items-center gap-1.5 text-muted-foreground">
+        <FolderGit2Icon aria-hidden className="size-3 shrink-0" />
+        <span className="break-all">{formatWorktreePathForDisplay(worktreePath)}</span>
+      </span>
+      {threads.length > 0 ? (
+        <ul className="flex flex-col gap-0.5 border-t pt-1">
+          {threads.slice(0, WORKTREE_THREAD_LIMIT).map((thread) => (
+            <li key={thread.id} className="flex min-w-0 items-center gap-1.5">
+              <Link
+                to="/$environmentId/$threadId"
+                params={buildThreadRouteParams({ environmentId, threadId: thread.id })}
+                className="min-w-0 truncate underline-offset-2 hover:underline"
+              >
+                {thread.title}
+              </Link>
+              {thread.archived ? (
+                <span className="shrink-0 text-muted-foreground">{gt`Archived`}</span>
+              ) : null}
+            </li>
+          ))}
+          {threads.length > WORKTREE_THREAD_LIMIT ? (
+            <li className="text-muted-foreground">
+              {gt`${{ count: threads.length - WORKTREE_THREAD_LIMIT }} more`}
+            </li>
+          ) : null}
+        </ul>
+      ) : archived.isLoading ? null : (
+        <span className="border-t pt-1 text-muted-foreground">{gt`No threads use this worktree`}</span>
+      )}
+    </>
   );
 }
 
