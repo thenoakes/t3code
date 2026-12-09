@@ -637,6 +637,8 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
   const headersByTabId = new Map<string, ReadonlyArray<ResolvedTabHeader>>();
   const mainWindowRef = yield* Ref.make<Option.Option<BrowserWindow>>(Option.none());
   const tabsRef = yield* SynchronizedRef.make<ReadonlyMap<string, PreviewTabState>>(new Map());
+  // Most recently shown last.
+  const shownTabIdsRef = yield* Ref.make<ReadonlyArray<string>>([]);
   const attachedRef = yield* Ref.make<ReadonlyMap<number, ManagedListeners>>(new Map());
   const listenersRef = yield* Ref.make<ReadonlySet<Listener>>(new Set());
   const pointerEventListenersRef = yield* Ref.make<ReadonlySet<PointerEventListener>>(new Set());
@@ -2358,21 +2360,53 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
       }),
     );
 
-  const openDevTools = Effect.fn("PreviewManager.openDevTools")(function* (tabId: string) {
-    const wc = yield* requireWebContents(tabId);
-    if (wc.isDevToolsOpened()) {
-      yield* attempt({ operation: "openDevTools.focus", tabId, webContentsId: wc.id }, () =>
-        wc.devToolsWebContents?.focus(),
-      );
-      return;
-    }
-    yield* detachControlSession(wc.id);
-    yield* attempt({ operation: "openDevTools", tabId, webContentsId: wc.id }, () => {
-      wc.once("devtools-closed", () => {
-        if (!wc.isDestroyed()) runFork(restoreControlSession(tabId, wc));
+  // DevTools and agent control share the guest's debugger, so control pauses while DevTools is open.
+  const showGuestDevTools = Effect.fnUntraced(function* (
+    wc: Electron.WebContents,
+    point?: { readonly x: number; readonly y: number },
+  ) {
+    if (!wc.isDevToolsOpened()) {
+      const tabId = yield* tabIdForWebContents(wc.id);
+      yield* detachControlSession(wc.id);
+      yield* attempt({ operation: "openDevTools", webContentsId: wc.id }, () => {
+        if (tabId !== null) {
+          wc.once("devtools-closed", () => {
+            if (!wc.isDestroyed()) runFork(restoreControlSession(tabId, wc));
+          });
+        }
+        wc.openDevTools({ mode: "detach" });
       });
-      wc.openDevTools({ mode: "detach" });
+    }
+    yield* attempt({ operation: "openDevTools.reveal", webContentsId: wc.id }, () => {
+      if (point) wc.inspectElement(point.x, point.y);
+      else wc.devToolsWebContents?.focus();
     });
+  });
+
+  const openDevTools = Effect.fn("PreviewManager.openDevTools")(function* (tabId: string) {
+    yield* showGuestDevTools(yield* requireWebContents(tabId));
+  });
+
+  const toggleShownTabDevTools = Effect.fn("PreviewManager.toggleShownTabDevTools")(function* () {
+    const tabs = yield* SynchronizedRef.get(tabsRef);
+    const wc = (yield* Ref.get(shownTabIdsRef))
+      .toReversed()
+      .map((tabId) => tabs.get(tabId)?.webContentsId)
+      .map((id) => (id == null ? undefined : webContents.fromId(id)))
+      .find((candidate) => candidate !== undefined && !candidate.isDestroyed());
+    if (!wc) return false;
+    if (wc.isDevToolsOpened()) wc.closeDevTools();
+    else yield* showGuestDevTools(wc);
+    return true;
+  });
+
+  const inspectElement = Effect.fn("PreviewManager.inspectElement")(function* (
+    wc: Electron.WebContents,
+    x: number,
+    y: number,
+  ) {
+    if (wc.isDestroyed()) return;
+    yield* showGuestDevTools(wc, { x, y });
   });
 
   const setAnnotationTheme = Effect.fn("PreviewManager.setAnnotationTheme")(function* (
@@ -2750,6 +2784,10 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
   });
 
   const setShown = Effect.fn("PreviewManager.setShown")(function* (tabId: string, shown: boolean) {
+    yield* Ref.update(shownTabIdsRef, (ids) => [
+      ...ids.filter((id) => id !== tabId),
+      ...(shown ? [tabId] : []),
+    ]);
     const serverTab = (yield* SynchronizedRef.get(tabsRef)).get(tabId)?.serverTab;
     if (!serverTab) return;
     browserHost.setShown(serverTab, shown);
@@ -3938,6 +3976,8 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
     navigate,
     openPictureInPicture,
     openDevTools,
+    inspectElement,
+    toggleShownTabDevTools,
     pickElement,
     readArtifact,
     updateAnnotationVoice,
@@ -4228,6 +4268,13 @@ export class PreviewManager extends Context.Service<
     readonly setShown: (tabId: string, shown: boolean) => Effect.Effect<void>;
     readonly setCaptureDrawn: (tabId: string, drawn: boolean) => Effect.Effect<void>;
     readonly openDevTools: (tabId: string) => Effect.Effect<void, PreviewManagerError>;
+    /** False when no browser tab is on screen. */
+    readonly toggleShownTabDevTools: () => Effect.Effect<boolean, PreviewManagerError>;
+    readonly inspectElement: (
+      wc: Electron.WebContents,
+      x: number,
+      y: number,
+    ) => Effect.Effect<void, PreviewManagerError>;
     readonly clearCookies: (
       partitions?: ReadonlyArray<string>,
     ) => Effect.Effect<void, PreviewManagerError>;
@@ -4395,6 +4442,8 @@ export const make = Effect.gen(function* PreviewManagerMake() {
     setShown: operations.setShown,
     setCaptureDrawn: operations.setCaptureDrawn,
     openDevTools: operations.openDevTools,
+    inspectElement: operations.inspectElement,
+    toggleShownTabDevTools: operations.toggleShownTabDevTools,
     clearCookies: Effect.fn("PreviewManager.clearCookies")(function* (partitions) {
       yield* browserSession
         .clearCookies(partitions)

@@ -152,6 +152,8 @@ export class DesktopWindow extends Context.Service<
     // Electron zoom roles target focused guests; zoomMain must always target the app.
     readonly zoomMain: (direction: MainWindowZoomDirection) => Effect.Effect<void>;
     readonly runMainContentsCommand: (command: MainWindowContentsCommand) => Effect.Effect<void>;
+    /** The browser tab on screen when its setting is on, otherwise the app. */
+    readonly toggleDevToolsFromShortcut: Effect.Effect<void>;
     readonly syncAppearance: Effect.Effect<void>;
   }
 >()("@t3tools/desktop/window/DesktopWindow") {}
@@ -772,6 +774,24 @@ export const make = Effect.gen(function* () {
           },
         );
 
+        if (isBrowserContents) {
+          menuTemplate.push(
+            { type: "separator" },
+            {
+              label: m(
+                msg({ context: "Browser context menu, opens DevTools on an element" })`Inspect`,
+              ),
+              click: () => {
+                void runPromise(
+                  previewManager
+                    .inspectElement(contents, params.x, params.y)
+                    .pipe(Effect.catch(() => logWindowWarning("failed to inspect element"))),
+                );
+              },
+            },
+          );
+        }
+
         void runPromise(
           electronMenu.popupTemplate({
             window: ownerWindow,
@@ -1319,6 +1339,28 @@ export const make = Effect.gen(function* () {
       else if (command === "forceReload") webContents.reloadIgnoringCache();
       else webContents.toggleDevTools();
     }),
+    toggleDevToolsFromShortcut: Effect.gen(function* () {
+      const targetsBrowser = yield* clientSettings.get.pipe(
+        Effect.map(Option.exists((settings) => settings.browserDevToolsShortcut)),
+        Effect.orElseSucceed(() => false),
+      );
+      const handled =
+        targetsBrowser &&
+        (yield* previewManager
+          .toggleShownTabDevTools()
+          .pipe(
+            Effect.catch((error) =>
+              logWindowWarning("failed to toggle browser DevTools", { error }).pipe(
+                Effect.as(false),
+              ),
+            ),
+          ));
+      if (handled) return;
+      const window = yield* electronWindow.main;
+      if (Option.isSome(window) && !window.value.isDestroyed()) {
+        window.value.webContents.toggleDevTools();
+      }
+    }).pipe(Effect.withSpan("desktop.window.toggleDevToolsFromShortcut")),
     syncAppearance: Effect.gen(function* () {
       const shouldUseDarkColors = yield* electronTheme.shouldUseDarkColors;
       yield* electronWindow.syncAllAppearance((window, { titleBarOverlay }) =>

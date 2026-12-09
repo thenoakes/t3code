@@ -1453,6 +1453,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("agent opens browser device simulator pop into view hide")],
   },
   {
+    id: "browser-devtools-shortcut",
+    title: msg("Developer Tools shortcut opens browser DevTools"),
+    to: "/settings/browser",
+    searchTerms: [msg("inspect element devtools cmd option i keyboard shortcut web inspector")],
+  },
+  {
     id: "automatic-pull",
     title: msg("Automatically pull"),
     to: "/settings/source-control",

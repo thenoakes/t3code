@@ -131,6 +131,7 @@ export type BrowserDefaultSettings = Pick<
   | "browserSearchEngine"
   | "browserCustomSearchUrl"
   | "browserAutoShowFloatingPreview"
+  | "browserDevToolsShortcut"
   | "pullRequestLinksOpenInApp"
 >;
 
@@ -179,6 +180,7 @@ export function getChangedBrowserSettingLabels(
     DEFAULT_UNIFIED_SETTINGS.browserAutoShowFloatingPreview
       ? [resolve(msg("Floating preview"))]
       : []),
+    ...(settings.browserDevToolsShortcut ? [resolve(msg("Developer Tools shortcut"))] : []),
     ...(settings.pullRequestLinksOpenInApp !== DEFAULT_UNIFIED_SETTINGS.pullRequestLinksOpenInApp
       ? [resolve(msg("Open pull requests in T3 Code"))]
       : []),

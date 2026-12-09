@@ -105,6 +105,7 @@ function layerDesktopWindow(
     dispatchSnapShotEvent: () => Effect.void,
     zoomMain: () => Effect.void,
     runMainContentsCommand: () => Effect.void,
+    toggleDevToolsFromShortcut: Effect.void,
     syncAppearance: Effect.void,
   });
 }

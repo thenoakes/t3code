@@ -69,6 +69,11 @@ const runMainContentsCommand = Effect.fn("desktop.menu.runMainContentsCommand")(
   yield* desktopWindow.runMainContentsCommand(command);
 });
 
+const toggleDevToolsFromShortcut = Effect.gen(function* () {
+  const desktopWindow = yield* DesktopWindow.DesktopWindow;
+  yield* desktopWindow.toggleDevToolsFromShortcut;
+}).pipe(Effect.withSpan("desktop.menu.toggleDevToolsFromShortcut"));
+
 const trackLabel = (channel: DesktopUpdateChannel) =>
   channel === "nightly"
     ? m(msg({ context: "release track" })`Nightly`)
@@ -220,6 +225,18 @@ export const make = Effect.gen(function* () {
     const zoomClick = (direction: DesktopWindow.MainWindowZoomDirection) => () => {
       runMenuEffect(`zoom-${direction}`, zoomMainWindow(direction));
     };
+    const toggleDevToolsClick = (
+      _item: Electron.MenuItem,
+      _window: Electron.BaseWindow | undefined,
+      event: Electron.KeyboardEvent,
+    ) => {
+      runMenuEffect(
+        "toggleDevTools",
+        event.triggeredByAccelerator === true
+          ? toggleDevToolsFromShortcut
+          : runMainContentsCommand("toggleDevTools"),
+      );
+    };
     const mainContentsClick = (command: DesktopWindow.MainWindowContentsCommand) => () => {
       runMenuEffect(command, runMainContentsCommand(command));
     };
@@ -340,7 +357,7 @@ export const make = Effect.gen(function* () {
           {
             label: m(msg("Toggle Developer Tools")),
             accelerator: environment.platform === "darwin" ? "Alt+Command+I" : "Ctrl+Shift+I",
-            click: mainContentsClick("toggleDevTools"),
+            click: toggleDevToolsClick,
           },
           { type: "separator" },
           { label: m(msg("Actual Size")), accelerator: "CmdOrCtrl+0", click: zoomClick("reset") },

@@ -1132,6 +1132,39 @@ function AgentBrowserAccessSetting() {
   );
 }
 
+function BrowserDevToolsShortcutSetting({ disabled }: { readonly disabled: boolean }) {
+  const searchableSetting = useSearchableSetting();
+  const gt = useGT();
+  const enabled = useClientSettings((settings) => settings.browserDevToolsShortcut);
+  const updateSettings = useUpdateScopedSettings();
+
+  return (
+    <SettingsRow
+      {...searchableSetting("browser-devtools-shortcut")}
+      devicePreference
+      description={gt`The Toggle Developer Tools shortcut opens DevTools for the browser tab on screen. View → Toggle Developer Tools still opens them for T3 Code.`}
+      resetAction={
+        !disabled && enabled ? (
+          <SettingResetButton
+            ariaLabel={gt`Reset Developer Tools shortcut to default`}
+            onClick={() => updateSettings({ browserDevToolsShortcut: false })}
+          />
+        ) : null
+      }
+      control={
+        <Switch
+          disabled={disabled}
+          checked={enabled}
+          onCheckedChange={(checked) =>
+            updateSettings({ browserDevToolsShortcut: Boolean(checked) })
+          }
+          aria-label={gt`Developer Tools shortcut opens browser DevTools`}
+        />
+      }
+    />
+  );
+}
+
 function BrowserAutoShowFloatingPreviewSetting({ disabled }: { readonly disabled: boolean }) {
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
@@ -1688,6 +1721,7 @@ export function BrowserSettingsPanel() {
           <BrowserProfilesSetting disabled={desktopOnly} />
           <BrowserLinkTargetSetting disabled={desktopOnly} />
           <BrowserAutoShowFloatingPreviewSetting disabled={desktopOnly} />
+          <BrowserDevToolsShortcutSetting disabled={desktopOnly} />
         </SettingsUnavailableGroup>
         {/* Not desktop-only: web clients search from server-run browser tabs too. */}
         <BrowserSearchEngineSetting />
