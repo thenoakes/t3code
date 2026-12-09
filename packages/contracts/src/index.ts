@@ -90,6 +90,8 @@ export * from "./gitGraph.ts";
 // Fork: what is using memory, for the sidebar memory indicator.
 export * from "./forkMemoryReport.ts";
 export * from "./serverHub.ts";
+// Fork: the Cleanup panel.
+export * from "./repoCleanup.ts";
 export * from "./tabHeaders.ts";
 export * from "./signInChecks.ts";
 export * from "./browserBreakpoints.ts";

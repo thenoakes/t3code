@@ -184,6 +184,8 @@ import * as ReviewService from "./review/ReviewService.ts";
 import * as GitGraph from "./gitGraph/GitGraph.ts";
 // Fork: the Server hub tab.
 import * as ServerHub from "./serverHub/ServerHub.ts";
+// Fork: the Cleanup panel.
+import * as RepoCleanup from "./repoCleanup/RepoCleanup.ts";
 // Fork: Nexus tools → Sign-in checks.
 import * as SignInChecks from "./signInChecks/SignInChecks.ts";
 import * as SourceControlProviderRegistry from "./sourceControl/SourceControlProviderRegistry.ts";
@@ -560,6 +562,12 @@ const layerGitGraph = GitGraph.layer.pipe(
 );
 
 const layerVcs = Layer.empty.pipe(
+  // Fork: the Cleanup panel; first, so the layers below provide its git and workspace services.
+  Layer.provideMerge(
+    RepoCleanup.layer.pipe(
+      Layer.provide(layerPullRequestService.pipe(Layer.provide(RuntimeLayer.layerProjectService))),
+    ),
+  ),
   Layer.provideMerge(VcsProjectConfig.layer),
   Layer.provideMerge(layerVcsDriverRegistry),
   Layer.provideMerge(VcsProvisioningService.layer.pipe(Layer.provide(layerVcsDriverRegistry))),

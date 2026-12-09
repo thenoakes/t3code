@@ -279,6 +279,8 @@ import { linkCreatedPullRequest } from "./git/linkCreatedPullRequest.ts";
 import * as ReviewService from "./review/ReviewService.ts";
 // Fork: the Git graph panel.
 import * as GitGraph from "./gitGraph/GitGraph.ts";
+// Fork: the Cleanup panel.
+import * as RepoCleanup from "./repoCleanup/RepoCleanup.ts";
 // Fork: the Server hub tab.
 import * as ServerHub from "./serverHub/ServerHub.ts";
 import * as SignInChecks from "./signInChecks/SignInChecks.ts";
@@ -2126,6 +2128,8 @@ export const layerWsRpc = (
       const review = yield* ReviewService.ReviewService;
       // Fork: the Git graph panel.
       const gitGraph = yield* GitGraph.GitGraph;
+      // Fork: the Cleanup panel.
+      const repoCleanup = yield* RepoCleanup.RepoCleanup;
       // Fork: the Server hub tab.
       const serverHub = yield* ServerHub.ServerHub;
       // Fork: Nexus tools → Sign-in checks.
@@ -4335,6 +4339,10 @@ export const layerWsRpc = (
         [WS_METHODS.gitGraphFetch]: (input) => gitGraph.fetch(input),
         [WS_METHODS.gitGraphPushPreview]: (input) => gitGraph.pushPreview(input),
         [WS_METHODS.gitGraphPush]: (input) => gitGraph.push(input),
+        // Fork: the Cleanup panel.
+        [WS_METHODS.repoCleanupScan]: (input) => repoCleanup.scan(input),
+        [WS_METHODS.repoCleanupMeasure]: (input) => repoCleanup.measure(input),
+        [WS_METHODS.repoCleanupDeleteBranch]: (input) => repoCleanup.deleteBranch(input),
         // Fork: the Server hub tab.
         [WS_METHODS.serverHubSubscribe]: (_input) => serverHub.states,
         [WS_METHODS.serverHubRefresh]: (_input) => serverHub.refresh,

@@ -178,6 +178,8 @@ import * as RepositoryIdentityResolver from "./project/RepositoryIdentityResolve
 import * as ResourceTelemetry from "./resourceTelemetry/ResourceTelemetry.ts";
 import * as ReviewService from "./review/ReviewService.ts";
 import * as GitGraph from "./gitGraph/GitGraph.ts";
+// Fork: the Cleanup panel.
+import * as RepoCleanup from "./repoCleanup/RepoCleanup.ts";
 // Fork: the Server hub tab.
 import * as SignInChecks from "./signInChecks/SignInChecks.ts";
 import * as ServerHub from "./serverHub/ServerHub.ts";
@@ -1679,6 +1681,7 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(ResourceTelemetry.ResourceTelemetry)({}),
   Layer.mock(ReviewService.ReviewService)({}),
   Layer.mock(GitGraph.GitGraph)({}),
+  Layer.mock(RepoCleanup.RepoCleanup)({}),
   Layer.mock(ServerHub.ServerHub)({}),
   Layer.mock(SignInChecks.SignInChecks)({}),
   Layer.mock(ScheduledTasks.ScheduledTaskService)({}),

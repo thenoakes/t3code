@@ -3,7 +3,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId, ScopedThreadRef, ServerSettings } from "@t3tools/contracts";
 import { msg, T } from "gt-react";
-import { GitGraphIcon, MonitorPlayIcon, type LucideIcon } from "lucide-react";
+import { BrushCleaningIcon, GitGraphIcon, MonitorPlayIcon, type LucideIcon } from "lucide-react";
 import { lazy, Suspense, type ComponentType } from "react";
 
 import type { NexusPanelKind } from "../../nexusPanelKinds";
@@ -39,6 +39,12 @@ const GitGraphPanel = lazy(() =>
   import("../gitGraph/GitGraphPanel").then((module) => ({ default: module.GitGraphPanel })),
 );
 
+const RepoCleanupPanel = lazy(() =>
+  import("../repoCleanup/RepoCleanupPanel").then((module) => ({
+    default: module.RepoCleanupPanel,
+  })),
+);
+
 const ServerHubPanel = lazy(() =>
   import("../serverHub/ServerHubPanel").then((module) => ({ default: module.ServerHubPanel })),
 );
@@ -60,6 +66,14 @@ export const NEXUS_PANELS: Readonly<Record<NexusPanelKind, NexusPanelDefinition>
     paletteSearchTerms: ["dev", "clients", "servers", "hub", "run", "start", "preview"],
     Content: ServerHubPanel,
     feature: "serverHub",
+  },
+  cleanup: {
+    kind: "cleanup",
+    label: msg("Cleanup"),
+    icon: BrushCleaningIcon,
+    shortcut: "C",
+    paletteSearchTerms: ["cleanup", "worktrees", "branches", "disk", "space", "prune", "merged"],
+    Content: RepoCleanupPanel,
   },
 };
 

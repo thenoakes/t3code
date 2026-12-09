@@ -241,6 +241,9 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.gitGraphCommitDetails]: AuthFilesystemReadScope,
   [WS_METHODS.gitGraphSearch]: AuthFilesystemReadScope,
   [WS_METHODS.gitGraphPushPreview]: AuthFilesystemReadScope,
+  // Fork: the Cleanup panel reads repository state and folder sizes.
+  [WS_METHODS.repoCleanupScan]: AuthFilesystemReadScope,
+  [WS_METHODS.repoCleanupMeasure]: AuthFilesystemReadScope,
   // Fork: the Server hub tab shows what dev servers run in a checkout, and starts and stops them as
   // a terminal would.
   [WS_METHODS.serverHubSubscribe]: AuthTerminalReadScope,

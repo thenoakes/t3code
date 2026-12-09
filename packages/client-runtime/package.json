@@ -408,6 +408,10 @@
       "types": "./src/state/gitGraph.ts",
       "default": "./src/state/gitGraph.ts"
     },
+    "./state/repoCleanup": {
+      "types": "./src/state/repoCleanup.ts",
+      "default": "./src/state/repoCleanup.ts"
+    },
     "./state/serverHub": {
       "types": "./src/state/serverHub.ts",
       "default": "./src/state/serverHub.ts"

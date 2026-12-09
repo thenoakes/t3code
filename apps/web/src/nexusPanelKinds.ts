@@ -1,6 +1,6 @@
 // Fork: Nexus's own right-panel tabs. Each is a singleton surface whose id is its kind; what it
 // shows and how it is offered lives in `components/nexusPanels/registry.tsx`.
-export const NEXUS_PANEL_KINDS = ["git-graph", "dev-clients"] as const;
+export const NEXUS_PANEL_KINDS = ["git-graph", "dev-clients", "cleanup"] as const;
 export type NexusPanelKind = (typeof NEXUS_PANEL_KINDS)[number];
 
 export type NexusPanelSurface = { id: NexusPanelKind; kind: NexusPanelKind };

@@ -204,6 +204,15 @@ import {
   GitGraphSearchInput,
   GitGraphSearchResult,
 } from "./gitGraph.ts";
+// Fork: the Cleanup panel.
+import {
+  RepoCleanupDeleteBranchInput,
+  RepoCleanupError,
+  RepoCleanupMeasureInput,
+  RepoCleanupMeasureResult,
+  RepoCleanupScanInput,
+  RepoCleanupScanResult,
+} from "./repoCleanup.ts";
 import {
   ReviewBranchCommitsInput,
   ReviewBranchCommitsResult,
@@ -635,6 +644,10 @@ export const WS_METHODS = {
   gitGraphFetch: "gitGraph.fetch",
   gitGraphPushPreview: "gitGraph.pushPreview",
   gitGraphPush: "gitGraph.push",
+  // Fork: the Cleanup panel.
+  repoCleanupScan: "repoCleanup.scan",
+  repoCleanupMeasure: "repoCleanup.measure",
+  repoCleanupDeleteBranch: "repoCleanup.deleteBranch",
   serverHubSubscribe: "serverHub.subscribe",
   serverHubRefresh: "serverHub.refresh",
   serverHubDefinitions: "serverHub.definitions",
@@ -2203,6 +2216,26 @@ const WsGitGraphPushRpc = Rpc.make(WS_METHODS.gitGraphPush, {
   error: Schema.Union([GitGraphError, EnvironmentAuthorizationError]),
 });
 
+// Fork: the Cleanup panel.
+const RepoCleanupRpcError = Schema.Union([RepoCleanupError, EnvironmentAuthorizationError]);
+
+const WsRepoCleanupScanRpc = Rpc.make(WS_METHODS.repoCleanupScan, {
+  payload: RepoCleanupScanInput,
+  success: RepoCleanupScanResult,
+  error: RepoCleanupRpcError,
+});
+
+const WsRepoCleanupMeasureRpc = Rpc.make(WS_METHODS.repoCleanupMeasure, {
+  payload: RepoCleanupMeasureInput,
+  success: RepoCleanupMeasureResult,
+  error: RepoCleanupRpcError,
+});
+
+const WsRepoCleanupDeleteBranchRpc = Rpc.make(WS_METHODS.repoCleanupDeleteBranch, {
+  payload: RepoCleanupDeleteBranchInput,
+  error: RepoCleanupRpcError,
+});
+
 // Fork: the Server hub optional feature.
 const ServerHubRpcError = Schema.Union([ServerHubError, EnvironmentAuthorizationError]);
 
@@ -3075,6 +3108,10 @@ export const WsRpcGroup = RpcGroup.make(
   WsGitGraphFetchRpc,
   WsGitGraphPushPreviewRpc,
   WsGitGraphPushRpc,
+  // Fork: the Cleanup panel.
+  WsRepoCleanupScanRpc,
+  WsRepoCleanupMeasureRpc,
+  WsRepoCleanupDeleteBranchRpc,
   WsTerminalOpenRpc,
   WsTerminalAttachRpc,
   WsTerminalObserveRpc,
