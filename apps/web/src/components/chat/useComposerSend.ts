@@ -109,6 +109,7 @@ import {
 import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { threadEnvironment } from "../../state/threads";
+import { composerIssueReferences } from "../issue/issueComposerReference";
 import { vcsEnvironment } from "../../state/vcs";
 import { runMobileComposerTransition } from "./draftHeroTransition";
 import { useClientSettingsHydrated } from "../../hooks/useSettings";
@@ -407,6 +408,7 @@ export function useComposerSend(input: ComposerSendInput) {
   const startThreadTurn = useOrchestrationCommand(threadEnvironment.startTurn, {
     reportFailure: false,
   });
+  const linkThreadIssue = useAtomCommand(threadEnvironment.linkIssue, { reportFailure: false });
   const uploadThreadFeedback = useOrchestrationCommand(threadEnvironment.uploadFeedback, {
     reportFailure: false,
   });
@@ -1602,6 +1604,10 @@ export function useComposerSend(input: ComposerSendInput) {
     let turnStartSucceeded = false;
     if (failure === null && turnAttachmentsResult._tag === "Success") {
       const sendGroup = draftSendGroup(draftThread?.group, environmentId);
+      const sentIssues = composerIssueReferences(composerReviewCommentsSnapshot);
+      const suggestedBranch = isLocalDraftThread
+        ? sentIssues.find((issue) => issue.branchName !== undefined)?.branchName
+        : undefined;
       const bootstrap =
         isLocalDraftThread || baseBranchForWorktree
           ? {
@@ -1630,6 +1636,7 @@ export function useComposerSend(input: ComposerSendInput) {
                     prepareWorktree: {
                       projectCwd: activeProject.workspaceRoot,
                       baseBranch: baseBranchForWorktree,
+                      ...(suggestedBranch === undefined ? {} : { suggestedBranch }),
                       ...(startFromOrigin ? { startFromOrigin: true } : {}),
                       ...(worktreeRepositories ? { repositories: worktreeRepositories } : {}),
                     },
@@ -1711,6 +1718,16 @@ export function useComposerSend(input: ComposerSendInput) {
               cwd: activeThread.worktreePath ?? activeProject.workspaceRoot,
               fresh: true,
             },
+          });
+        }
+        for (const { branchName: _branchName, ...issue } of sentIssues) {
+          void linkThreadIssue({
+            environmentId,
+            input: { threadId: threadIdForSend, ...issue, source: "manual" },
+          }).then((result) => {
+            if (result._tag === "Failure") {
+              console.warn("Failed to link the referenced issue to its thread.", result);
+            }
           });
         }
         if (checkoutPullRequestUrl) {

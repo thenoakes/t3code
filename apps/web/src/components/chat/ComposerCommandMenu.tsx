@@ -37,6 +37,8 @@ import { PierreEntryIcon } from "./PierreEntryIcon";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { ComposerBanner } from "./ComposerBanner";
 import { resolvePullRequestState } from "../pullRequest/pullRequestPresentation";
+import { issueTrackerPresentation } from "../issue/issuePresentation";
+import type { ComposerIssueReference } from "../../reviewCommentContext";
 
 export type ComposerCommandItem =
   | {
@@ -75,6 +77,13 @@ export type ComposerCommandItem =
       id: string;
       type: "pull-request";
       pullRequest: PullRequestContextMetadata;
+      label: string;
+      description: string;
+    }
+  | {
+      id: string;
+      type: "issue";
+      issue: ComposerIssueReference;
       label: string;
       description: string;
     }
@@ -264,7 +273,7 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
                 ? props.triggerKind === "skill" || props.triggerKind === "slash-command"
                   ? gt`Searching workspace skills...`
                   : props.triggerKind === "pull-request"
-                    ? gt`Finding pull request...`
+                    ? gt`Finding issues and pull requests...`
                     : gt`Searching workspace files...`
                 : (props.emptyStateText ??
                   (props.triggerKind === "skill"
@@ -298,6 +307,8 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
     props.triggerKind === "slash-command" && props.item.type === "skill" ? props.item.skill : null;
   const pullRequestPresentation =
     props.item.type === "pull-request" ? resolvePullRequestState(props.item.pullRequest, m) : null;
+  const IssueTrackerIcon =
+    props.item.type === "issue" ? issueTrackerPresentation(props.item.issue.tracker).Icon : null;
   const descriptionRef = useRef<HTMLSpanElement>(null);
   const [descriptionTruncated, setDescriptionTruncated] = useState(false);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- measures the rendered description so only cut-off text gets a tooltip
@@ -358,6 +369,9 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
           iconClassName="size-4"
         />
       ) : null}
+      {IssueTrackerIcon ? (
+        <IssueTrackerIcon aria-hidden="true" className="size-4 shrink-0 text-secondary-label" />
+      ) : null}
       {pullRequestPresentation ? (
         <pullRequestPresentation.Icon
           role="img"
@@ -408,7 +422,7 @@ export function composerSuggestionOptionId(listId: string, itemId: string): stri
 
 const LISTBOX_LABEL_BY_TRIGGER: Record<ComposerTriggerKind, string> = {
   path: msg("Files and folders"),
-  "pull-request": msg("Pull requests"),
+  "pull-request": msg("Issues and pull requests"),
   "slash-command": msg("Commands"),
   skill: msg("Skills"),
 };

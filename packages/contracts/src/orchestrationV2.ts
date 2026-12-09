@@ -890,6 +890,8 @@ export const OrchestrationV2ThreadLaunchWorkspaceStrategy = Schema.Union([
     type: Schema.Literal("worktree"),
     baseRef: GitRefName,
     branch: Schema.optional(GitRefName),
+    /** Names the branch in place of a generated name; a taken name gets a suffix. */
+    suggestedBranch: Schema.optional(GitRefName),
     startFromOrigin: Schema.optional(Schema.Boolean),
     repositories: Schema.optional(
       Schema.Array(Schema.Struct({ path: TrimmedNonEmptyString }))

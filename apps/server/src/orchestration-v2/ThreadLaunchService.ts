@@ -88,6 +88,7 @@ export type ThreadLaunchWorkspaceStrategy =
       readonly type: "worktree";
       readonly baseRef: string;
       readonly branch?: string | undefined;
+      readonly suggestedBranch?: string | undefined;
       readonly startFromOrigin?: boolean | undefined;
       readonly repositories?: ReadonlyArray<{ readonly path: string }> | undefined;
     };
@@ -693,6 +694,9 @@ const make = Effect.gen(function* () {
       const initialMessage = input.initialMessage;
       const generateBranchNameFor = Effect.fn("ThreadLaunchService.generateBranchNameFor")(
         function* (cwd: string, message: ThreadLaunchInitialMessage) {
+          if (input.workspaceStrategy.type === "worktree" && input.workspaceStrategy.suggestedBranch) {
+            return { branch: input.workspaceStrategy.suggestedBranch, exactName: false };
+          }
           const settings = resolveProjectSettings(
             yield* serverSettings.getSettings,
             input.projectId,

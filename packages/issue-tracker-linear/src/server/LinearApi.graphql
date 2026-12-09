@@ -57,6 +57,7 @@ fragment LinearComment on Comment {
 fragment LinearIssue on Issue {
   id
   identifier
+  branchName
   number
   title
   url

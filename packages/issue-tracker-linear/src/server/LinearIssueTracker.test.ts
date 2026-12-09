@@ -33,6 +33,7 @@ const issue = (
 ): Record<string, unknown> => ({
   id: `iss_${identifier}`,
   identifier,
+  branchName: `theo/${identifier.toLowerCase()}`,
   number: Number(identifier.split("-")[1]),
   title: `Issue ${identifier}`,
   url: `https://linear.app/acme/issue/${identifier}`,
