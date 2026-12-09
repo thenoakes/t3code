@@ -51,6 +51,7 @@ import {
   CircleDashedIcon,
   CircleDotDashedIcon,
   ClockIcon,
+  EyeIcon,
   FolderGit2Icon,
   GitBranchIcon,
   MessageCircleQuestionIcon,
@@ -103,6 +104,7 @@ import {
   hasUnseenCompletion,
   resolveThreadListRowStatus,
   shouldRecedeThreadListRow,
+  watchedPullRequestCount,
 } from "@t3tools/client-runtime/state/thread-status";
 import {
   animateSidebarLayoutChanges,
@@ -669,6 +671,7 @@ const TOP_STATUS_ICONS = {
   failed: CircleAlertIcon,
   done: CircleCheckIcon,
   woke: AlarmClockIcon,
+  watching: EyeIcon,
 } as const;
 
 function TopStatusIcon(props: { icon: keyof typeof TOP_STATUS_ICONS; className: string }) {
@@ -928,6 +931,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     wokeAtDate !== null &&
     (lastVisitedDate === null || lastVisitedDate < wokeAtDate) &&
     thread.settledOverride !== "settled";
+  const watchedPullRequests = watchedPullRequestCount(thread);
   const shouldRecede = shouldRecedeThreadListRow({
     status,
     isUnread,
@@ -995,7 +999,20 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                           icon: "done" as const,
                           className: "text-success-foreground",
                         }
-                      : null;
+                      : watchedPullRequests > 0
+                        ? {
+                            label:
+                              watchedPullRequests === 1
+                                ? gt({
+                                    context: "thread status: watching a pull request",
+                                  })`Watching PR`
+                                : gt({
+                                    context: "thread status: watching pull requests",
+                                  })`Watching PRs`,
+                            icon: "watching" as const,
+                            className: "text-muted-foreground",
+                          }
+                        : null;
   const topStatus =
     status === "connecting" || status === "reconnecting" || status === "offline"
       ? {

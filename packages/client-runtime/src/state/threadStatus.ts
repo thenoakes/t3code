@@ -1,4 +1,5 @@
 import { resolveThreadConnectionStatus, type EnvironmentThreadShell } from "./models.ts";
+import { isPullRequestWatchTask } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { hasUnseenRunFailure } from "./threadSettled.ts";
 
 export type ThreadListStatus =
@@ -82,6 +83,16 @@ export function resolveThreadListStatus(thread: ThreadListStatusInput): ThreadLi
     return thread.runtime.lastErrorClass === "usage_limit" ? "limited" : "failed";
   }
   return "ready";
+}
+
+/**
+ * Pull requests the thread still watches. Once their checks finish the watch no longer holds the
+ * run, so the row reads as ready while the agent will still wake on review activity.
+ */
+export function watchedPullRequestCount(
+  thread: Pick<ThreadListStatusInput, "pendingBackgroundTasks">,
+): number {
+  return (thread.pendingBackgroundTasks ?? []).filter(isPullRequestWatchTask).length;
 }
 
 /** Row status: a failure the user has already opened settles to ready, like Done. */
