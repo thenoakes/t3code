@@ -1,3 +1,4 @@
+import { isIssueReferenceContext } from "../components/issue/issueComposerReference";
 import {
   capitalizeTerm,
   sourceControlClients,
@@ -117,6 +118,7 @@ export function reviewCommentContextLabel(
   if (isPullRequestSummaryContext(comment) && pullRequestNumber !== null) {
     return `#${pullRequestNumber}`;
   }
+  if (isIssueReferenceContext(comment)) return comment.filePath;
   const diffRange = /^([+-]?)(\d+)(?: to \1(\d+))?$/u.exec(comment.rangeLabel);
   const rangeLabel = diffRange
     ? diffRangeLabel(diffRange[2]!, diffRange[3], diffRange[1] === "-", resolve)

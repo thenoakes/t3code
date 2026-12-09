@@ -5,6 +5,8 @@ import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
 import { documentChipKindForFileName } from "~/pierre-icons";
 import { isSvgAttachment } from "@t3tools/shared/image";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
+import { IssueGlyph } from "../issue/issuePresentation";
+import { isIssueReferenceContext } from "../issue/issueComposerReference";
 import { ReadOnlySourcePreview } from "../files/AttachmentFilePreview";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { COMPOSER_CONTEXT_KINDS } from "@t3tools/contracts";
@@ -477,10 +479,13 @@ const userMessageContextPresentationRegistry = createContextPresentationRegistry
           return <UnavailableUserMessageContextChip {...context} />;
         }
         const isPullRequest = isPullRequestSummaryContext(record);
+        const isIssue = isIssueReferenceContext(record);
         const label = reviewCommentContextLabel(record, context.m);
         const kindLabel = isPullRequest
           ? pullRequestContextKindLabel(record, context.m)
-          : context.m(msg("Review comment"));
+          : isIssue
+            ? context.m(msg("Issue"))
+            : context.m(msg("Review comment"));
         const pullRequestState = pullRequestContextDisplayState(record) ?? "unknown";
         if (isPullRequest && record.pullRequest !== undefined) {
           return (
@@ -502,7 +507,15 @@ const userMessageContextPresentationRegistry = createContextPresentationRegistry
                 : context.m(msg`${{ kind: kindLabel }}, ${{ label }}`)
             }
             kind={isPullRequest ? PULL_REQUEST_CHIP_KINDS[pullRequestState] : "review-comment"}
-            icon={isPullRequest ? <PullRequestGlyph.pullRequest /> : <MessageCircleIcon />}
+            icon={
+              isPullRequest ? (
+                <PullRequestGlyph.pullRequest />
+              ) : isIssue ? (
+                <IssueGlyph.issue />
+              ) : (
+                <MessageCircleIcon />
+              )
+            }
             label={label}
             onPreload={preloadUserMessageReviewCommentCard}
           >

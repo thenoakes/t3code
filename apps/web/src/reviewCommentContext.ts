@@ -1,5 +1,11 @@
 import type { FileDiffMetadata, SelectedLineRange, SelectionSide } from "@pierre/diffs";
-import { PullRequestContextMetadata, type PullRequestReviewPosition } from "@t3tools/contracts";
+import {
+  ProjectId,
+  PullRequestContextMetadata,
+  ThreadIssueKey,
+  TrimmedNonEmptyString,
+  type PullRequestReviewPosition,
+} from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import {
   type DiffExcerptLine,
@@ -17,6 +23,17 @@ const ReviewCommentSelectionSchema = Schema.Struct({
 });
 type ReviewCommentSelection = typeof ReviewCommentSelectionSchema.Type;
 
+/** The issue an issue chip names: enough to link it to the thread and name its branch. */
+export const ComposerIssueReferenceSchema = Schema.Struct({
+  ...ThreadIssueKey.fields,
+  projectId: ProjectId,
+  displayKey: TrimmedNonEmptyString,
+  title: TrimmedNonEmptyString,
+  url: TrimmedNonEmptyString,
+  branchName: Schema.optional(TrimmedNonEmptyString),
+});
+export type ComposerIssueReference = typeof ComposerIssueReferenceSchema.Type;
+
 export const ReviewCommentContextSchema = Schema.Struct({
   id: Schema.String,
   sectionId: Schema.String,
@@ -30,6 +47,7 @@ export const ReviewCommentContextSchema = Schema.Struct({
   fenceLanguage: Schema.optional(Schema.String),
   selection: Schema.optional(ReviewCommentSelectionSchema),
   pullRequest: Schema.optional(PullRequestContextMetadata),
+  issue: Schema.optional(ComposerIssueReferenceSchema),
 });
 
 export interface ReviewCommentContext {
@@ -45,6 +63,7 @@ export interface ReviewCommentContext {
   readonly fenceLanguage?: string | undefined;
   readonly selection?: ReviewCommentSelection | undefined;
   readonly pullRequest?: PullRequestContextMetadata | undefined;
+  readonly issue?: ComposerIssueReference | undefined;
 }
 
 export function formatReviewCommentFence(language: string, contents: string): string {
