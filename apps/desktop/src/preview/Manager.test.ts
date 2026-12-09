@@ -1042,6 +1042,46 @@ describe("PreviewManager", () => {
     ),
   );
 
+  effectIt.effect("restarts a first load that began before the tab's headers were attached", () =>
+    withManager((manager) =>
+      Effect.gen(function* () {
+        const listeners = new Map<string, Array<(...args: unknown[]) => void>>();
+        const loadURL = vi.fn(async (_url: string) => undefined);
+        const reload = vi.fn();
+        const wc = Object.assign(
+          makeTestPreviewWebContents(async () => makeStillImage()),
+          {
+            getURL: () => "",
+            isLoadingMainFrame: () => true,
+            isDevToolsOpened: () => false,
+            getUserAgent: () => "Electron",
+            loadURL,
+            reload,
+            once: vi.fn(),
+            on: (event: string, listener: (...args: unknown[]) => void) => {
+              listeners.set(event, [...(listeners.get(event) ?? []), listener]);
+            },
+          },
+        );
+        fromId.mockReturnValue(wc);
+        yield* manager.createTab("tab_headers");
+        yield* manager.setHeaders("tab_headers", [
+          { name: "spx-variant-selector", value: "timestamps", hosts: ["example.dev"] },
+        ]);
+        yield* manager.prepareWebview(wc);
+        for (const listener of listeners.get("did-start-navigation") ?? []) {
+          listener({ isMainFrame: true, isSameDocument: false, url: "https://app.example.dev/" });
+        }
+
+        yield* manager.registerWebview("tab_headers", wc.id);
+        yield* Effect.yieldNow;
+
+        expect(loadURL).toHaveBeenCalledExactlyOnceWith("https://app.example.dev/");
+        expect(reload).not.toHaveBeenCalled();
+      }),
+    ),
+  );
+
   effectIt.effect("preserves postBody on in-place window-open navigations", () =>
     withManager((manager) =>
       Effect.gen(function* () {

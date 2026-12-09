@@ -673,6 +673,8 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
   const tabLifecycleGenerations = new Map<string, number>();
   // A guest can fail its first load before registerWebview installs its tab listeners.
   const guestLoadFailures = new Map<number, PreviewAutomationLoadError>();
+  // getURL reports only committed pages, so a guest's in-flight first load is tracked here.
+  const guestNavigationUrls = new Map<number, string>();
 
   const attempt = <A>(errorContext: PreviewOperationContext, evaluate: () => A) =>
     Effect.try({
@@ -2186,7 +2188,9 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
     ).pipe(Effect.ignore);
     yield* rendererHistory.register(wc, { surface: "preview" });
     wc.on("did-start-navigation", (event) => {
-      if (event.isMainFrame && !event.isSameDocument) guestLoadFailures.delete(webContentsId);
+      if (!event.isMainFrame || event.isSameDocument) return;
+      guestLoadFailures.delete(webContentsId);
+      guestNavigationUrls.set(webContentsId, event.url);
     });
     wc.on("did-fail-load", (_event, code, description, validatedUrl, isMainFrame) => {
       if (code === -3 || !isMainFrame) return;
@@ -2198,6 +2202,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
     });
     wc.once("destroyed", () => {
       guestLoadFailures.delete(webContentsId);
+      guestNavigationUrls.delete(webContentsId);
       runFork(
         Effect.gen(function* () {
           yield* hideDestroyedGuest(webContentsId);
@@ -2814,10 +2819,16 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
   });
 
   // Fork: the Tab headers optional feature.
-  const reloadForHeaders = (tabId: string, wc: Electron.WebContents) =>
-    /^https?:/.test(wc.getURL())
-      ? attempt({ operation: "reloadForHeaders", tabId, webContentsId: wc.id }, () => wc.reload())
-      : Effect.void;
+  // A load still in flight already sent its request, so it restarts rather than reloading the last page.
+  const reloadForHeaders = (tabId: string, wc: Electron.WebContents) => {
+    const context = { operation: "reloadForHeaders", tabId, webContentsId: wc.id };
+    const loadingUrl = wc.isLoadingMainFrame() ? guestNavigationUrls.get(wc.id) : undefined;
+    if (!/^https?:/.test(loadingUrl ?? wc.getURL())) return Effect.void;
+    if (loadingUrl === undefined) return attempt(context, () => wc.reload());
+    return Effect.sync(() => {
+      runFork(attemptPromise(context, () => wc.loadURL(loadingUrl)).pipe(Effect.ignore));
+    });
+  };
 
   const setHeaders = Effect.fn("PreviewManager.setHeaders")(function* (
     tabId: string,
