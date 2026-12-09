@@ -211,9 +211,11 @@ const WEEKDAY_INDEX = {
 
 /** A wake so far out it never comes; the thread stays snoozed until woken by hand. */
 const INDEFINITE_SNOOZE_UNTIL = "9999-12-31T23:59:59.000Z";
+// Agents set far-future wakes themselves (e.g. 9999-12-31T00:00Z); treat any as indefinite.
+const INDEFINITE_SNOOZE_THRESHOLD_MS = Date.parse("3000-01-01T00:00:00.000Z");
 
 export function isIndefiniteSnooze(snoozedUntil: string): boolean {
-  return Date.parse(snoozedUntil) >= Date.parse(INDEFINITE_SNOOZE_UNTIL);
+  return Date.parse(snoozedUntil) >= INDEFINITE_SNOOZE_THRESHOLD_MS;
 }
 
 export interface SnoozePreset {
