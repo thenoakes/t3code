@@ -59,13 +59,19 @@ its top tells agents what is gone, so the rest of the file needs no edits.
 
 ## Syncing upstream
 
+Sync in a separate worktree so the main checkout is left alone. A branch can be checked out in
+only one worktree, so keep the main checkout off `thin`:
+
 ```bash
-git switch thin
+git worktree add ../sync-thin thin
+cd ../sync-thin
 fork/sync-upstream.sh
 ```
 
 The script merges `upstream/main`, deletes the removed paths again, regenerates the lockfile and
-lists any conflicts left. Resolve them, typecheck, commit, then merge `thin` into `nexus`.
+lists any conflicts left. Resolve them, type-check, commit. Then merge `thin` into a temporary
+branch made from `nexus` in the same worktree, type-check it, and fast-forward `nexus` to it from
+wherever `nexus` is checked out (`git merge --ff-only <branch>`).
 
 ## Node
 

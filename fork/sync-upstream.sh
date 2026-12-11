@@ -19,6 +19,12 @@ fi
 git config rerere.enabled true
 git config rerere.autoupdate true
 
+# Non-interactive shells often skip mise activation and get an older Node, under which installs
+# silently drop native bindings. Run Node tooling through mise when it is available.
+run() {
+  if command -v mise > /dev/null; then mise exec -- "$@"; else "$@"; fi
+}
+
 git fetch upstream
 git branch -f main upstream/main
 
@@ -50,18 +56,20 @@ if [ "$(cat .node-version 2>/dev/null)" != "$engines_node" ]; then
   echo "Node pin moved to $engines_node; install it (mise install) before continuing."
 fi
 
-vp i
-git add pnpm-lock.yaml
-
-unmerged="$(git diff --name-only --diff-filter=U)"
+# Install only once nothing but the lockfile conflicts: a conflicted pnpm-workspace.yaml stops it.
+unmerged="$(git diff --name-only --diff-filter=U -- . ':!pnpm-lock.yaml')"
 if [ -n "$unmerged" ]; then
   echo
-  echo "Resolve these, then run: git add <files> && git commit"
+  echo "Resolve these and git add them, then run: mise exec -- vp i && git add pnpm-lock.yaml"
   echo "$unmerged"
   exit 1
 fi
 
+run vp i
+git add pnpm-lock.yaml
+
 echo
 echo "Ready to commit. Before committing, check for new references to removed code:"
 echo "  git diff --cached --name-only | xargs grep -l -E 'apps/(mobile|marketing)' 2>/dev/null"
-echo "Then run: vp run typecheck (in apps/server, apps/web, packages/client-runtime) and git commit"
+echo "Then type-check and commit:"
+echo "  mise exec -- pnpm exec effect-tsgo vp check --no-fmt --no-lint && git commit"
