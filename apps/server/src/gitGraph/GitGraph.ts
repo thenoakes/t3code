@@ -1,4 +1,5 @@
-// Fork: the Git graph panel's history of a thread's checkout, with fetch, push and search.
+// Fork: the Git graph panel's history of a thread's checkout, with fetch, push, search and its
+// uncommitted changes.
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -7,7 +8,9 @@ import * as Path from "effect/Path";
 
 import {
   GitGraphError,
+  type GitGraphChangesResult,
   type GitGraphCommit,
+  type GitGraphCommitChangesInput,
   type GitGraphCommitDetails,
   type GitGraphCommitDetailsInput,
   type GitGraphFetchInput,
@@ -20,9 +23,14 @@ import {
   type GitGraphScope,
   type GitGraphSearchInput,
   type GitGraphSearchResult,
+  type GitGraphStashChangesInput,
+  type GitGraphWorkingChanges,
+  type GitGraphWorkingChangesInput,
+  type ThreadId,
 } from "@t3tools/contracts";
 
 import * as ServerConfig from "../config.ts";
+import * as GitManager from "../git/GitManager.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as KnownWorkspaces from "../workspace/KnownWorkspaces.ts";
 
@@ -150,6 +158,29 @@ export const parseLog = (stdout: string): GitGraphCommit[] =>
     }),
   );
 
+// Both sides of an unmerged path are one of these pairs in porcelain status.
+const UNMERGED = new Set(["DD", "AU", "UD", "UA", "DU", "AA", "UU"]);
+
+/** Counts `git status --porcelain=v1 -z` entries; a rename's source path is its own field. */
+export const parseWorkingChanges = (stdout: string): GitGraphWorkingChanges => {
+  const counts = { staged: 0, unstaged: 0, untracked: 0 };
+  const fields = stdout.split("\0");
+  for (let index = 0; index < fields.length; index++) {
+    const entry = fields[index]!;
+    if (entry.length < 4) continue;
+    const xy = entry.slice(0, 2);
+    if (xy === "??") counts.untracked++;
+    else if (xy === "!!") continue;
+    else if (UNMERGED.has(xy)) counts.unstaged++;
+    else {
+      if (xy[0] !== " ") counts.staged++;
+      if (xy[1] !== " ") counts.unstaged++;
+    }
+    if (xy[0] === "R" || xy[0] === "C") index++;
+  }
+  return counts;
+};
+
 export const parseCommitDetails = (stdout: string): GitGraphCommitDetails | null => {
   const fields = stdout.split("\0");
   if (fields.length < DETAILS_FIELDS.length) return null;
@@ -178,6 +209,25 @@ export const parseCommitDetails = (stdout: string): GitGraphCommitDetails | null
   };
 };
 
+/** Writes messages for uncommitted changes and announces that they changed; GitManager's in production. */
+export class GitGraphWriter extends Context.Service<
+  GitGraphWriter,
+  {
+    readonly generateChangesMessage: GitManager.GitManager["Service"]["generateChangesMessage"];
+    readonly invalidateStatus: (cwd: string) => Effect.Effect<void>;
+  }
+>()("t3/gitGraph/GitGraph/GitGraphWriter") {}
+
+export const layerWriter = Layer.effect(
+  GitGraphWriter,
+  Effect.map(GitManager.GitManager, (gitManager) =>
+    GitGraphWriter.of({
+      generateChangesMessage: gitManager.generateChangesMessage,
+      invalidateStatus: gitManager.invalidateStatus,
+    }),
+  ),
+);
+
 export class GitGraph extends Context.Service<
   GitGraph,
   {
@@ -193,6 +243,17 @@ export class GitGraph extends Context.Service<
       input: GitGraphPushPreviewInput,
     ) => Effect.Effect<GitGraphPushPreview, GitGraphError>;
     readonly push: (input: GitGraphPushInput) => Effect.Effect<void, GitGraphError>;
+    readonly workingChanges: (
+      input: GitGraphWorkingChangesInput,
+    ) => Effect.Effect<GitGraphWorkingChanges, GitGraphError>;
+    /** Commits with a message the source control writer model writes from the changes. */
+    readonly commitChanges: (
+      input: GitGraphCommitChangesInput,
+    ) => Effect.Effect<GitGraphChangesResult, GitGraphError>;
+    /** Stashes every change, untracked files included, under a generated message. */
+    readonly stashChanges: (
+      input: GitGraphStashChangesInput,
+    ) => Effect.Effect<GitGraphChangesResult, GitGraphError>;
   }
 >()("t3/gitGraph/GitGraph") {}
 
@@ -202,6 +263,7 @@ const make = Effect.gen(function* () {
   const path = yield* Path.Path;
   const git = yield* GitVcsDriver.GitVcsDriver;
   const knownWorkspaces = yield* KnownWorkspaces.KnownWorkspaces;
+  const writer = yield* GitGraphWriter;
 
   const fail = (operation: string, cwd: string, detail: string) =>
     new GitGraphError({ operation, cwd, detail });
@@ -488,7 +550,87 @@ const make = Effect.gen(function* () {
     );
   });
 
-  return GitGraph.of({ log, commitDetails, search, fetch, pushPreview, push });
+  const workingChanges: GitGraph["Service"]["workingChanges"] = Effect.fn(
+    "GitGraph.workingChanges",
+  )(function* (input) {
+    yield* assertKnownWorkspace("workingChanges", input.cwd);
+    const result = yield* run(
+      "workingChanges",
+      input.cwd,
+      ["--no-optional-locks", "status", "--porcelain=v1", "-z", "--untracked-files=normal"],
+      LOG_MAX_OUTPUT_BYTES,
+    );
+    if (result.exitCode !== 0) {
+      return yield* fail("workingChanges", input.cwd, result.stderr.trim() || "git status failed.");
+    }
+    return parseWorkingChanges(result.stdout);
+  });
+
+  const generateMessage = (
+    operation: string,
+    input: { readonly cwd: string; readonly threadId?: ThreadId },
+    scope: "staged" | "all",
+  ) =>
+    writer.generateChangesMessage({ cwd: input.cwd, scope, threadId: input.threadId }).pipe(
+      Effect.mapError((cause) => fail(operation, input.cwd, cause.message)),
+      Effect.filterOrFail(
+        (message) => message !== null,
+        () =>
+          fail(
+            operation,
+            input.cwd,
+            scope === "staged" ? "Nothing is staged." : "There are no changes.",
+          ),
+      ),
+    );
+
+  const commitChanges: GitGraph["Service"]["commitChanges"] = Effect.fn("GitGraph.commitChanges")(
+    function* (input) {
+      yield* assertKnownWorkspace("commitChanges", input.cwd);
+      const message = yield* generateMessage("commitChanges", input, input.scope);
+      yield* git
+        .commit(
+          input.cwd,
+          message.subject,
+          message.body,
+          input.scope === "all" ? { stage: {} } : undefined,
+        )
+        .pipe(
+          Effect.mapError((cause) => fail("commitChanges", input.cwd, cause.detail)),
+          Effect.ensuring(writer.invalidateStatus(input.cwd)),
+        );
+      return { subject: message.subject };
+    },
+  );
+
+  const stashChanges: GitGraph["Service"]["stashChanges"] = Effect.fn("GitGraph.stashChanges")(
+    function* (input) {
+      yield* assertKnownWorkspace("stashChanges", input.cwd);
+      const message = yield* generateMessage("stashChanges", input, "all");
+      const result = yield* run(
+        "stashChanges",
+        input.cwd,
+        ["stash", "push", "--include-untracked", "--message", message.subject],
+        SMALL_OUTPUT_BYTES,
+      ).pipe(Effect.ensuring(writer.invalidateStatus(input.cwd)));
+      if (result.exitCode !== 0) {
+        return yield* fail("stashChanges", input.cwd, result.stderr.trim() || "git stash failed.");
+      }
+      return { subject: message.subject };
+    },
+  );
+
+  return GitGraph.of({
+    log,
+    commitDetails,
+    search,
+    fetch,
+    pushPreview,
+    push,
+    workingChanges,
+    commitChanges,
+    stashChanges,
+  });
 });
 
 export const layer = Layer.effect(GitGraph, make);

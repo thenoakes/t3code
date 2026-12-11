@@ -13,8 +13,25 @@ import * as GitGraph from "./GitGraph.ts";
 
 const layer = (workspaceRoot: string) =>
   GitGraph.layer.pipe(
+    // The server's own folder is the only workspace, so every other folder is refused.
     Layer.provide(
-      Layer.mock(KnownWorkspaces.KnownWorkspaces)({ contains: () => Effect.succeed(false) }),
+      Layer.succeed(
+        KnownWorkspaces.KnownWorkspaces,
+        KnownWorkspaces.KnownWorkspaces.of({
+          contains: () => Effect.succeed(false),
+          assertContains: (cwd) => Effect.fail(new KnownWorkspaces.UnknownWorkspaceError({ cwd })),
+        }),
+      ),
+    ),
+    Layer.provide(
+      Layer.succeed(
+        GitGraph.GitGraphWriter,
+        GitGraph.GitGraphWriter.of({
+          generateChangesMessage: (input) =>
+            Effect.succeed({ subject: `Save ${input.scope} changes`, body: "" }),
+          invalidateStatus: () => Effect.void,
+        }),
+      ),
     ),
     Layer.provideMerge(GitVcsDriver.layer),
     Layer.provide(ServerConfig.layerTest(workspaceRoot, { prefix: "t3-git-graph-base-" })),
@@ -151,6 +168,54 @@ it.layer(NodeServices.layer)("GitGraph", (it) => {
           yield* git(repo, "ls-remote", "origin", "refs/heads/main"),
           `${yield* git(repo, "rev-parse", "main")}\trefs/heads/main`,
         );
+      }).pipe(Effect.provide(layer(repo)));
+    }),
+  );
+
+  it.effect("counts staged and unstaged changes, then commits and stashes them", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const repo = yield* fs.makeTempDirectoryScoped({ prefix: "t3-git-graph-" });
+
+      yield* Effect.gen(function* () {
+        const graph = yield* GitGraph.GitGraph;
+        yield* git(repo, "init", "-q", "-b", "main");
+        yield* git(repo, "config", "user.name", "Ada");
+        yield* git(repo, "config", "user.email", "ada@example.com");
+        yield* fs.writeFileString(`${repo}/tracked.txt`, "one\n");
+        yield* git(repo, "add", "tracked.txt");
+        yield* git(repo, "commit", "-q", "-m", "first");
+
+        yield* fs.writeFileString(`${repo}/tracked.txt`, "two\n");
+        yield* fs.writeFileString(`${repo}/staged.txt`, "new\n");
+        yield* git(repo, "add", "staged.txt");
+        yield* fs.writeFileString(`${repo}/untracked.txt`, "loose\n");
+        assert.deepStrictEqual(yield* graph.workingChanges({ cwd: repo }), {
+          staged: 1,
+          unstaged: 1,
+          untracked: 1,
+        });
+
+        const committed = yield* graph.commitChanges({ cwd: repo, scope: "staged" });
+        assert.strictEqual(committed.subject, "Save staged changes");
+        assert.strictEqual(yield* git(repo, "log", "-1", "--format=%s"), "Save staged changes");
+        assert.strictEqual(
+          yield* git(repo, "show", "--format=", "--name-only", "HEAD"),
+          "staged.txt",
+        );
+        assert.deepStrictEqual(yield* graph.workingChanges({ cwd: repo }), {
+          staged: 0,
+          unstaged: 1,
+          untracked: 1,
+        });
+
+        yield* graph.stashChanges({ cwd: repo });
+        assert.deepStrictEqual(yield* graph.workingChanges({ cwd: repo }), {
+          staged: 0,
+          unstaged: 0,
+          untracked: 0,
+        });
+        assert.include(yield* git(repo, "stash", "list"), "Save all changes");
       }).pipe(Effect.provide(layer(repo)));
     }),
   );

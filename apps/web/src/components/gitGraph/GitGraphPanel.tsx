@@ -1,15 +1,21 @@
 // Fork: a Git history graph of the thread's checkout, as a right-panel tab.
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { revisionedQuery } from "@t3tools/client-runtime/state/revisionedQuery";
 import { normalizeProjectPathForComparison } from "@t3tools/shared/path";
 import { Link } from "@tanstack/react-router";
-import type {
-  EnvironmentId,
-  GitGraphCommit,
-  GitGraphLogResult,
-  GitGraphScope,
-  ReviewDiffPreviewInput,
-  ScopedThreadRef,
+import { AsyncResult } from "effect/reactivity";
+import {
+  AuthSourceControlWriteScope,
+  type EnvironmentId,
+  type GitGraphCommit,
+  type GitGraphLogResult,
+  type GitGraphScope,
+  type GitGraphWorkingChanges,
+  type ReviewDiffPreviewInput,
+  type ReviewDiffPreviewSourceKind,
+  type ScopedThreadRef,
+  type VcsStatusResult,
 } from "@t3tools/contracts";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
 import { part, plural, T, useGT, useMessages } from "gt-react";
@@ -18,6 +24,8 @@ import {
   ChevronDownIcon,
   ChevronRightIcon,
   ChevronUpIcon,
+  CircleCheckIcon,
+  CircleDashedIcon,
   CloudDownloadIcon,
   CloudIcon,
   CopyIcon,
@@ -31,6 +39,7 @@ import {
   Fragment,
   memo,
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
   type KeyboardEvent,
@@ -46,13 +55,16 @@ import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useNowMinute } from "~/hooks/useNowMinute";
 import { useClientSettings } from "~/hooks/useSettings";
 import { useArchivedThreadSnapshots } from "~/lib/archivedThreadsState";
+import { subscribeDocumentReturn } from "~/lib/documentActivity";
 import { cn } from "~/lib/utils";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { gitGraphEnvironment } from "~/state/gitGraph";
 import { useQuietThreadShells } from "~/state/entities";
-import { useEnvironmentQuery } from "~/state/query";
+import { useEnvironmentQuery, useEnvironmentQuerySelector } from "~/state/query";
+import { useEnvironmentScope } from "~/state/session";
 import { reviewEnvironment } from "~/state/review";
 import { useAtomCommand } from "~/state/use-atom-command";
+import { vcsEnvironment } from "~/state/vcs";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import { formatFullTimestamp } from "~/timestampFormat";
 import { formatWorktreePathForDisplay } from "~/worktreeCleanup";
@@ -62,7 +74,7 @@ import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
 import { GitGraphCommitDiff } from "./GitGraphCommitDiff";
 import { gitGraphFailureDetail, GitGraphPushDialog } from "./GitGraphPushDialog";
-import { showGitGraphContextMenu } from "./gitGraphContextMenu";
+import { showGitGraphContextMenu, showGitGraphWorkingChangesMenu } from "./gitGraphContextMenu";
 import { RefreshIcon } from "../ui/refresh-icon";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Spinner } from "../ui/spinner";
@@ -73,10 +85,13 @@ import {
   continuesFrom,
   EMPTY_GRAPH_STATE,
   GIT_GRAPH_COLOR_COUNT,
+  headCommitHash,
   joinPages,
   layoutGraph,
   refLabels,
   stepSelection,
+  WORKING_CHANGES_HASH,
+  workingChangesCommit,
   type GraphLayout,
   type GraphLayoutState,
   type GraphRow,
@@ -153,18 +168,22 @@ let lastCollapsedLayout:
   | {
       readonly pages: ReadonlyArray<GitGraphLogResult>;
       readonly collapsed: ReadonlyArray<string>;
+      readonly working: GitGraphCommit | null;
       readonly result: VisibleGraph;
     }
   | undefined;
 
+/** `working` is the uncommitted-changes row, laid out above the history when there is one. */
 function layoutVisible(
   pages: ReadonlyArray<GitGraphLogResult>,
   collapsed: ReadonlyArray<string>,
+  working: GitGraphCommit | null,
 ): VisibleGraph {
-  if (collapsed.length === 0) return layoutPages(pages);
+  if (collapsed.length === 0) return layoutPages(pages, working);
   const last = lastCollapsedLayout;
   if (
     last?.collapsed === collapsed &&
+    last.working === working &&
     last.pages.length === pages.length &&
     last.pages.every((page, index) => page === pages[index])
   ) {
@@ -173,7 +192,7 @@ function layoutVisible(
   const loaded = pages.flatMap((page, index) =>
     index === 0 ? page.commits : page.commits.slice(1),
   );
-  const commits = collapseMerges(loaded, new Set(collapsed));
+  const commits = collapseMerges(working ? [working, ...loaded] : loaded, new Set(collapsed));
   const layout = layoutGraph(commits);
   const result = {
     commits,
@@ -181,15 +200,32 @@ function layoutVisible(
     columns: Math.max(1, layout.columns),
     loadedCount: loaded.length,
   };
-  lastCollapsedLayout = { pages, collapsed, result };
+  lastCollapsedLayout = { pages, collapsed, working, result };
   return result;
 }
 
-function layoutPages(pages: ReadonlyArray<GitGraphLogResult>): VisibleGraph {
+const workingLayouts = new WeakMap<GitGraphCommit, GraphLayout>();
+
+function layoutPages(
+  pages: ReadonlyArray<GitGraphLogResult>,
+  working: GitGraphCommit | null,
+): VisibleGraph {
   const commits: GitGraphCommit[] = [];
   const rows: GraphRow[] = [];
   let state = EMPTY_GRAPH_STATE;
   let columns = 1;
+  if (working) {
+    // Kept per row object, so the first page's cached layout still continues from the same state.
+    let layout = workingLayouts.get(working);
+    if (!layout) {
+      layout = layoutGraph([working]);
+      workingLayouts.set(working, layout);
+    }
+    commits.push(working);
+    rows.push(...layout.rows);
+    state = layout.state;
+    columns = Math.max(columns, layout.columns);
+  }
   pages.forEach((page, index) => {
     let cached = pageLayouts.get(page);
     if (cached?.prev !== state) {
@@ -202,7 +238,7 @@ function layoutPages(pages: ReadonlyArray<GitGraphLogResult>): VisibleGraph {
     state = cached.layout.state;
     columns = Math.max(columns, cached.layout.columns);
   });
-  return { commits, rows, columns, loadedCount: commits.length };
+  return { commits, rows, columns, loadedCount: commits.length - (working ? 1 : 0) };
 }
 
 export function GitGraphPanel(props: {
@@ -247,8 +283,43 @@ export function GitGraphPanel(props: {
   const hits = search.data?.hashes ?? NO_HITS;
   const hitSet = new Set(hits);
 
+  const workingQuery = useEnvironmentQuery(
+    gitGraphEnvironment.workingChanges({ environmentId, input: { cwd } }),
+    messages,
+  );
+  const changes = workingQuery.data;
+  const canWrite = useEnvironmentScope(environmentId, AuthSourceControlWriteScope);
+  const runCommitChanges = useAtomCommand(gitGraphEnvironment.commitChanges, {
+    reportFailure: false,
+  });
+  const runStashChanges = useAtomCommand(gitGraphEnvironment.stashChanges, {
+    reportFailure: false,
+  });
+  const [changesAction, setChangesAction] = useState<WorkingChangesAction | null>(null);
+  // The status stream sees edits from agents, terminals and other apps, but cannot tell staged
+  // from unstaged, so a change there rereads the counts.
+  const workingTreeKey = useEnvironmentQuerySelector(
+    vcsEnvironment.status({ environmentId, input: { cwd } }),
+    workingTreeStatusKey,
+  );
+  const refreshWorking = useEffectEvent(() => workingQuery.refresh());
+  const seenWorkingTreeKey = useRef(workingTreeKey);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- rereads the staged and unstaged counts when the status stream reports the working tree changed
+  useEffect(() => {
+    if (seenWorkingTreeKey.current === workingTreeKey) return;
+    const first = seenWorkingTreeKey.current === null;
+    seenWorkingTreeKey.current = workingTreeKey;
+    if (!first) refreshWorking();
+  }, [workingTreeKey]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- staging in a terminal or editor changes no working-tree status, so reread on returning to the window
+  useEffect(() => subscribeDocumentReturn(refreshWorking), []);
+
   const pages = firstPage.data ? joinPages(firstPage.data, view.laterPages) : [];
-  const graph = layoutVisible(pages, view.collapsedMerges);
+  const working =
+    firstPage.data !== null && changes !== null && workingChangeCount(changes) > 0
+      ? workingChangesCommit(headCommitHash(pages.flatMap((page) => page.commits)))
+      : null;
+  const graph = layoutVisible(pages, view.collapsedMerges, working);
   const hashes = graph.commits.map((commit) => commit.hash);
   const items = graph.rows.map((row, index) => graphItem(graph.commits[index]!, row));
   const nowMs = Date.parse(useNowMinute());
@@ -259,6 +330,39 @@ export function GitGraphPanel(props: {
     updateView({ laterPages: [] });
     firstPage.refresh();
     search.refresh();
+    workingQuery.refresh();
+  };
+  const runChangesAction = async (action: WorkingChangesAction) => {
+    if (changesAction !== null) return;
+    setChangesAction(action);
+    const threadId = threadRef.threadId;
+    const result =
+      action === "stash"
+        ? await runStashChanges({ environmentId, input: { cwd, threadId } })
+        : await runCommitChanges({
+            environmentId,
+            input: { cwd, threadId, scope: action === "commit-staged" ? "staged" : "all" },
+          });
+    setChangesAction(null);
+    if (result._tag === "Success") {
+      const subject = result.value.subject;
+      toastManager.add({
+        type: "success",
+        title: action === "stash" ? gt`Stashed changes` : gt`Committed changes`,
+        description: subject,
+      });
+      if (view.selectedHash === WORKING_CHANGES_HASH) updateView({ selectedHash: null });
+      return refresh();
+    }
+    workingQuery.refresh();
+    const detail = gitGraphFailureDetail(result, messages);
+    if (detail !== null) {
+      toastManager.add({
+        type: "error",
+        title: action === "stash" ? gt`Could not stash` : gt`Could not commit`,
+        description: detail,
+      });
+    }
   };
   const fetchRemotes = async () => {
     if (fetching) return;
@@ -331,7 +435,7 @@ export function GitGraphPanel(props: {
       toastManager.add({ type: "info", title: gt`That commit is too far back to show` });
       return;
     }
-    const hidden = !layoutVisible(loaded, view.collapsedMerges).commits.some(
+    const hidden = !layoutVisible(loaded, view.collapsedMerges, working).commits.some(
       (commit) => commit.hash === hash,
     );
     pendingScrollRef.current = hash;
@@ -362,7 +466,14 @@ export function GitGraphPanel(props: {
     void listRef.current?.scrollIndexIntoView({ index, animated: false });
   });
   const compare = (hash: string) => {
-    if (view.selectedHash === null || view.selectedHash === hash) return select(hash);
+    if (
+      view.selectedHash === null ||
+      view.selectedHash === hash ||
+      view.selectedHash === WORKING_CHANGES_HASH ||
+      hash === WORKING_CHANGES_HASH
+    ) {
+      return select(hash);
+    }
     updateView({ compareHash: view.compareHash === hash ? null : hash });
   };
   // Lists put newer commits first, so the lower row is the side compared from.
@@ -383,7 +494,9 @@ export function GitGraphPanel(props: {
   const toggleMerge = (hash: string) =>
     setMergeCollapsed(hash, !view.collapsedMerges.includes(hash));
   const openDiff = (hash: string) => {
-    useDiffPanelStore.getState().selectCommit(threadRef, hash, null);
+    if (hash === WORKING_CHANGES_HASH)
+      useDiffPanelStore.getState().selectGitScope(threadRef, "unstaged");
+    else useDiffPanelStore.getState().selectCommit(threadRef, hash, null);
     useRightPanelStore.getState().open(threadRef, "diff");
   };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -506,7 +619,7 @@ export function GitGraphPanel(props: {
             data={items}
             keyExtractor={(item) => item.commit.hash}
             // Rows re-render when any of what they show besides their own item changes.
-            extraData={`${view.selectedHash}|${view.compareHash}|${view.collapsedMerges.join()}|${graphWidth}|${nowMs}|${timestampFormat}|${environmentId}|${search.dataUpdatedAt}`}
+            extraData={`${view.selectedHash}|${view.compareHash}|${view.collapsedMerges.join()}|${graphWidth}|${nowMs}|${timestampFormat}|${environmentId}|${search.dataUpdatedAt}|${workingChangesKey(changes)}|${changesAction}|${canWrite}`}
             estimatedItemSize={ROW_HEIGHT}
             getFixedItemSize={() => ROW_HEIGHT}
             drawDistance={ROW_HEIGHT * 20}
@@ -517,32 +630,46 @@ export function GitGraphPanel(props: {
             onEndReached={loadMore}
             onEndReachedThreshold={1}
             className="h-full overflow-x-hidden overscroll-y-contain"
-            renderItem={({ item }) => (
-              <GitGraphRow
-                environmentId={environmentId}
-                commit={item.commit}
-                row={item.row}
-                graphWidth={graphWidth}
-                selected={
-                  item.commit.hash === view.selectedHash || item.commit.hash === view.compareHash
-                }
-                nowMs={nowMs}
-                timestampFormat={timestampFormat}
-                mergeState={
-                  view.collapsedMerges.includes(item.commit.hash)
-                    ? "collapsed"
-                    : item.commit.parents.length > 1
-                      ? "expanded"
-                      : null
-                }
-                onToggleMerge={toggleMerge}
-                highlight={hitSet.has(item.commit.hash) ? view.searchQuery.trim() : null}
-                onSelect={select}
-                onCompare={compare}
-                onOpen={openDiff}
-                onPush={setPushBranch}
-              />
-            )}
+            renderItem={({ item }) =>
+              item.commit.hash === WORKING_CHANGES_HASH && changes !== null ? (
+                <GitGraphWorkingChangesRow
+                  changes={changes}
+                  row={item.row}
+                  graphWidth={graphWidth}
+                  selected={view.selectedHash === WORKING_CHANGES_HASH}
+                  pending={changesAction}
+                  canWrite={canWrite}
+                  onSelect={select}
+                  onOpen={openDiff}
+                  onAction={(action) => void runChangesAction(action)}
+                />
+              ) : (
+                <GitGraphRow
+                  environmentId={environmentId}
+                  commit={item.commit}
+                  row={item.row}
+                  graphWidth={graphWidth}
+                  selected={
+                    item.commit.hash === view.selectedHash || item.commit.hash === view.compareHash
+                  }
+                  nowMs={nowMs}
+                  timestampFormat={timestampFormat}
+                  mergeState={
+                    view.collapsedMerges.includes(item.commit.hash)
+                      ? "collapsed"
+                      : item.commit.parents.length > 1
+                        ? "expanded"
+                        : null
+                  }
+                  onToggleMerge={toggleMerge}
+                  highlight={hitSet.has(item.commit.hash) ? view.searchQuery.trim() : null}
+                  onSelect={select}
+                  onCompare={compare}
+                  onOpen={openDiff}
+                  onPush={setPushBranch}
+                />
+              )
+            }
             ListFooterComponent={
               loadingMore ? (
                 <div className="flex h-8 items-center justify-center">
@@ -565,6 +692,20 @@ export function GitGraphPanel(props: {
             onClose={() => select(view.selectedHash)}
           />
         </DetailsPane>
+      ) : view.selectedHash === WORKING_CHANGES_HASH ? (
+        working !== null && changes !== null ? (
+          <DetailsPane containerRef={containerRef}>
+            <GitGraphWorkingChangesDetails
+              environmentId={environmentId}
+              cwd={cwd}
+              changes={changes}
+              // Each reread of the counts (refresh, window focus, status change) rereads the diff.
+              statusDetail={`${workingTreeKey}|${workingQuery.dataUpdatedAt}`}
+              onOpen={() => openDiff(WORKING_CHANGES_HASH)}
+              onClose={() => select(null)}
+            />
+          </DetailsPane>
+        ) : null
       ) : view.selectedHash ? (
         <DetailsPane containerRef={containerRef}>
           <GitGraphDetails
@@ -594,6 +735,122 @@ export function GitGraphPanel(props: {
         />
       )}
     </div>
+  );
+}
+
+type WorkingChangesAction = "commit-staged" | "commit-all" | "stash";
+
+const workingChangeCount = (changes: GitGraphWorkingChanges) =>
+  changes.staged + changes.unstaged + changes.untracked;
+
+const workingChangesKey = (changes: GitGraphWorkingChanges | null) =>
+  changes === null ? "" : `${changes.staged}:${changes.unstaged}:${changes.untracked}`;
+
+function workingTreeStatusKey(
+  result: AsyncResult.AsyncResult<VcsStatusResult, unknown>,
+): string | null {
+  const status = AsyncResult.getOrElse(result, () => null);
+  if (status === null) return null;
+  const tree = status.workingTree;
+  return `${status.refName}|${tree.filesDigest ?? ""}|${tree.fileCount ?? tree.files.length}|${tree.insertions}|${tree.deletions}`;
+}
+
+/** Uncommitted changes as a row above the checked-out commit, with staged and unstaged counts. */
+const GitGraphWorkingChangesRow = memo(function GitGraphWorkingChangesRow(props: {
+  readonly changes: GitGraphWorkingChanges;
+  readonly row: GraphRow;
+  readonly graphWidth: number;
+  readonly selected: boolean;
+  readonly pending: WorkingChangesAction | null;
+  readonly canWrite: boolean;
+  readonly onSelect: (hash: string) => void;
+  readonly onOpen: (hash: string) => void;
+  readonly onAction: (action: WorkingChangesAction) => void;
+}) {
+  const { changes, pending } = props;
+  const gt = useGT();
+  return (
+    <div
+      role="option"
+      aria-selected={props.selected}
+      className={cn(
+        "group/row flex cursor-default items-center gap-2 ps-1.5 pe-2 text-xs",
+        props.selected ? "bg-accent text-accent-foreground" : "hover:bg-accent/50",
+      )}
+      style={{ height: ROW_HEIGHT }}
+      onClick={() => props.onSelect(WORKING_CHANGES_HASH)}
+      onDoubleClick={() => props.onOpen(WORKING_CHANGES_HASH)}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        props.onSelect(WORKING_CHANGES_HASH);
+        if (!props.canWrite || pending !== null) return;
+        void showGitGraphWorkingChangesMenu({
+          changes,
+          position: { x: event.clientX, y: event.clientY },
+          source: contextMenuSourceOf(event),
+          onAction: props.onAction,
+        });
+      }}
+    >
+      <GraphCell
+        row={props.row}
+        width={props.graphWidth}
+        mergeState={null}
+        uncommitted
+        onToggleMerge={() => {}}
+      />
+      {/* Holds the copy button's place, so the label lines up with commit subjects. */}
+      <span aria-hidden className="size-4 shrink-0" />
+      <span className="flex min-w-0 flex-1 items-center gap-1.5">
+        <span className="truncate text-muted-foreground italic">
+          {pending === "stash"
+            ? gt`Stashing…`
+            : pending !== null
+              ? gt`Committing…`
+              : gt`Uncommitted changes`}
+        </span>
+        {pending !== null ? <Spinner size="xs" tone="muted" /> : null}
+        <WorkingChangesChips changes={changes} />
+      </span>
+    </div>
+  );
+});
+
+/** Staged and unstaged file counts, as chips. */
+function WorkingChangesChips(props: { readonly changes: GitGraphWorkingChanges }) {
+  const { changes } = props;
+  const gt = useGT();
+  const unstaged = changes.unstaged + changes.untracked;
+  return (
+    <>
+      {changes.staged > 0 ? (
+        <SharedTooltipTrigger
+          render={
+            <span className="flex shrink-0 items-center gap-1 rounded border border-success/40 bg-success/10 px-1 py-px text-3xs text-foreground leading-tight tabular-nums" />
+          }
+          label={gt`Files staged for the next commit`}
+        >
+          <CircleCheckIcon aria-hidden className="size-2.5 text-success" />
+          {gt`${{ count: changes.staged }} staged`}
+        </SharedTooltipTrigger>
+      ) : null}
+      {unstaged > 0 ? (
+        <SharedTooltipTrigger
+          render={
+            <span className="flex shrink-0 items-center gap-1 rounded border border-warning/40 bg-warning/10 px-1 py-px text-3xs text-foreground leading-tight tabular-nums" />
+          }
+          label={
+            changes.untracked > 0
+              ? gt`${{ changed: changes.unstaged }} changed and ${{ untracked: changes.untracked }} untracked files not staged`
+              : gt`Changed files not staged`
+          }
+        >
+          <CircleDashedIcon aria-hidden className="size-2.5 text-warning" />
+          {gt`${{ count: unstaged }} unstaged`}
+        </SharedTooltipTrigger>
+      ) : null}
+    </>
   );
 }
 
@@ -879,6 +1136,8 @@ function GraphCell(props: {
   readonly row: GraphRow;
   readonly width: number;
   readonly mergeState: "expanded" | "collapsed" | null;
+  /** Draws the uncommitted-changes row: a hollow node and a dashed line down to HEAD. */
+  readonly uncommitted?: boolean;
   readonly onToggleMerge: () => void;
 }) {
   const { row, mergeState } = props;
@@ -920,6 +1179,7 @@ function GraphCell(props: {
             key={`o${line.column}`}
             d={curve(nodeX, MID, laneX(line.column), ROW_HEIGHT)}
             stroke={laneColor(line.color)}
+            strokeDasharray={props.uncommitted ? "2 2.5" : undefined}
           />
         ))}
         {row.parked.map((line) => {
@@ -943,7 +1203,13 @@ function GraphCell(props: {
           </g>
         ) : null}
         {mergeState === null ? (
-          <circle cx={nodeX} cy={MID} r={3.5} fill={color} stroke={color} />
+          <circle
+            cx={nodeX}
+            cy={MID}
+            r={3.5}
+            fill={props.uncommitted ? "var(--background)" : color}
+            stroke={color}
+          />
         ) : null}
       </svg>
       {mergeState === null ? null : (
@@ -1409,15 +1675,22 @@ function GitGraphDetails(props: {
 function GitGraphFiles(props: {
   readonly environmentId: EnvironmentId;
   readonly previewInput: ReviewDiffPreviewInput;
+  readonly sourceKind?: ReviewDiffPreviewSourceKind;
+  /** Changes whenever the files may have, so a working-tree read refetches. */
+  readonly revisionDetail?: string | null;
 }) {
   const { environmentId, previewInput } = props;
+  const sourceKind = props.sourceKind ?? "commit";
   const gt = useGT();
   const messages = useMessages();
+  const query = reviewEnvironment.diffPreview({ environmentId, input: previewInput });
   const preview = useEnvironmentQuery(
-    reviewEnvironment.diffPreview({ environmentId, input: previewInput }),
+    props.revisionDetail == null
+      ? query
+      : revisionedQuery(query, null, { detail: props.revisionDetail }),
     messages,
   );
-  const source = preview.data?.sources.find((candidate) => candidate.kind === "commit") ?? null;
+  const source = preview.data?.sources.find((candidate) => candidate.kind === sourceKind) ?? null;
   const files = source?.files ?? [];
   const totals = files.reduce(
     (sum, file) => ({
@@ -1462,6 +1735,55 @@ function GitGraphFiles(props: {
         />
       ) : null}
     </>
+  );
+}
+
+/** The uncommitted changes against HEAD, staged and unstaged together, as the Diff panel shows them. */
+function GitGraphWorkingChangesDetails(props: {
+  readonly environmentId: EnvironmentId;
+  readonly cwd: string;
+  readonly changes: GitGraphWorkingChanges;
+  readonly statusDetail: string;
+  readonly onOpen: () => void;
+  readonly onClose: () => void;
+}) {
+  const gt = useGT();
+  return (
+    <div className="flex min-h-0 flex-1 flex-col text-xs">
+      <div className="flex shrink-0 items-center gap-1.5 px-3 pt-2 pb-1.5">
+        <span className="min-w-0 truncate font-medium text-sm">{gt`Uncommitted changes`}</span>
+        <WorkingChangesChips changes={props.changes} />
+        <Button
+          type="button"
+          size="xs"
+          variant="outline"
+          className="ms-auto"
+          onClick={props.onOpen}
+        >
+          {gt`Open in Diff panel`}
+        </Button>
+        <SharedTooltipTrigger
+          render={
+            <Button
+              type="button"
+              size="icon-micro"
+              variant="ghost"
+              aria-label={gt`Close uncommitted changes`}
+              onClick={props.onClose}
+            />
+          }
+          label={gt`Close uncommitted changes`}
+        >
+          <XIcon />
+        </SharedTooltipTrigger>
+      </div>
+      <GitGraphFiles
+        environmentId={props.environmentId}
+        previewInput={{ cwd: props.cwd, sourceKind: "working-tree", metadataOnly: true }}
+        sourceKind="working-tree"
+        revisionDetail={props.statusDetail}
+      />
+    </div>
   );
 }
 

@@ -255,6 +255,37 @@ export function refLabels(refs: ReadonlyArray<GitGraphRef>): RefLabel[] {
   return labels.toSorted((left, right) => REF_ORDER[left.kind] - REF_ORDER[right.kind]);
 }
 
+/** The id of the row that stands for uncommitted changes; never a real object id. */
+export const WORKING_CHANGES_HASH = "working-changes";
+
+let lastWorkingChanges: GitGraphCommit | undefined;
+
+/** The uncommitted-changes row as a commit on top of `headHash`, the same object for the same head. */
+export function workingChangesCommit(headHash: string | null): GitGraphCommit {
+  const parents = headHash === null ? [] : [headHash];
+  if (lastWorkingChanges !== undefined && lastWorkingChanges.parents[0] === parents[0]) {
+    return lastWorkingChanges;
+  }
+  lastWorkingChanges = {
+    hash: WORKING_CHANGES_HASH,
+    parents,
+    refs: [],
+    author: "",
+    authorEmail: "",
+    authoredAt: "",
+    committer: "",
+    committerEmail: "",
+    committedAt: "",
+    subject: "",
+  };
+  return lastWorkingChanges;
+}
+
+/** The checked-out commit among `commits`, which the current scope always lists first. */
+export function headCommitHash(commits: ReadonlyArray<GitGraphCommit>): string | null {
+  return commits.find((commit) => commit.refs.some((ref) => ref.kind === "head"))?.hash ?? null;
+}
+
 /** Whether `next`, requested with one commit of overlap, still starts where `previous` ended. */
 export function continuesFrom(previous: GitGraphLogResult, next: GitGraphLogResult): boolean {
   const last = previous.commits.at(-1);
