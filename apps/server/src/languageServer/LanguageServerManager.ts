@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off -- node:url converts between paths and the file URIs LSP speaks.
 // Fork: Nexus code navigation. Runs the language servers the user configures, one per server and
 // workspace, and answers go-to-definition and find-references with locations.
 import * as NodeURL from "node:url";

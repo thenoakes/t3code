@@ -18,23 +18,37 @@ import * as RepoCleanup from "./RepoCleanup.ts";
 const layer = (workspaceRoot: string) =>
   RepoCleanup.layer.pipe(
     Layer.provide(
-      Layer.mock(KnownWorkspaces.KnownWorkspaces)({ contains: () => Effect.succeed(false) }),
+      Layer.succeed(
+        KnownWorkspaces.KnownWorkspaces,
+        KnownWorkspaces.KnownWorkspaces.of({
+          contains: () => Effect.succeed(false),
+          assertContains: (cwd) => Effect.fail(new KnownWorkspaces.UnknownWorkspaceError({ cwd })),
+        }),
+      ),
     ),
     Layer.provide(
-      Layer.mock(GitManager.GitManager)({ branchPullRequest: () => Effect.succeed(null) }),
+      Layer.succeed(
+        GitManager.GitManager,
+        GitManager.GitManager.of({
+          branchPullRequest: () => Effect.succeed(null),
+        } as unknown as GitManager.GitManager["Service"]),
+      ),
     ),
     Layer.provide(
-      Layer.mock(PullRequestService.PullRequestService)({
-        list: () =>
-          Effect.succeed({
-            viewers: {},
-            providers: [],
-            entries: [],
-            errors: [],
-            truncated: false,
-            nextCursors: {},
-          }),
-      }),
+      Layer.succeed(
+        PullRequestService.PullRequestService,
+        PullRequestService.PullRequestService.of({
+          list: () =>
+            Effect.succeed({
+              viewers: {},
+              providers: [],
+              entries: [],
+              errors: [],
+              truncated: false,
+              nextCursors: {},
+            }),
+        } as unknown as PullRequestService.PullRequestService["Service"]),
+      ),
     ),
     Layer.provide(SqlitePersistence.layerMemory),
     Layer.provideMerge(GitVcsDriver.layer),

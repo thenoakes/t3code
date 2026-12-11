@@ -162,7 +162,7 @@ export const parseLog = (stdout: string): GitGraphCommit[] =>
 const UNMERGED = new Set(["DD", "AU", "UD", "UA", "DU", "AA", "UU"]);
 
 /** Counts `git status --porcelain=v1 -z` entries; a rename's source path is its own field. */
-export const parseWorkingChanges = (stdout: string): GitGraphWorkingChanges => {
+const parseWorkingChanges = (stdout: string): GitGraphWorkingChanges => {
   const counts = { staged: 0, unstaged: 0, untracked: 0 };
   const fields = stdout.split("\0");
   for (let index = 0; index < fields.length; index++) {

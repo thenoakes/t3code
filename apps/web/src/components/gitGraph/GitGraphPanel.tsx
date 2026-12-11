@@ -855,7 +855,10 @@ function WorkingChangesChips(props: { readonly changes: GitGraphWorkingChanges }
 }
 
 /** Finds commits by message; Enter and Shift+Enter step through them in the graph. */
-function GitGraphSearchBox(props: {
+function GitGraphSearchBox({
+  inputRef,
+  ...props
+}: {
   readonly inputRef: RefObject<HTMLInputElement | null>;
   readonly query: string;
   readonly hitCount: number;
@@ -881,7 +884,7 @@ function GitGraphSearchBox(props: {
     <div className="flex h-7 min-w-0 max-w-64 flex-1 items-center gap-1 rounded-md border border-input bg-background ps-2 pe-0.5 text-xs focus-within:border-ring">
       <SearchIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
       <input
-        ref={props.inputRef}
+        ref={inputRef}
         type="search"
         value={text}
         placeholder={gt`Search messages`}

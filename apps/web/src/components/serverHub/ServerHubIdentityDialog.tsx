@@ -118,6 +118,7 @@ export function ServerHubIdentityDialog(props: {
           </DialogTitle>
         </DialogHeader>
         <div className="px-6">
+          {/* oxlint-disable-next-line react/iframe-missing-sandbox -- the hub is another origin and needs its own origin, cookies and scripts to sign in and post back. */}
           <iframe
             title={gt`Choose who the server signs in as`}
             src={frameUrl}
