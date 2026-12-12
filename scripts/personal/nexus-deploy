@@ -228,7 +228,9 @@ fi
 
 AGENTS="$(running_agents)"
 if [ "$AGENTS" != 0 ] && [ "$FORCE" = 0 ]; then
-	die "$AGENTS agent run(s) in progress. Wait, or rerun with --force to stop them"
+	sqlite3 -readonly -separator '  ' "$DATA/statev2.sqlite" \
+		"select status, requested_at, thread_id from orchestration_v2_projection_runs where status not in ('completed','failed','interrupted','cancelled','rolled_back')" >&2 || true
+	die "$AGENTS agent run(s) in progress (above). Wait, or rerun with --force to stop them"
 fi
 
 say "stopping the server"

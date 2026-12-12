@@ -54,7 +54,14 @@ export PATH="$HOME/.cargo/bin:$HOME/.local/share/vite-plus/bin:$HOME/.local/shar
 
 SRC="$ROOT/src"
 mkdir -p "$ROOT"
-[ -d "$SRC" ] || git clone --quiet "$REPO_URL" "$SRC"
+if [ ! -d "$SRC/.git" ]; then
+	# First run only. A blobless clone fetches file contents on checkout, not the whole history.
+	say "first run: cloning $REPO_URL into $SRC"
+	rm -rf "$SRC.partial"
+	git clone --filter=blob:none --no-checkout "$REPO_URL" "$SRC.partial"
+	mv "$SRC.partial" "$SRC"
+fi
+say "fetching $BRANCH"
 git -C "$SRC" fetch --quiet --prune origin
 
 # Runs nexus-deploy, as it is at commit $1, on the server. The script travels over SSH,
@@ -63,12 +70,14 @@ remote_deploy() {
 	local script_commit="$1"
 	shift
 	git -C "$SRC" show "$script_commit:scripts/personal/nexus-deploy" |
-		ssh "$SERVER" 'f="$(mktemp)" && cat >"$f" && bash "$f" '"$*"'; rc=$?; rm -f "$f"; exit $rc'
+		ssh -o ConnectTimeout=15 -o ServerAliveInterval=15 "$SERVER" 'f="$(mktemp)" && cat >"$f" && bash "$f" '"$*"'; rc=$?; rm -f "$f"; exit $rc'
 }
 
 if [ "$STATUS" = 1 ]; then
 	APP_SHA="$(cat "$ROOT/installed" 2>/dev/null || echo none)"
-	read -r SERVER_SHA HEALTH VERSION AGENTS < <(remote_deploy "origin/$BRANCH" --status)
+	say "asking $SERVER"
+	REPLY_LINE="$(remote_deploy "origin/$BRANCH" --status)" || die "could not get the server's status over ssh $SERVER"
+	read -r SERVER_SHA HEALTH VERSION AGENTS <<<"$REPLY_LINE"
 	HEAD_SHA="$(git -C "$SRC" rev-parse "origin/$BRANCH")"
 	printf 'app     %s\nserver  %s (%s, version %s, %s agent run(s) in progress)\n%-7s %s\n' \
 		"$APP_SHA" "$SERVER_SHA" "$HEALTH" "$VERSION" "$AGENTS" "$BRANCH" "$HEAD_SHA"
