@@ -1,0 +1,155 @@
+#!/bin/bash
+# Put this Mac's Nexus desktop app and a remote Nexus server on the same commit of the fork.
+#
+#   nexus-sync [<ref>]               build the app for <ref> (default: the branch head), deploy
+#                                    that commit to the server, then install the app
+#   nexus-sync --status              show the commits the app and the server are on
+#   nexus-sync --app-only [<ref>]    build and install the app only
+#   nexus-sync --server-only [<ref>] deploy to the server only
+#   --force                          let the server switch while agents run there (stops them)
+#
+# The server side is scripts/personal/nexus-deploy from the same commit, run over SSH, so the
+# server needs its launch agent installed once (nexus-deploy --install <label>, run there).
+#
+# Settings: ~/.config/nexus/sync.env (kept out of this repo) is sourced first. It must set
+#   NEXUS_SERVER=<ssh destination of the server Mac>
+# and may set NEXUS_REPO, NEXUS_BRANCH (nexus), NEXUS_CLIENT_ROOT (~/nexus-client),
+# and NEXUS_MIN_FREE_GB (15).
+#
+# Needs git, mise, vite-plus (vp, pnpm) and Rust (https://rustup.rs).
+set -euo pipefail
+
+CONFIG="${NEXUS_SYNC_CONFIG:-$HOME/.config/nexus/sync.env}"
+# shellcheck source=/dev/null
+[ -f "$CONFIG" ] && . "$CONFIG"
+ROOT="${NEXUS_CLIENT_ROOT:-$HOME/nexus-client}"
+REPO_URL="${NEXUS_REPO:-https://github.com/thenoakes/t3code.git}"
+BRANCH="${NEXUS_BRANCH:-nexus}"
+MIN_FREE_GB="${NEXUS_MIN_FREE_GB:-15}"
+SERVER="${NEXUS_SERVER:-}"
+
+say() { printf '==> %s\n' "$*"; }
+die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+usage() { sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; }
+
+DO_APP=1 DO_SERVER=1 STATUS=0 FORCE="" REF=""
+while [ $# -gt 0 ]; do
+	case "$1" in
+	--status) STATUS=1 ;;
+	--app-only) DO_SERVER=0 ;;
+	--server-only) DO_APP=0 ;;
+	--force) FORCE=--force ;;
+	-h | --help) usage; exit 0 ;;
+	-*) die "unknown option $1" ;;
+	*) [ -z "$REF" ] || die "one ref only"; REF="$1" ;;
+	esac
+	shift
+done
+[ "$DO_APP$DO_SERVER" != 00 ] || die "--app-only and --server-only together do nothing"
+if [ "$DO_SERVER" = 1 ] || [ "$STATUS" = 1 ]; then
+	[ -n "$SERVER" ] || die "set NEXUS_SERVER=<ssh destination> in $CONFIG"
+fi
+[ "$(uname -s)" = Darwin ] || die "macOS only"
+export PATH="$HOME/.cargo/bin:$HOME/.local/share/vite-plus/bin:$HOME/.local/share/vite-plus/fallback-bin:/opt/homebrew/bin:$PATH"
+
+SRC="$ROOT/src"
+mkdir -p "$ROOT"
+[ -d "$SRC" ] || git clone --quiet "$REPO_URL" "$SRC"
+git -C "$SRC" fetch --quiet --prune origin
+
+# Runs nexus-deploy, as it is at commit $1, on the server. The script travels over SSH,
+# so the server needs no copy of its own and always runs the version that matches.
+remote_deploy() {
+	local script_commit="$1"
+	shift
+	git -C "$SRC" show "$script_commit:scripts/personal/nexus-deploy" |
+		ssh "$SERVER" 'f="$(mktemp)" && cat >"$f" && bash "$f" '"$*"'; rc=$?; rm -f "$f"; exit $rc'
+}
+
+if [ "$STATUS" = 1 ]; then
+	APP_SHA="$(cat "$ROOT/installed" 2>/dev/null || echo none)"
+	read -r SERVER_SHA HEALTH VERSION AGENTS < <(remote_deploy "origin/$BRANCH" --status)
+	HEAD_SHA="$(git -C "$SRC" rev-parse "origin/$BRANCH")"
+	printf 'app     %s\nserver  %s (%s, version %s, %s agent run(s) in progress)\n%-7s %s\n' \
+		"$APP_SHA" "$SERVER_SHA" "$HEALTH" "$VERSION" "$AGENTS" "$BRANCH" "$HEAD_SHA"
+	if [ "$APP_SHA" != "$SERVER_SHA" ]; then
+		echo "MISMATCH: the app and the server are on different commits. Run nexus-sync to align them."
+		exit 1
+	fi
+	[ "$SERVER_SHA" = "$HEAD_SHA" ] || echo "in sync, but behind $BRANCH"
+	exit 0
+fi
+
+# A branch name means the remote's branch: the clone's own branches are never updated.
+REF="${REF:-$BRANCH}"
+SHA="$(git -C "$SRC" rev-parse --verify --quiet "origin/$REF^{commit}" ||
+	git -C "$SRC" rev-parse --verify --quiet "$REF^{commit}")" ||
+	die "$REF is not a commit in $REPO_URL (pushed?)"
+say "target ${SHA:0:12}: $(git -C "$SRC" log -1 --format=%s "$SHA")"
+git -C "$SRC" cat-file -e "$SHA:scripts/personal/nexus-deploy" 2>/dev/null ||
+	die "${SHA:0:12} predates scripts/personal/nexus-deploy"
+
+APP="" NAME="" MOUNT=""
+cleanup() { [ -z "$MOUNT" ] || hdiutil detach -quiet "$MOUNT" 2>/dev/null || true; }
+trap cleanup EXIT
+app_running() { ps -axo command= | grep -F "/Applications/$NAME/Contents/MacOS/" | grep -vF grep >/dev/null; }
+
+if [ "$DO_APP" = 1 ]; then
+	[ -z "${T3CODE_THREAD_ID:-}" ] || die "this is an agent's shell; installing the app would stop it. Run from a plain terminal"
+	case "$(uname -m)" in
+	arm64) ARCH=arm64 TRIPLE=aarch64-apple-darwin ;;
+	x86_64) ARCH=x64 TRIPLE=x86_64-apple-darwin ;;
+	*) die "unsupported CPU" ;;
+	esac
+	OUT="$ROOT/out/${SHA:0:12}"
+	DMG="$(ls -1t "$OUT"/*.dmg 2>/dev/null | head -1 || true)"
+	if [ -z "$DMG" ]; then
+		for tool in git mise cargo vp pnpm; do command -v "$tool" >/dev/null || die "$tool is not installed"; done
+		FREE="$(df -g "$HOME" | awk 'NR==2 {print $4}')"
+		[ "$FREE" -ge "$MIN_FREE_GB" ] || die "only $FREE GB free; need $MIN_FREE_GB GB"
+		say "building the app"
+		(
+			cd "$SRC"
+			git checkout --quiet --force --detach "$SHA"
+			mise trust --quiet mise.toml
+			mise install --quiet
+			export PATH="$(dirname "$(mise which node)"):$PATH"
+			pnpm install --frozen-lockfile
+			# No update feed, so the app cannot replace itself with an upstream release.
+			unset GITHUB_REPOSITORY T3CODE_DESKTOP_UPDATE_REPOSITORY
+			rm -rf "$OUT"
+			trap 'git checkout --quiet -- .' EXIT # the build rewrites package versions
+			node scripts/build-desktop-artifact.ts --platform mac --target dmg --arch "$ARCH" --output-dir "$OUT"
+		) || die "app build failed. If it names a missing Rust target: rustup target add $TRIPLE"
+		DMG="$(ls -1t "$OUT"/*.dmg 2>/dev/null | head -1 || true)"
+		[ -n "$DMG" ] || die "no .dmg in $OUT"
+		# Keep only this build's output.
+		find "$ROOT/out" -mindepth 1 -maxdepth 1 ! -name "${SHA:0:12}" -exec rm -rf {} +
+	fi
+	say "app built: $DMG"
+	MOUNT="$(mktemp -d)"
+	hdiutil attach -quiet -nobrowse -readonly -mountpoint "$MOUNT" "$DMG"
+	APP="$(find "$MOUNT" -maxdepth 1 -name '*.app' -print -quit)"
+	[ -n "$APP" ] || die "no app in $DMG"
+	NAME="$(basename "$APP")"
+	# Check before touching the server, so a refusal here never leaves the two out of step.
+	! app_running || die "quit ${NAME%.app} first (this stops agents on this Mac), then rerun"
+fi
+
+if [ "$DO_SERVER" = 1 ]; then
+	say "deploying ${SHA:0:12} to $SERVER"
+	remote_deploy "$SHA" --sha "$SHA" $FORCE || die "the server did not switch; the app was not installed"
+fi
+
+if [ "$DO_APP" = 1 ]; then
+	! app_running || die "${NAME%.app} was started during the deploy; quit it and rerun with --app-only $SHA"
+	if [ -d "/Applications/$NAME" ]; then
+		rm -rf "$ROOT/previous.app"
+		mv "/Applications/$NAME" "$ROOT/previous.app"
+	fi
+	ditto "$APP" "/Applications/$NAME"
+	echo "$SHA" >"$ROOT/installed"
+	say "installed /Applications/$NAME from ${SHA:0:12}. The last app is at $ROOT/previous.app"
+fi
+[ "$DO_APP$DO_SERVER" = 11 ] && say "app and server are both on ${SHA:0:12}"
+exit 0

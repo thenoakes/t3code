@@ -1,0 +1,265 @@
+#!/bin/bash
+# Build a commit of the fork and switch this Mac's Nexus server to it.
+#
+#   nexus-deploy --install <label>   write the launch agent and remember its label (once)
+#   nexus-deploy [--sha <commit>]    build that commit (default: the branch head), then switch
+#   nexus-deploy --build-only [...]  build it without touching the running server
+#   nexus-deploy --rollback          switch back to the previous release (code only)
+#   nexus-deploy --status            print the running commit, the server's health and its version
+#   --force                          switch even while agents are running
+#
+# Every release is its own clone, so building never changes the running one.
+# Run it from a plain terminal or over SSH (nexus-sync does): an agent inside Nexus
+# would be stopped by the restart.
+#
+# Settings (environment): NEXUS_LIVE_ROOT (~/nexus-live), NEXUS_REPO, NEXUS_BRANCH (nexus),
+# NEXUS_PORT (3773), NEXUS_HOME (~/.nexus), NEXUS_KEEP (2), NEXUS_MIN_FREE_GB (15), MISE.
+set -euo pipefail
+
+ROOT="${NEXUS_LIVE_ROOT:-$HOME/nexus-live}"
+REPO_URL="${NEXUS_REPO:-https://github.com/thenoakes/t3code.git}"
+BRANCH="${NEXUS_BRANCH:-nexus}"
+PORT="${NEXUS_PORT:-3773}"
+DATA_HOME="${NEXUS_HOME:-$HOME/.nexus}"
+DATA="$DATA_HOME/userdata"
+# Each release is a full clone with its own node_modules (several GB), so keep few.
+KEEP="${NEXUS_KEEP:-2}"
+MIN_FREE_GB="${NEXUS_MIN_FREE_GB:-15}"
+MISE="${MISE:-/opt/homebrew/bin/mise}"
+DOMAIN="gui/$(id -u)"
+HEALTH="http://127.0.0.1:$PORT/.well-known/t3/environment"
+
+usage() {
+	cat <<'EOF'
+nexus-deploy --install <label>   write the launch agent and remember its label (once)
+nexus-deploy [--sha <commit>]    build that commit (default: the branch head), then switch
+nexus-deploy --build-only [...]  build it without touching the running server
+nexus-deploy --rollback          switch back to the previous release (code only)
+nexus-deploy --status            print the running commit, the server's health and its version
+--force                          switch even while agents are running
+EOF
+}
+say() { printf '==> %s\n' "$*" >&2; }
+die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+plist_for() { printf '%s' "$HOME/Library/LaunchAgents/$1.plist"; }
+free_gb() { df -g "$HOME" | awk 'NR==2 {print $4}'; }
+listener() { lsof -nP -tiTCP:"$PORT" -sTCP:LISTEN 2>/dev/null || true; }
+point_current() { ln -sfn "$1" "$ROOT/current.new" && mv -fh "$ROOT/current.new" "$ROOT/current"; }
+running_agents() {
+	[ -f "$DATA/statev2.sqlite" ] || { echo 0; return; }
+	sqlite3 -readonly "$DATA/statev2.sqlite" \
+		"select count(*) from orchestration_v2_projection_runs where status not in ('completed','failed','interrupted','cancelled','rolled_back')"
+}
+wait_healthy() {
+	for _ in $(seq 1 45); do
+		curl -fsS -m 2 "$HEALTH" >/dev/null 2>&1 && return 0
+		sleep 2
+	done
+	return 1
+}
+stop_server() {
+	# Without --wait, a bootstrap right after can fail while launchd is still removing the job.
+	launchctl bootout --wait "$DOMAIN/$LABEL" 2>/dev/null || true
+	for _ in $(seq 1 30); do [ -z "$(listener)" ] && return 0; sleep 1; done
+	die "port $PORT is still in use by pid $(listener). Stop that server yourself, then rerun"
+}
+start_server() { launchctl bootstrap "$DOMAIN" "$PLIST"; }
+
+# A LaunchAgent, not a daemon: agents need the login session's keychain for provider credentials.
+install_agent() {
+	[[ "$1" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || die "invalid label '$1'"
+	local saved plist
+	saved="$(cat "$ROOT/label" 2>/dev/null || true)"
+	if [ -n "$saved" ] && [ "$saved" != "$1" ]; then
+		die "already installed as $saved. To change it, boot that agent out, then delete $(plist_for "$saved") and $ROOT/label"
+	fi
+	plist="$(plist_for "$1")"
+	mkdir -p "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
+	cat >"$ROOT/agent.plist.new" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>$1</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+        <string>$ROOT/current/scripts/personal/run-server.sh</string>
+    </array>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>NEXUS_LIVE_ROOT</key>
+        <string>$ROOT</string>
+        <key>NEXUS_PORT</key>
+        <string>$PORT</string>
+        <key>NEXUS_HOME</key>
+        <string>$DATA_HOME</string>
+        <key>MISE</key>
+        <string>$MISE</string>
+    </dict>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>ThrottleInterval</key>
+    <integer>15</integer>
+    <key>ExitTimeOut</key>
+    <integer>30</integer>
+    <key>ProcessType</key>
+    <string>Interactive</string>
+    <key>StandardOutPath</key>
+    <string>$HOME/Library/Logs/$1.log</string>
+    <key>StandardErrorPath</key>
+    <string>$HOME/Library/Logs/$1.log</string>
+</dict>
+</plist>
+EOF
+	plutil -lint -s "$ROOT/agent.plist.new" || die "could not generate a valid plist"
+	mv -f "$ROOT/agent.plist.new" "$plist"
+	echo "$1" >"$ROOT/label"
+	say "installed $plist. Nothing was started; run nexus-deploy to switch"
+}
+
+status() {
+	local sha="none" health="down" version="-"
+	[ -L "$ROOT/current" ] && sha="$(git -C "$ROOT/current/" rev-parse HEAD 2>/dev/null || echo unknown)"
+	local body
+	if body="$(curl -fsS -m 3 "$HEALTH" 2>/dev/null)"; then
+		health="up"
+		version="$(printf '%s' "$body" | sed -n 's/.*"serverVersion":"\([^"]*\)".*/\1/p')"
+	fi
+	# One machine-readable line: commit, health, version, agent runs in progress.
+	printf '%s %s %s %s\n' "$sha" "$health" "${version:--}" "$(running_agents 2>/dev/null || echo ?)"
+}
+
+MODE=deploy FORCE=0 NEW_LABEL="" WANT=""
+while [ $# -gt 0 ]; do
+	case "$1" in
+	--install)
+		MODE=install NEW_LABEL="${2:-}"
+		[ -n "$NEW_LABEL" ] || die "usage: nexus-deploy --install <label>"
+		shift
+		;;
+	--sha)
+		WANT="${2:-}"
+		[ -n "$WANT" ] || die "usage: nexus-deploy --sha <commit>"
+		shift
+		;;
+	--build-only) MODE=build ;;
+	--rollback) MODE=rollback ;;
+	--status) MODE=status ;;
+	--force) FORCE=1 ;;
+	-h | --help) usage; exit 0 ;;
+	*) die "unknown option $1" ;;
+	esac
+	shift
+done
+
+if [ "$MODE" = status ]; then
+	status
+	exit 0
+fi
+
+SWITCHING=0
+if [ "$MODE" = deploy ] || [ "$MODE" = rollback ]; then SWITCHING=1; fi
+if [ "$SWITCHING" = 1 ] && [ -n "${T3CODE_THREAD_ID:-}" ]; then
+	die "this is an agent's shell; switching would stop it. Run from a plain terminal, or use --build-only"
+fi
+
+mkdir -p "$ROOT/releases" "$ROOT/backups"
+mkdir "$ROOT/.lock" 2>/dev/null || die "another deploy is running ($ROOT/.lock)"
+trap 'rmdir "$ROOT/.lock" 2>/dev/null || true' EXIT
+
+if [ "$MODE" = install ]; then
+	install_agent "$NEW_LABEL"
+	exit 0
+fi
+if [ "$SWITCHING" = 1 ]; then
+	LABEL="$(cat "$ROOT/label" 2>/dev/null || true)"
+	[ -n "$LABEL" ] || die "no launch agent yet. Run nexus-deploy --install <label> first"
+	PLIST="$(plist_for "$LABEL")"
+	[ -f "$PLIST" ] || die "$PLIST is missing. Run nexus-deploy --install $LABEL first"
+fi
+
+CURRENT=""
+[ -L "$ROOT/current" ] && CURRENT="$(cd -P "$ROOT/current" && pwd)"
+
+if [ "$MODE" = rollback ]; then
+	[ -f "$ROOT/previous" ] || die "no previous release recorded"
+	TARGET="$(cat "$ROOT/previous")"
+	[ -d "$TARGET" ] || die "$TARGET no longer exists"
+	say "rolling back to $(basename "$TARGET"). The database is NOT rolled back; backups are in $ROOT/backups"
+else
+	[ -d "$ROOT/repo.git" ] || git clone --quiet --bare "$REPO_URL" "$ROOT/repo.git"
+	git -C "$ROOT/repo.git" fetch --quiet --prune origin "+refs/heads/*:refs/heads/*"
+	SHA="$(git -C "$ROOT/repo.git" rev-parse --verify --quiet "${WANT:-refs/heads/$BRANCH}^{commit}")" ||
+		die "${WANT:-branch $BRANCH} is not a commit on $REPO_URL (pushed?)"
+	TARGET="$ROOT/releases/${SHA:0:12}"
+	if [ "$TARGET" = "$CURRENT" ] && [ "$MODE" = deploy ]; then
+		say "already running ${SHA:0:12}"
+		exit 0
+	fi
+	if [ ! -f "$TARGET/.built" ]; then
+		[ "$(free_gb)" -ge "$MIN_FREE_GB" ] || die "only $(free_gb) GB free; need $MIN_FREE_GB GB to build"
+		say "building ${SHA:0:12}: $(git -C "$ROOT/repo.git" log -1 --format=%s "$SHA")"
+		rm -rf "$TARGET"
+		# A clone, not a worktree: Nexus gives linked worktrees their own data folder.
+		git clone --quiet --no-checkout "$ROOT/repo.git" "$TARGET"
+		git -C "$TARGET" checkout --quiet --detach "$SHA"
+		[ -f "$TARGET/scripts/personal/run-server.sh" ] ||
+			die "${SHA:0:12} predates scripts/personal/run-server.sh, so the launch agent could not start it"
+		(
+			cd "$TARGET"
+			"$MISE" trust --quiet mise.toml
+			"$MISE" install --quiet
+			NODE="$("$MISE" which node)"
+			export PATH="$(dirname "$NODE"):$HOME/.local/share/vite-plus/bin:$HOME/.local/share/vite-plus/fallback-bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+			pnpm install --frozen-lockfile
+			vp run --filter t3 build
+			node apps/server/dist/bin.mjs --version
+			[ -f apps/server/dist/client/index.html ]
+		) </dev/null >&2 || die "build failed; the running server is untouched"
+		touch "$TARGET/.built"
+	fi
+	say "built $(basename "$TARGET"), $(free_gb) GB free"
+	[ "$MODE" = build ] && exit 0
+fi
+
+AGENTS="$(running_agents)"
+if [ "$AGENTS" != 0 ] && [ "$FORCE" = 0 ]; then
+	die "$AGENTS agent run(s) in progress. Wait, or rerun with --force to stop them"
+fi
+
+say "stopping the server"
+stop_server
+STAMP="$(date +%Y%m%d-%H%M%S)"
+BACKUP="$ROOT/backups/statev2-$STAMP.sqlite"
+if [ -f "$DATA/statev2.sqlite" ]; then
+	if ! sqlite3 "$DATA/statev2.sqlite" ".backup '$BACKUP'"; then
+		[ -z "$CURRENT" ] || start_server || die "database backup failed, and the server did not restart"
+		die "database backup failed; nothing was switched"
+	fi
+	say "database backed up to $BACKUP"
+fi
+
+point_current "$TARGET"
+say "starting $(basename "$TARGET")"
+if ! { start_server && wait_healthy; }; then
+	printf 'ERROR: %s did not start, or did not answer within 90 s. Log: ~/Library/Logs/%s.log\n' "$(basename "$TARGET")" "$LABEL" >&2
+	[ -n "$CURRENT" ] || die "no earlier release to return to"
+	stop_server
+	point_current "$CURRENT"
+	start_server && wait_healthy && die "returned to $(basename "$CURRENT"), with the database as the new release left it"
+	die "$(basename "$CURRENT") did not start either, perhaps because the database was upgraded. Restore by hand from $BACKUP"
+fi
+
+if [ -n "$CURRENT" ] && [ "$CURRENT" != "$TARGET" ]; then echo "$CURRENT" >"$ROOT/previous"; fi
+# Keep the newest releases plus the current and previous ones.
+PREVIOUS="$(cat "$ROOT/previous" 2>/dev/null || true)"
+ls -1dt "$ROOT"/releases/*/ | tail -n +$((KEEP + 1)) | while read -r dir; do
+	dir="${dir%/}"
+	if [ "$dir" != "$TARGET" ] && [ "$dir" != "$PREVIOUS" ]; then rm -rf "$dir"; fi
+done
+ls -1t "$ROOT"/backups/statev2-*.sqlite 2>/dev/null | tail -n +$((KEEP + 2)) | while read -r file; do rm -f "$file"; done
+say "live: $(basename "$TARGET"), $(free_gb) GB free"
