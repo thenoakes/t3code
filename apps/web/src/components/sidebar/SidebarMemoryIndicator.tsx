@@ -30,6 +30,7 @@ import { buildThreadRouteParams } from "../../threadRoutes";
 import { useForceStopThread } from "../chat/useForceStopThread";
 import { useThreadTerminalActions } from "../terminal/useThreadTerminalActions";
 import { InlineButton } from "../ui/button";
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popover";
 import { SidebarMenuButton, SidebarMenuItem } from "../ui/sidebar";
 import {
@@ -335,11 +336,12 @@ function CloseTerminalAction(props: {
   readonly terminalId: string;
 }) {
   const terminalActions = useThreadTerminalActions(props.threadRef);
+  const view = useOwnerWindow();
   return (
     <InlineButton
       tone="muted"
       onClick={() =>
-        void confirmTerminalClose([getTerminalLabel(props.terminalId)]).then((confirmed) => {
+        void confirmTerminalClose([getTerminalLabel(props.terminalId)], view).then((confirmed) => {
           if (confirmed) terminalActions.closeTerminalSession(props.terminalId);
         })
       }

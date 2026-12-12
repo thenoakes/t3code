@@ -34,6 +34,7 @@ import { Button } from "~/components/ui/button";
 import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
 import { toastManager } from "~/components/ui/toast";
 import { cn } from "~/lib/utils";
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import {
   type PreviewMiniPlayerSize,
   type PreviewMiniPlayerSource,
@@ -357,6 +358,8 @@ function MiniPlayerShell({
   const canvas = useChatCanvas();
   const gestureRef = useRef<PreviewMiniPlayerGesture | null>(null);
   const captureRef = useRef<HTMLElement | null>(null);
+  // The player's own window: a thread pop-out is another one.
+  const view = useOwnerWindow();
   const container = canvas?.container ?? null;
   const sourceKey = previewMiniPlayerSourceKey(miniPlayer.source);
   const heldSourceKey = streamedSourceKey(threadRef, sourceKey);
@@ -420,12 +423,12 @@ function MiniPlayerShell({
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- window blur ends a gesture whose release went to another window, and unmount ends one in progress
   useEffect(() => {
-    window.addEventListener("blur", endInterruptedGesture);
+    view.addEventListener("blur", endInterruptedGesture);
     return () => {
-      window.removeEventListener("blur", endInterruptedGesture);
+      view.removeEventListener("blur", endInterruptedGesture);
       useHeldSourceSize.setState((state) => (state?.key === heldSourceKey ? null : state), true);
     };
-  }, [heldSourceKey]);
+  }, [heldSourceKey, view]);
 
   const beginGesture = (
     event: ReactPointerEvent<HTMLElement>,
