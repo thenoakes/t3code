@@ -49,7 +49,7 @@ if git ls-files --unmerged -- pnpm-lock.yaml | grep -q .; then
 fi
 
 # Keep the local Node version in step with upstream's engines pin.
-engines_node="$(node -p "require('./package.json').engines.node")"
+engines_node="$(run node -p "require('./package.json').engines.node")"
 if [ "$(cat .node-version 2>/dev/null)" != "$engines_node" ]; then
   echo "$engines_node" > .node-version
   git add .node-version
@@ -72,4 +72,4 @@ echo
 echo "Ready to commit. Before committing, check for new references to removed code:"
 echo "  git diff --cached --name-only | xargs grep -l -E 'apps/(mobile|marketing)' 2>/dev/null"
 echo "Then type-check and commit:"
-echo "  mise exec -- pnpm exec effect-tsgo vp check --no-fmt --no-lint && git commit"
+echo "  mise exec -- vp run check apps/server apps/web apps/desktop packages/client-runtime packages/shared packages/contracts && git commit"
