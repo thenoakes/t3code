@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- walks a folder tree with plain node:fs calls.
 // Fork: the Cleanup panel's estimate of what removing a worktree frees.
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";

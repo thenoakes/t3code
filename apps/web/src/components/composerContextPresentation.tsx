@@ -1,6 +1,11 @@
 import ChatMarkdown from "./ChatMarkdown";
 import type { MarkdownExtensions } from "~/markdown/wordsHast";
-import { isUserAuthoredReviewComment } from "@t3tools/shared/reviewCommentFormat";
+import {
+  isFileQuoteReviewComment,
+  isFileReviewSectionId,
+  isUserAuthoredReviewComment,
+  resolveReviewCommentSectionTitle,
+} from "@t3tools/shared/reviewCommentFormat";
 import { ReadOnlySourcePreview } from "./files/AttachmentFilePreview";
 import type {
   ChatAttachment,
@@ -13,7 +18,9 @@ import type {
 import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { videoMimeType } from "@t3tools/shared/video";
-import { MessageCircleIcon, MousePointerClickIcon } from "lucide-react";
+import { voiceMessageDuration } from "@t3tools/shared/speech";
+import { InlineAudioPreview } from "./files/InlineAudioPreview";
+import { MessageCircleIcon, MousePointerClickIcon, QuoteIcon } from "lucide-react";
 import { createContext, type ReactElement, type ReactNode, use } from "react";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import type { MessageResolver } from "../i18n/messages";
@@ -277,6 +284,7 @@ function ImageContextChip(props: {
 function FileContextChip(props: {
   record: ComposerFileAttachment;
   upload: AttachmentUploadState | undefined;
+  onRemove: (() => void) | undefined;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -290,19 +298,45 @@ function FileContextChip(props: {
   // A failed file has no row in the composer, so its name carries the retry.
   const retry =
     !needsReattach && props.upload?.status === "failed" ? actions.retryFileUpload : undefined;
+  const record = props.record;
+  const duration = voiceMessageDuration(record);
+  const displayName = duration === null ? record.name : messages(msg("Voice"));
+  if (duration !== null && !needsReattach && props.upload?.status !== "failed") {
+    return (
+      <InlineAudioPreview
+        name={record.name}
+        voiceDuration={duration}
+        file={record.file}
+        environmentId={record.uploadEnvironmentId ?? actions.environmentId ?? undefined}
+        resource={
+          !record.file && record.uploadedAttachmentId
+            ? {
+                _tag: "attachment",
+                attachmentId: record.uploadedAttachmentId,
+                fileName: record.name,
+                mimeType: record.mimeType,
+                disposition: "inline",
+              }
+            : undefined
+        }
+        onOpen={() => actions.openFile(record.id)}
+        onRemove={props.onRemove}
+      />
+    );
+  }
   return (
     <FileChip
-      name={props.record.name}
+      name={displayName}
       isVideo={isVideo}
       error={props.upload?.status === "failed"}
       unresolved={needsReattach}
       suffix={suffix}
       accessibleLabel={
         retry
-          ? gt`Retry upload for ${{ name: props.record.name }}`
+          ? gt`Retry upload for ${{ name: displayName }}`
           : isVideo && !needsReattach
-            ? gt`Preview video attachment, ${{ name: props.record.name }}, ${{ size }}`
-            : gt`File attachment, ${{ name: props.record.name }}, ${{ size }}`
+            ? gt`Preview video attachment, ${{ name: displayName }}, ${{ size }}`
+            : gt`File attachment, ${{ name: displayName }}, ${{ size }}`
       }
       onOpen={
         retry
@@ -314,8 +348,8 @@ function FileContextChip(props: {
       }
       tooltip={
         needsReattach
-          ? gt`${{ name: props.record.name }} was not saved with this draft. Attach it again to send it.`
-          : attachmentTooltip(props.record, props.upload, messages, locale)
+          ? gt`${{ name: displayName }} was not saved with this draft. Attach it again to send it.`
+          : attachmentTooltip({ ...record, name: displayName }, props.upload, messages, locale)
       }
     />
   );
@@ -347,6 +381,7 @@ function ReviewCommentContextChip(props: {
 }) {
   const messages = useMessages();
   const isIssue = isIssueReferenceContext(props.record);
+  const isFileQuote = !props.isPullRequest && isFileQuoteReviewComment(props.record);
   return (
     <ContextChip
       icon={
@@ -354,6 +389,8 @@ function ReviewCommentContextChip(props: {
           <PullRequestGlyph.pullRequest />
         ) : isIssue ? (
           <IssueGlyph.issue />
+        ) : isFileQuote ? (
+          <QuoteIcon />
         ) : (
           <MessageCircleIcon />
         )
@@ -364,7 +401,9 @@ function ReviewCommentContextChip(props: {
           ? pullRequestContextKindLabel(props.record, messages)
           : isIssue
             ? msg("Issue")
-            : msg("Review comment")
+            : isFileQuote
+              ? msg("File excerpt")
+              : msg("Review comment")
       }
       details={<ComposerReviewCommentDetails comment={props.record} />}
       detailsMode={props.detailsMode}
@@ -441,12 +480,17 @@ const USER_MESSAGE_MARKDOWN: MarkdownExtensions = { userMessage: true, leadingWh
 
 function ComposerReviewCommentDetails({ comment }: { comment: ReviewCommentContext }) {
   const messages = useMessages();
+  const sectionTitle = resolveReviewCommentSectionTitle(comment);
+  const previewName =
+    isFileReviewSectionId(comment.sectionId) || (comment.fenceLanguage ?? "diff") !== "diff"
+      ? comment.filePath || `review.${comment.fenceLanguage || "txt"}`
+      : "review.diff";
   return (
     <div className="space-y-2 overflow-hidden rounded-lg border border-border/70 bg-background/70 p-3">
       <div className="space-y-1">
         <div className="truncate text-xs font-medium text-foreground">{comment.filePath}</div>
         <div className="text-secondary-label text-2xs">
-          {reviewCommentSectionText(comment.sectionTitle, messages)} ·{" "}
+          {reviewCommentSectionText(sectionTitle, messages)} ·{" "}
           {reviewCommentRangeText(comment.rangeLabel, messages)}
         </div>
       </div>
@@ -461,10 +505,7 @@ function ComposerReviewCommentDetails({ comment }: { comment: ReviewCommentConte
       ) : null}
       {comment.diff.trim() ? (
         <div className="flex h-64 min-h-0 flex-col overflow-hidden rounded-md border border-border">
-          <ReadOnlySourcePreview
-            name={`review.${comment.fenceLanguage ?? "diff"}`}
-            text={comment.diff}
-          />
+          <ReadOnlySourcePreview name={previewName} text={comment.diff} />
         </div>
       ) : null}
     </div>
@@ -552,6 +593,7 @@ function UnresolvedContextChip(props: { label: string }) {
 
 interface ComposerContextRenderContext {
   label: string;
+  onRemove: (() => void) | undefined;
 }
 
 const composerContextPresentationRegistry = createContextPresentationRegistry<
@@ -597,7 +639,11 @@ const composerContextPresentationRegistry = createContextPresentationRegistry<
       canRender: (entry) => entry.kind === "file",
       render: (entry, context) =>
         entry.kind === "file" ? (
-          <FileContextChip record={entry.record} upload={entry.upload} />
+          <FileContextChip
+            record={entry.record}
+            upload={entry.upload}
+            onRemove={context.onRemove}
+          />
         ) : (
           <UnresolvedContextChip label={context.label} />
         ),
@@ -668,6 +714,7 @@ const composerContextPresentationRegistry = createContextPresentationRegistry<
 });
 
 export function ComposerContextReferenceChip(props: {
+  onRemove?: () => void;
   kind: string;
   contextId: string;
   label: string;
@@ -675,5 +722,6 @@ export function ComposerContextReferenceChip(props: {
   const records = use(ComposerContextRecordsContext);
   return composerContextPresentationRegistry.render(props.kind, records.get(props.contextId), {
     label: props.label,
+    onRemove: props.onRemove,
   });
 }

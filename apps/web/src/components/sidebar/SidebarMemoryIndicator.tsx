@@ -39,6 +39,7 @@ import {
   type MemoryTone,
   threadKeyForPreviewTab,
 } from "./memoryIndicator.logic";
+import { useOwnerWindow } from "~/lib/ownerWindow";
 
 const TONE_DOT: Record<MemoryTone, string> = {
   normal: "bg-success",
@@ -335,11 +336,12 @@ function CloseTerminalAction(props: {
   readonly terminalId: string;
 }) {
   const terminalActions = useThreadTerminalActions(props.threadRef);
+  const view = useOwnerWindow();
   return (
     <InlineButton
       tone="muted"
       onClick={() =>
-        void confirmTerminalClose([getTerminalLabel(props.terminalId)]).then((confirmed) => {
+        void confirmTerminalClose([getTerminalLabel(props.terminalId)], view).then((confirmed) => {
           if (confirmed) terminalActions.closeTerminalSession(props.terminalId);
         })
       }

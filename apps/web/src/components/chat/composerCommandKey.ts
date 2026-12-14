@@ -29,6 +29,8 @@ import {
 import type { Dispatch, RefObject, SetStateAction } from "react";
 
 const DOUBLE_TAB_SEND_WINDOW_MS = 600;
+const continueListForEnter = (value: string, start: number, end: number) =>
+  start === end ? listContinuationForEnter(value, start) : null;
 
 /**
  * The composer's key handling inside the editor: send shortcuts, the slash/mention menu,
@@ -221,7 +223,7 @@ export function composerCommandKeyHandler(input: {
     if (!composerRichTextEnabled || isLiteralPendingAnswer || event.isComposing) return false;
     const selection = composerEditorRef.current?.readSelectionRange();
     const snapshot = readComposerSnapshot();
-    if (!selection || selection.start !== selection.end || snapshot.value !== promptRef.current) {
+    if (!selection || snapshot.value !== promptRef.current) {
       return false;
     }
     const edit = listEdit(snapshot.value, selection.start, selection.end);
@@ -347,7 +349,7 @@ export function composerCommandKeyHandler(input: {
     }
     if (key === "Enter" && isTaskItem) return false;
     if (key === "Enter" || (key === "Tab" && !event.shiftKey)) {
-      return applyListEdit(event, key === "Enter" ? listContinuationForEnter : listIndentForTab);
+      return applyListEdit(event, key === "Enter" ? continueListForEnter : listIndentForTab);
     }
     return false;
   };

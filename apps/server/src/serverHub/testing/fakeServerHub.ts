@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalDate:off globalTimers:off globalConsole:off - a plain Node stand-in for another process, run alone or from tests.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date, effecttsgo/global-timers, effecttsgo/global-console -- a plain Node stand-in for another process, run alone or from tests.
 // Fork: a stand-in for a server hub, built from its API v1 contract, for tests and UI work.
 // Run it alone with `node apps/server/src/serverHub/testing/fakeServerHub.ts [port]`.
 import * as NodeHttp from "node:http";
