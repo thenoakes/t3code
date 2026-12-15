@@ -15,6 +15,20 @@ if ! git diff --quiet || ! git diff --cached --quiet; then
   exit 1
 fi
 
+# A sync pushed from another machine must be built on, not merged beside a second one.
+git fetch origin
+for branch in thin nexus; do
+  git rev-parse -q --verify "refs/heads/$branch" > /dev/null || continue
+  git rev-parse -q --verify "refs/remotes/origin/$branch" > /dev/null || continue
+  if ! git merge-base --is-ancestor "origin/$branch" "$branch"; then
+    echo "$branch is missing commits from origin/$branch. Merge origin/$branch into $branch first." >&2
+    exit 1
+  fi
+  if [ "$(git rev-parse "$branch")" != "$(git rev-parse "origin/$branch")" ]; then
+    echo "Warning: $branch has commits not pushed to origin."
+  fi
+done
+
 # Remember conflict resolutions in the files the fork edits, so each is resolved once.
 git config rerere.enabled true
 git config rerere.autoupdate true
@@ -73,3 +87,5 @@ echo "Ready to commit. Before committing, check for new references to removed co
 echo "  git diff --cached --name-only | xargs grep -l -E 'apps/(mobile|marketing)' 2>/dev/null"
 echo "Then type-check and commit:"
 echo "  mise exec -- vp run check apps/server apps/web apps/desktop packages/client-runtime packages/shared packages/contracts && git commit"
+echo "Then push thin, merge it into nexus and push nexus, so a sync on another machine starts from it:"
+echo "  git push origin thin"
