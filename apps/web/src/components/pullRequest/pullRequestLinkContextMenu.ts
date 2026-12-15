@@ -12,7 +12,7 @@ import { readLocalApi } from "~/localApi";
 
 import { toastManager } from "../ui/toast";
 
-export type PullRequestLinkContextMenuAction = "copy-link" | "open-external";
+export type PullRequestLinkContextMenuAction = "copy-link" | "copy-number" | "open-external";
 
 export const openOnHostLabel = (
   host: SourceControlDefinition,
@@ -24,20 +24,24 @@ export const openOnHostLabel = (
 
 function pullRequestLinkContextMenuItems(
   openLabel: string,
+  hasNumber: boolean,
 ): readonly ContextMenuItem<PullRequestLinkContextMenuAction>[] {
   return [
     { id: "copy-link", label: m(msg("Copy link")), icon: "copy" },
+    ...(hasNumber ? [{ id: "copy-number" as const, label: m(msg("Copy number")) }] : []),
     { id: "open-external", label: openLabel },
   ];
 }
 
 export async function showPullRequestLinkContextMenu({
   url,
+  number,
   openLabel,
   position,
   source,
 }: {
   readonly url: string;
+  readonly number?: number;
   readonly openLabel: string;
   readonly position: { readonly x: number; readonly y: number };
   readonly source: ContextMenuSource;
@@ -47,7 +51,7 @@ export async function showPullRequestLinkContextMenu({
   let action: PullRequestLinkContextMenuAction | null = null;
   try {
     action = await api.contextMenu.show(
-      pullRequestLinkContextMenuItems(openLabel),
+      pullRequestLinkContextMenuItems(openLabel, number !== undefined),
       position,
       source,
     );
@@ -61,6 +65,12 @@ export async function showPullRequestLinkContextMenu({
         unavailableMessage: msg("Clipboard API is unavailable while copying link."),
         failureMessage: msg("Failed to copy link to the clipboard."),
       });
+    else if (action === "copy-number")
+      await writeTextToClipboard(`#${number}`, {
+        target: "number",
+        unavailableMessage: msg("Clipboard API is unavailable while copying number."),
+        failureMessage: msg("Failed to copy number to the clipboard."),
+      });
     else if (action === "open-external") await api.shell.openExternal(url);
   } catch {
     toastManager.add({
@@ -68,7 +78,9 @@ export async function showPullRequestLinkContextMenu({
       title:
         action === "copy-link"
           ? m(msg("Could not copy the link"))
-          : m(msg("Could not open the link")),
+          : action === "copy-number"
+            ? m(msg("Could not copy the number"))
+            : m(msg("Could not open the link")),
     });
   }
 }
