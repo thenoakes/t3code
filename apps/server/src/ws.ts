@@ -4418,6 +4418,9 @@ export const layerWsRpc = (
         [WS_METHODS.gitGraphFetch]: (input) => gitGraph.fetch(input),
         [WS_METHODS.gitGraphPushPreview]: (input) => gitGraph.pushPreview(input),
         [WS_METHODS.gitGraphPush]: (input) => gitGraph.push(input),
+        [WS_METHODS.gitGraphWorkingChanges]: (input) => gitGraph.workingChanges(input),
+        [WS_METHODS.gitGraphCommitChanges]: (input) => gitGraph.commitChanges(input),
+        [WS_METHODS.gitGraphStashChanges]: (input) => gitGraph.stashChanges(input),
         // Fork: the Cleanup panel.
         [WS_METHODS.repoCleanupScan]: (input) => repoCleanup.scan(input),
         [WS_METHODS.repoCleanupMeasure]: (input) => repoCleanup.measure(input),

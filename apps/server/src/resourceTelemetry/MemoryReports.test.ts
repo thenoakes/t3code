@@ -123,18 +123,24 @@ describe("MemoryReports", () => {
           MemoryReports.layer.pipe(
             Layer.provide(
               Layer.mergeAll(
-                Layer.mock(ResourceTelemetry.ResourceTelemetry)({
-                  refresh: Effect.fail(
-                    new ResourceTelemetry.ResourceTelemetryRefreshFailed({
-                      operation: "refresh",
-                      cause: new Error("monitor down"),
-                    }),
-                  ),
-                  latest: Effect.succeed(lastSnapshot),
-                }),
-                Layer.mock(DesktopTelemetryReceiver.DesktopTelemetryReceiver)({
-                  latest: Effect.succeedSome(desktopSnapshot),
-                }),
+                Layer.succeed(
+                  ResourceTelemetry.ResourceTelemetry,
+                  ResourceTelemetry.ResourceTelemetry.of({
+                    refresh: Effect.fail(
+                      new ResourceTelemetry.ResourceTelemetryRefreshFailed({
+                        operation: "refresh",
+                        cause: new Error("monitor down"),
+                      }),
+                    ),
+                    latest: Effect.succeed(lastSnapshot),
+                  } as unknown as ResourceTelemetry.ResourceTelemetry["Service"]),
+                ),
+                Layer.succeed(
+                  DesktopTelemetryReceiver.DesktopTelemetryReceiver,
+                  DesktopTelemetryReceiver.DesktopTelemetryReceiver.of({
+                    latest: Effect.succeedSome(desktopSnapshot),
+                  } as unknown as DesktopTelemetryReceiver.DesktopTelemetryReceiver["Service"]),
+                ),
               ),
             ),
           ),

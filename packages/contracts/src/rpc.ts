@@ -192,6 +192,8 @@ import {
 } from "./git.ts";
 // Fork: the Git graph panel.
 import {
+  GitGraphChangesResult,
+  GitGraphCommitChangesInput,
   GitGraphCommitDetails,
   GitGraphCommitDetailsInput,
   GitGraphError,
@@ -203,6 +205,9 @@ import {
   GitGraphPushPreviewInput,
   GitGraphSearchInput,
   GitGraphSearchResult,
+  GitGraphStashChangesInput,
+  GitGraphWorkingChanges,
+  GitGraphWorkingChangesInput,
 } from "./gitGraph.ts";
 // Fork: the Cleanup panel.
 import {
@@ -647,6 +652,9 @@ export const WS_METHODS = {
   gitGraphFetch: "gitGraph.fetch",
   gitGraphPushPreview: "gitGraph.pushPreview",
   gitGraphPush: "gitGraph.push",
+  gitGraphWorkingChanges: "gitGraph.workingChanges",
+  gitGraphCommitChanges: "gitGraph.commitChanges",
+  gitGraphStashChanges: "gitGraph.stashChanges",
   // Fork: the Cleanup panel.
   repoCleanupScan: "repoCleanup.scan",
   repoCleanupMeasure: "repoCleanup.measure",
@@ -2234,6 +2242,24 @@ const WsGitGraphPushRpc = Rpc.make(WS_METHODS.gitGraphPush, {
   error: Schema.Union([GitGraphError, EnvironmentAuthorizationError]),
 });
 
+const WsGitGraphWorkingChangesRpc = Rpc.make(WS_METHODS.gitGraphWorkingChanges, {
+  payload: GitGraphWorkingChangesInput,
+  success: GitGraphWorkingChanges,
+  error: Schema.Union([GitGraphError, EnvironmentAuthorizationError]),
+});
+
+const WsGitGraphCommitChangesRpc = Rpc.make(WS_METHODS.gitGraphCommitChanges, {
+  payload: GitGraphCommitChangesInput,
+  success: GitGraphChangesResult,
+  error: Schema.Union([GitGraphError, EnvironmentAuthorizationError]),
+});
+
+const WsGitGraphStashChangesRpc = Rpc.make(WS_METHODS.gitGraphStashChanges, {
+  payload: GitGraphStashChangesInput,
+  success: GitGraphChangesResult,
+  error: Schema.Union([GitGraphError, EnvironmentAuthorizationError]),
+});
+
 // Fork: the Cleanup panel.
 const RepoCleanupRpcError = Schema.Union([RepoCleanupError, EnvironmentAuthorizationError]);
 
@@ -3127,6 +3153,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsGitGraphFetchRpc,
   WsGitGraphPushPreviewRpc,
   WsGitGraphPushRpc,
+  WsGitGraphWorkingChangesRpc,
+  WsGitGraphCommitChangesRpc,
+  WsGitGraphStashChangesRpc,
   // Fork: the Cleanup panel.
   WsRepoCleanupScanRpc,
   WsRepoCleanupMeasureRpc,

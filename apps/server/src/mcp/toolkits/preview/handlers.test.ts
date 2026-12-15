@@ -6,6 +6,7 @@ import {
   PreviewTabId,
   ProviderInstanceId,
   ThreadId,
+  type PreviewAdjustInput,
   type PreviewAutomationRequest,
 } from "@t3tools/contracts";
 import * as Deferred from "effect/Deferred";
@@ -31,18 +32,21 @@ import { PreviewStandardToolkit } from "./tools.ts";
 
 const labelsLayer = () => {
   const labels = new Map<string, string>();
-  return Layer.mock(PreviewManager.PreviewManager)({
-    adjust: (input) => {
-      if (input.label) labels.set(input.tabId, input.label);
-      return Effect.succeed({} as never);
-    },
-    list: () =>
-      Effect.succeed({
-        sessions: [...labels].map(([tabId, label]) => ({ tabId, label }) as never),
-        serverEpoch: "test",
-        revision: 0,
-      }),
-  });
+  return Layer.succeed(
+    PreviewManager.PreviewManager,
+    PreviewManager.PreviewManager.of({
+      adjust: (input: PreviewAdjustInput) => {
+        if (input.label) labels.set(input.tabId, input.label);
+        return Effect.succeed({} as never);
+      },
+      list: () =>
+        Effect.succeed({
+          sessions: [...labels].map(([tabId, label]) => ({ tabId, label }) as never),
+          serverEpoch: "test",
+          revision: 0,
+        }),
+    } as unknown as PreviewManager.PreviewManager["Service"]),
+  );
 };
 
 const withPreviewScope = flow(

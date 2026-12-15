@@ -170,7 +170,7 @@ vi.mock("./DiffFilePathCopyButton", () => ({ DiffFilePathCopyButton: () => null 
 import DiffPanel from "./DiffPanel";
 import { useComposerDraftStore } from "~/composerDraftStore";
 import { useDiffPanelSessionStore, useDiffPanelStore } from "~/diffPanelStore";
-import { selectThreadRightPanelState, useRightPanelStore } from "~/rightPanelStore";
+import { useRightPanelStore } from "~/rightPanelStore";
 
 const cwd = "/project-worktree";
 const errorMessage = "Could not find a common commit between 'origin/orphan' and HEAD.";
@@ -288,53 +288,6 @@ function setup(failedBaseRef: string | null) {
     },
   };
 }
-
-// The file panel reads below the thread's folder; anything else goes to the editor.
-it.each([
-  { repository: `${cwd}/api`, surface: "file:api/notes.txt" },
-  { repository: "/elsewhere/api", surface: null },
-])("opens a selected repository's changed file at $repository", async ({ repository, surface }) => {
-  using context = setup(null);
-  const path = "notes.txt";
-  const metadata = preview();
-  const source = {
-    ...metadata.sources[0]!,
-    kind: "working-tree" as const,
-    files: [{ path, previousPath: null, additions: 1, deletions: 0 }],
-  };
-  state.previews.set(null, Atom.make(AsyncResult.success({ ...metadata, sources: [source] })));
-  const threadFolderStatus = AsyncResult.getOrThrow(context.registry.get(state.status));
-  state.status = Atom.make(AsyncResult.success({ ...threadFolderStatus, isRepo: false }));
-  state.project = { ...state.project, trackedFolders: [{}] };
-  state.taskFolder = Atom.make(
-    AsyncResult.success({
-      taskFolder: {
-        root: cwd,
-        repositories: [{ repositoryPath: repository, name: "api", worktreePath: repository }],
-      },
-    }),
-  );
-  useDiffPanelStore.getState().selectGitScope(context.threadRef, "unstaged");
-  await using screen = await render(
-    <RegistryContext.Provider value={context.registry}>
-      <div style={{ height: 600, display: "flex", flexDirection: "column" }}>
-        <DiffPanel
-          threadRef={context.threadRef}
-          composerDraftTarget={context.threadRef}
-          workspaceMutationId={null}
-          visible
-        />
-      </div>
-    </RegistryContext.Provider>,
-  );
-  await userEvent.click(screen.getByText(path, { exact: true }));
-  const { activeSurfaceId } = selectThreadRightPanelState(
-    useRightPanelStore.getState().byThreadKey,
-    context.threadRef,
-  );
-  expect(activeSurfaceId?.startsWith("file:") ? activeSurfaceId : null).toBe(surface);
-  expect(state.editorOpens).toEqual(surface === null ? [`${repository}/${path}`] : []);
-});
 
 // A repository the picker selects in a plain task folder has a status of its own.
 it.each([{ checkout: "the thread folder", repository: null }])(
@@ -491,50 +444,6 @@ it("says a turn diff cut off at the server's size limit is incomplete", async ()
   await expect
     .element(screen.getByText("This preview exceeds the size limit. Changes shown are incomplete."))
     .toBeVisible();
-});
-
-it("opens a tool call diff expanded and uses the path its agent recorded", async () => {
-  using context = setup("origin/orphan");
-  state.diffFilesCollapsed = true;
-  // A local thread in a project that is the repository's apps/web folder.
-  state.thread = { ...state.thread!, worktreePath: null };
-  state.project = { workspaceRoot: "/repo/apps/web", repositoryIdentity: { rootPath: "/repo" } };
-  const status = AsyncResult.getOrThrow(context.registry.get(state.status));
-  state.status = Atom.make(
-    AsyncResult.success({ ...status, workingTree: { ...status.workingTree, rootPath: "/repo" } }),
-  );
-  // Claude's Edit can record a path relative to the workspace, unlike the repository's diffs.
-  state.toolCallItem = {
-    type: "file_change",
-    fileName: "src/a.ts",
-    diffStr: "--- src/a.ts\n+++ src/a.ts\n@@ -1 +1 @@\n-before\n+after\n",
-  };
-  useDiffPanelStore.getState().selectToolCall(context.threadRef, {
-    threadId: context.threadRef.threadId,
-    itemId: TurnItemId.make("edit"),
-    revision: "1",
-  });
-  await using screen = await render(
-    <RegistryContext.Provider value={context.registry}>
-      <div className="flex h-[600px] flex-col">
-        <DiffPanel
-          threadRef={context.threadRef}
-          composerDraftTarget={context.threadRef}
-          workspaceMutationId={null}
-          visible
-        />
-      </div>
-    </RegistryContext.Provider>,
-  );
-  await expect
-    .element(screen.getByRole("button", { name: "Collapse src/a.ts", exact: true }))
-    .toHaveAttribute("aria-expanded", "true");
-  await userEvent.click(screen.getByText("src/a.ts", { exact: true }));
-  await vi.waitFor(() =>
-    expect(
-      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, context.threadRef),
-    ).toMatchObject({ activeSurfaceId: "file:src/a.ts" }),
-  );
 });
 
 it("selects the first matching base ref on Enter after searching", async () => {

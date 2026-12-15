@@ -1,0 +1,9 @@
+#!/bin/bash
+# Print a pairing code for the deployed server. Usage: nexus-pair <device name>
+# Pair this way, while the server runs: these logins renew, unlike the code printed at startup.
+set -euo pipefail
+ROOT="${NEXUS_LIVE_ROOT:-$HOME/nexus-live}"
+RELEASE="$(cd -P "$ROOT/current" && pwd)"
+cd "$RELEASE"
+exec "$("${MISE:-/opt/homebrew/bin/mise}" which node)" apps/server/dist/bin.mjs pair \
+	--base-dir "${NEXUS_HOME:-$HOME/.nexus}" --label "${1:?usage: nexus-pair <device name>}"

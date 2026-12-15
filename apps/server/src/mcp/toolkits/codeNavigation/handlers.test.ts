@@ -56,33 +56,39 @@ it.effect("looks a symbol up at its column in the caller's workspace", () =>
         capabilities: new Set(["orchestration" as const]),
         issuedAt: 0,
       }),
-      Layer.mock(ThreadManagement.ThreadManagementService)({
-        getThreadShell: () =>
-          Effect.succeed({ ...liveThreadShell(threadId), worktreePath: workspace }),
-      }),
-      Layer.mock(ProjectService)({}),
-      Layer.mock(LanguageServerManager)({
-        definition: (input) => {
-          queries.push(input);
-          return Effect.succeed({
-            locations: [
-              {
-                path: path.join(workspace, "src", "helper.ts"),
-                relativePath: "src/helper.ts",
-                range: {
-                  start: { line: 2, character: 16 },
-                  end: { line: 2, character: 22 },
+      Layer.succeed(
+        ThreadManagement.ThreadManagementService,
+        ThreadManagement.ThreadManagementService.of({
+          getThreadShell: () =>
+            Effect.succeed({ ...liveThreadShell(threadId), worktreePath: workspace }),
+        } as unknown as ThreadManagement.ThreadManagementService["Service"]),
+      ),
+      Layer.succeed(ProjectService, ProjectService.of({} as unknown as ProjectService["Service"])),
+      Layer.succeed(
+        LanguageServerManager,
+        LanguageServerManager.of({
+          definition: (input) => {
+            queries.push(input);
+            return Effect.succeed({
+              locations: [
+                {
+                  path: path.join(workspace, "src", "helper.ts"),
+                  relativePath: "src/helper.ts",
+                  range: {
+                    start: { line: 2, character: 16 },
+                    end: { line: 2, character: 22 },
+                  },
+                  preview: "export function helper(n: number) {",
                 },
-                preview: "export function helper(n: number) {",
-              },
-            ],
-            truncated: false,
-            loading: false,
-          });
-        },
-        references: (input) =>
-          Effect.fail(new LanguageServerNotConfiguredError({ path: input.path })),
-      }),
+              ],
+              truncated: false,
+              loading: false,
+            });
+          },
+          references: (input) =>
+            Effect.fail(new LanguageServerNotConfiguredError({ path: input.path })),
+        }),
+      ),
     );
 
     yield* Effect.gen(function* () {

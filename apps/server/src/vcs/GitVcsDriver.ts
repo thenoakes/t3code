@@ -459,7 +459,11 @@ export class GitVcsDriver extends Context.Service<
     readonly prepareCommitContext: (
       cwd: string,
       filePaths?: readonly string[],
-      options?: { readonly includePatch?: boolean },
+      options?: {
+        readonly includePatch?: boolean;
+        /** Reads only what is already staged, staging nothing more. */
+        readonly stagedOnly?: boolean;
+      },
     ) => Effect.Effect<GitPreparedCommitContext | null, GitCommandError>;
     readonly commit: (
       cwd: string,

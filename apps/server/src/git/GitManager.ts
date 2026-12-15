@@ -267,6 +267,15 @@ export class GitManager extends Context.Service<
     readonly preparePullRequestThread: (
       input: GitPreparePullRequestThreadInput,
     ) => Effect.Effect<GitPreparePullRequestThreadResult, GitManagerServiceError>;
+    /**
+     * A commit message for the checkout's uncommitted changes, written by the source control
+     * writer model; null when there are none. "staged" reads only what is already staged.
+     */
+    readonly generateChangesMessage: (input: {
+      readonly cwd: string;
+      readonly scope: "staged" | "all";
+      readonly threadId?: ThreadId | undefined;
+    }) => Effect.Effect<{ subject: string; body: string } | null, GitManagerServiceError>;
     readonly runStackedAction: (
       input: GitRunStackedActionInput,
       options?: GitRunStackedActionOptions,
@@ -2875,6 +2884,99 @@ export const make = Effect.gen(function* () {
       );
   });
 
+  const textGenerationSettingsFor = (
+    operation: string,
+    input: {
+      readonly cwd: string;
+      readonly threadId?: ThreadId | undefined;
+      readonly projectId?: ProjectId | undefined;
+    },
+  ): Effect.Effect<SourceControlTextGenerationSettings, GitManagerError> =>
+    projectSettingsFor(input).pipe(
+      Effect.flatMap(({ settings, projectId }) =>
+        settings.sourceControlWriterModelSelection === null
+          ? Effect.succeed({
+              modelSelection: settings.textGenerationModelSelection,
+              projectId,
+              style: settings.sourceControlWritingStyle,
+            })
+          : providerRegistry.getProviders.pipe(
+              Effect.map((providers) => ({
+                modelSelection: ServerSettings.resolveSourceControlWriterModelSelection(
+                  settings,
+                  providers,
+                  projectId,
+                ),
+                projectId,
+                style: settings.sourceControlWritingStyle,
+              })),
+            ),
+      ),
+      Effect.mapError(
+        (cause) =>
+          new GitManagerError({
+            operation,
+            cwd: input.cwd,
+            detail: "Failed to get server settings.",
+            cause,
+          }),
+      ),
+    );
+
+  const generateCommitSuggestion = Effect.fn("generateCommitSuggestion")(function* (input: {
+    cwd: string;
+    branch: string | null;
+    context: { readonly stagedSummary: string; readonly stagedPatch: string };
+    includeBranch?: boolean;
+    settings: SourceControlTextGenerationSettings;
+  }) {
+    const policy = yield* resolveStylePolicy(input.cwd, input.settings);
+    const generated = yield* textGeneration
+      .generateCommitMessage({
+        cwd: input.cwd,
+        branch: input.branch,
+        stagedSummary: limitContext(input.context.stagedSummary, 8_000),
+        stagedPatch: limitContext(input.context.stagedPatch, 50_000),
+        ...(input.includeBranch ? { includeBranch: true } : {}),
+        ...(policy ? { policy } : {}),
+        modelSelection: input.settings.modelSelection,
+        projectId: input.settings.projectId,
+      })
+      .pipe(
+        Effect.map((result) =>
+          sanitizeCommitMessage(result, policy?.kind === "conventional_commits"),
+        ),
+      );
+    return {
+      subject: generated.subject,
+      body: generated.body,
+      ...(generated.branch !== undefined ? { branch: generated.branch } : {}),
+      commitMessage: formatCommitMessage(generated.subject, generated.body),
+    };
+  });
+
+  const generateChangesMessage: GitManager["Service"]["generateChangesMessage"] = Effect.fn(
+    "GitManager.generateChangesMessage",
+  )(function* (input) {
+    const context = yield* gitCore.prepareCommitContext(
+      input.cwd,
+      undefined,
+      input.scope === "staged" ? { stagedOnly: true } : undefined,
+    );
+    if (!context) return null;
+    const [settings, branch] = yield* Effect.all([
+      textGenerationSettingsFor("generateChangesMessage", input),
+      gitCore.readCurrentBranch(input.cwd),
+    ]);
+    const { subject, body } = yield* generateCommitSuggestion({
+      cwd: input.cwd,
+      branch,
+      context,
+      settings,
+    });
+    return { subject, body };
+  });
+
   const resolveCommitAndBranchSuggestion = Effect.fn("resolveCommitAndBranchSuggestion")(
     function* (input: {
       cwd: string;
@@ -2903,31 +3005,13 @@ export const make = Effect.gen(function* () {
         };
       }
 
-      const policy = yield* resolveStylePolicy(input.cwd, input.settings);
-
-      const generated = yield* textGeneration
-        .generateCommitMessage({
-          cwd: input.cwd,
-          branch: input.branch,
-          stagedSummary: limitContext(context.stagedSummary, 8_000),
-          stagedPatch: limitContext(context.stagedPatch, 50_000),
-          ...(input.includeBranch ? { includeBranch: true } : {}),
-          ...(policy ? { policy } : {}),
-          modelSelection: input.settings.modelSelection,
-          projectId: input.settings.projectId,
-        })
-        .pipe(
-          Effect.map((result) =>
-            sanitizeCommitMessage(result, policy?.kind === "conventional_commits"),
-          ),
-        );
-
-      return {
-        subject: generated.subject,
-        body: generated.body,
-        ...(generated.branch !== undefined ? { branch: generated.branch } : {}),
-        commitMessage: formatCommitMessage(generated.subject, generated.body),
-      };
+      return yield* generateCommitSuggestion({
+        cwd: input.cwd,
+        branch: input.branch,
+        context,
+        ...(input.includeBranch ? { includeBranch: true } : {}),
+        settings: input.settings,
+      });
     },
   );
 
@@ -4929,36 +5013,7 @@ export const make = Effect.gen(function* () {
         let commitMessageForStep = input.commitMessage;
         let preResolvedCommitSuggestion: CommitAndBranchSuggestion | undefined = undefined;
 
-        const textGenerationSettings = yield* projectSettingsFor(input).pipe(
-          Effect.flatMap(({ settings, projectId }) =>
-            settings.sourceControlWriterModelSelection === null
-              ? Effect.succeed({
-                  modelSelection: settings.textGenerationModelSelection,
-                  projectId,
-                  style: settings.sourceControlWritingStyle,
-                })
-              : providerRegistry.getProviders.pipe(
-                  Effect.map((providers) => ({
-                    modelSelection: ServerSettings.resolveSourceControlWriterModelSelection(
-                      settings,
-                      providers,
-                      projectId,
-                    ),
-                    projectId,
-                    style: settings.sourceControlWritingStyle,
-                  })),
-                ),
-          ),
-          Effect.mapError(
-            (cause) =>
-              new GitManagerError({
-                operation: "runStackedAction",
-                cwd: input.cwd,
-                detail: "Failed to get server settings.",
-                cause,
-              }),
-          ),
-        );
+        const textGenerationSettings = yield* textGenerationSettingsFor("runStackedAction", input);
 
         if (input.featureBranch) {
           yield* Ref.set(currentPhase, Option.some("branch"));
@@ -5148,6 +5203,7 @@ export const make = Effect.gen(function* () {
     resolvePullRequest,
     preparePullRequestThread,
     runStackedAction,
+    generateChangesMessage,
     createPullRequest,
     subscribePullRequestStateChanges: PubSub.subscribe(pullRequestStateChanges).pipe(
       Effect.map((subscription) => Stream.fromSubscription(subscription)),

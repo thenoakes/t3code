@@ -30,6 +30,7 @@ import { buildThreadRouteParams } from "../../threadRoutes";
 import { useForceStopThread } from "../chat/useForceStopThread";
 import { useThreadTerminalActions } from "../terminal/useThreadTerminalActions";
 import { InlineButton } from "../ui/button";
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popover";
 import { SidebarMenuButton, SidebarMenuItem } from "../ui/sidebar";
 import {
@@ -39,7 +40,6 @@ import {
   type MemoryTone,
   threadKeyForPreviewTab,
 } from "./memoryIndicator.logic";
-import { useOwnerWindow } from "~/lib/ownerWindow";
 
 const TONE_DOT: Record<MemoryTone, string> = {
   normal: "bg-success",

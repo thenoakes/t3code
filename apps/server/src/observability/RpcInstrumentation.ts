@@ -265,6 +265,9 @@ const RPC_AGGREGATES = {
   [WS_METHODS.gitGraphPushPreview]: "git",
   [WS_METHODS.gitGraphFetch]: "git",
   [WS_METHODS.gitGraphPush]: "git",
+  [WS_METHODS.gitGraphWorkingChanges]: "review",
+  [WS_METHODS.gitGraphCommitChanges]: "git",
+  [WS_METHODS.gitGraphStashChanges]: "git",
   // Fork: the Cleanup panel.
   [WS_METHODS.repoCleanupScan]: "git",
   [WS_METHODS.repoCleanupMeasure]: "workspace",

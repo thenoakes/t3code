@@ -78,9 +78,11 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.projectCloneRetry]: AuthSourceControlWriteScope,
   [WS_METHODS.vcsPull]: AuthSourceControlWriteScope,
   [WS_METHODS.gitRunStackedAction]: AuthSourceControlWriteScope,
-  // Fork: the Git graph panel fetches and pushes as the Git actions do.
+  // Fork: the Git graph panel fetches, pushes, commits and stashes as the Git actions do.
   [WS_METHODS.gitGraphFetch]: AuthSourceControlWriteScope,
   [WS_METHODS.gitGraphPush]: AuthSourceControlWriteScope,
+  [WS_METHODS.gitGraphCommitChanges]: AuthSourceControlWriteScope,
+  [WS_METHODS.gitGraphStashChanges]: AuthSourceControlWriteScope,
   // Fork: the Cleanup panel deletes branches as the Git actions do.
   [WS_METHODS.repoCleanupDeleteBranch]: AuthSourceControlWriteScope,
   [WS_METHODS.gitPreparePullRequestThread]: AuthSourceControlWriteScope,

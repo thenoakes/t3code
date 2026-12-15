@@ -1,6 +1,7 @@
-// Fork: the Git graph panel's history of a thread's checkout, with fetch, push and search.
+// Fork: the Git graph panel's history of a thread's checkout, with fetch, push, search and its
+// uncommitted changes.
 import * as Schema from "effect/Schema";
-import { NonBlankString, NonNegativeInt } from "./baseSchemas.ts";
+import { NonBlankString, NonNegativeInt, ThreadId } from "./baseSchemas.ts";
 
 export const GIT_GRAPH_MAX_LIMIT = 500;
 
@@ -124,6 +125,39 @@ export const GitGraphPushInput = Schema.Struct({
   forceWithLease: Schema.Boolean,
 });
 export type GitGraphPushInput = typeof GitGraphPushInput.Type;
+
+export const GitGraphWorkingChangesInput = Schema.Struct({ cwd: NonBlankString });
+export type GitGraphWorkingChangesInput = typeof GitGraphWorkingChangesInput.Type;
+
+/** File counts from `git status`; a file can be both staged and unstaged. */
+export const GitGraphWorkingChanges = Schema.Struct({
+  staged: NonNegativeInt,
+  /** Tracked files changed since they were staged, including unresolved conflicts. */
+  unstaged: NonNegativeInt,
+  untracked: NonNegativeInt,
+});
+export type GitGraphWorkingChanges = typeof GitGraphWorkingChanges.Type;
+
+export const GitGraphCommitChangesInput = Schema.Struct({
+  cwd: NonBlankString,
+  /** "staged" commits the index as it is; "all" stages every change first, untracked included. */
+  scope: Schema.Literals(["staged", "all"]),
+  /** The thread whose project settings pick the model that writes the message. */
+  threadId: Schema.optionalKey(ThreadId),
+});
+export type GitGraphCommitChangesInput = typeof GitGraphCommitChangesInput.Type;
+
+export const GitGraphStashChangesInput = Schema.Struct({
+  cwd: NonBlankString,
+  threadId: Schema.optionalKey(ThreadId),
+});
+export type GitGraphStashChangesInput = typeof GitGraphStashChangesInput.Type;
+
+export const GitGraphChangesResult = Schema.Struct({
+  /** The generated commit subject, which is also the stash message. */
+  subject: Schema.String,
+});
+export type GitGraphChangesResult = typeof GitGraphChangesResult.Type;
 
 export class GitGraphError extends Schema.TaggedError<GitGraphError>()("GitGraphError", {
   operation: Schema.String,

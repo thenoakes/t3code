@@ -86,7 +86,7 @@ interface ListedWorktree {
 }
 
 /** Reads `git worktree list --porcelain`; the first entry is the main worktree. */
-export const parseWorktreeList = (stdout: string): ListedWorktree[] => {
+const parseWorktreeList = (stdout: string): ListedWorktree[] => {
   const worktrees: ListedWorktree[] = [];
   for (const block of stdout.split(/\n\n+/)) {
     const lines = block.split("\n").filter((line) => line !== "");
@@ -114,7 +114,7 @@ interface ListedBranch {
   readonly lastCommit: RepoCleanupCommit | null;
 }
 
-export const parseBranches = (stdout: string): ListedBranch[] =>
+const parseBranches = (stdout: string): ListedBranch[] =>
   stdout
     .split("\n")
     .filter((line) => line !== "")

@@ -573,7 +573,8 @@ const layerReview = ReviewService.layer.pipe(
 // Fork: the Git graph panel.
 const layerGitGraph = GitGraph.layer.pipe(
   Layer.provideMerge(layerKnownWorkspaces),
-  Layer.provideMerge(GitVcsDriver.layer),
+  Layer.provide(GitGraph.layerWriter),
+  Layer.provideMerge(layerGit),
 );
 
 const layerVcs = Layer.empty.pipe(

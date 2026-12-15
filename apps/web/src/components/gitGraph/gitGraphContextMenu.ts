@@ -1,4 +1,9 @@
-import type { ContextMenuItem, ContextMenuSource, GitGraphCommit } from "@t3tools/contracts";
+import type {
+  ContextMenuItem,
+  ContextMenuSource,
+  GitGraphCommit,
+  GitGraphWorkingChanges,
+} from "@t3tools/contracts";
 import { msg } from "gt-react";
 
 import { namedClipboardTarget, writeTextToClipboard } from "~/hooks/useCopyToClipboard";
@@ -72,5 +77,50 @@ export async function showGitGraphContextMenu(input: {
     );
   } catch {
     toastManager.add({ type: "error", title: m(msg("Could not copy to the clipboard")) });
+  }
+}
+
+type WorkingChangesAction = "commit-staged" | "commit-all" | "stash";
+
+function workingChangesMenuItems(changes: GitGraphWorkingChanges): ContextMenuItem[] {
+  const unstaged = changes.unstaged + changes.untracked > 0;
+  return [
+    ...(changes.staged > 0
+      ? [{ id: "commit-staged", label: m(msg("Commit staged changes")), icon: "circle-check" }]
+      : []),
+    ...(unstaged
+      ? [
+          {
+            id: "commit-all",
+            label: changes.staged > 0 ? m(msg("Commit all changes")) : m(msg("Commit changes")),
+            icon: "circle-check",
+          },
+        ]
+      : []),
+    { id: "stash", label: m(msg("Stash changes")), icon: "archive" },
+  ];
+}
+
+/** Commits or stashes the uncommitted changes; the model writes the message for either. */
+export async function showGitGraphWorkingChangesMenu(input: {
+  readonly changes: GitGraphWorkingChanges;
+  readonly position: { readonly x: number; readonly y: number };
+  readonly source: ContextMenuSource;
+  readonly onAction: (action: WorkingChangesAction) => void;
+}): Promise<void> {
+  const api = readLocalApi();
+  if (!api) return;
+  let action: string | null;
+  try {
+    action = await api.contextMenu.show(
+      workingChangesMenuItems(input.changes),
+      input.position,
+      input.source,
+    );
+  } catch {
+    return;
+  }
+  if (action === "commit-staged" || action === "commit-all" || action === "stash") {
+    input.onAction(action);
   }
 }
