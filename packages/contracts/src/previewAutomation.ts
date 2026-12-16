@@ -845,9 +845,9 @@ export class PreviewAutomationControlInterruptedError extends Schema.TaggedError
 ) {
   override get message(): string {
     if (this.reason === "agentMismatch")
-      return "This browser tab belongs to another agent session or a human. Open your own tab.";
+      return "Another thread's agent opened this browser tab. You can read it, but open your own tab to act.";
     if (this.reason === "unclaimedTab")
-      return "This tab has no agent owner. Ask the user to close it in the browser panel.";
+      return "The user opened this tab, so only they can close it. You can still read and act in it.";
     if (this.reason === "humanControl")
       return "A human controls this browser tab. Wait until they release control.";
     if (this.reason === "tabRequired")

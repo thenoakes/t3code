@@ -3042,7 +3042,7 @@ const make = Effect.gen(function* () {
     if (!READ_OPERATIONS.has(request.operation) && !tab.control.agentMayAct(request.agentSessionId))
       throw new BrowserControlInterrupted({
         message:
-          "This tab belongs to another agent session. You can read it, but open your own tab to act.",
+          "Another thread's agent opened this browser tab. You can read it, but open your own tab to act.",
         reason: "agentMismatch",
       });
     return tab;
@@ -3249,7 +3249,8 @@ const make = Effect.gen(function* () {
     if (request.operation === "close") {
       if (tab.control.agentId === null)
         throw new BrowserControlInterrupted({
-          message: "This tab has no agent owner. Ask the user to close it in the browser panel.",
+          message:
+            "The user opened this tab, so only they can close it. You can still read and act in it.",
           reason: "unclaimedTab",
         });
       if (tab.control.controller !== null)
