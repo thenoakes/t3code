@@ -51,6 +51,8 @@ if $build; then
   else
     unset APPLE_KEYCHAIN_PROFILE APPLE_API_KEY APPLE_API_KEY_ID APPLE_API_ISSUER APPLE_ID
   fi
+  # A pull can move the lockfile; building against stale node_modules fails on missing exports.
+  vp install --frozen-lockfile
   $node_cmd scripts/build-desktop-artifact.ts --platform mac --target zip --arch "$arch" --signed
 fi
 
