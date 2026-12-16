@@ -1,26 +1,20 @@
-import { msg, T, useGT, useMessages } from "gt-react";
+import { useAtomValue } from "@effect/atom-react";
+import { mSource, msg, T, useGT, useMessages } from "gt-react";
 import { contextMenuSourceOf } from "../contextMenuSource";
 import {
   preloadPullRequestDetailPanel,
   preloadRightPanelSurface,
   preloadThreadPullRequestsPanel,
 } from "./chat/rightPanelSurfacePreload";
-import { m, type MessageResolver } from "../i18n/messages";
+import type { MessageResolver } from "../i18n/messages";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   threadRuntimeIsActive,
   type EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/shell";
-import {
-  useProjects,
-  useQuietThreadShell,
-  useServerConfigs,
-  useThreadShells,
-} from "~/state/entities";
-import {
-  threadPullRequestKeysEqual,
-  visibleThreadPullRequests,
-} from "@t3tools/client-runtime/thread-pull-requests";
+import { Atom } from "effect/reactivity";
+import { useProjects, useServerConfigs } from "~/state/entities";
+import { environmentThreadShells } from "~/state/threads";
 import type {
   ContextMenuItem,
   EnvironmentId,
@@ -130,6 +124,7 @@ import type { PreviewPanelInlineSize } from "~/hooks/usePreviewPanelInlineSize";
 import {
   pullRequestEnvironment,
   pullRequestObservationReference,
+  useHasSavedPullRequestSummary,
   useSharedPullRequestSummary,
 } from "~/state/pullRequests";
 import { useEnvironmentQuery } from "~/state/query";
@@ -323,7 +318,7 @@ function tabMuteMenuItem(
     overlay: DesktopPreviewOverlay | null;
     canResolveRuntimeTabId: boolean;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): { label: string; disabled: boolean } {
   const muted = input.overlay?.audioMuted ?? false;
   return {
@@ -718,7 +713,7 @@ function surfaceTitle(
   surface: RightPanelSurface,
   sessions: Readonly<Record<string, PreviewSessionSnapshot>>,
   terminalLabelsById: ReadonlyMap<string, string>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   // Fork: Nexus's own right-panel tabs.
   if (isNexusPanelSurface(surface)) return resolve(NEXUS_PANELS[surface.kind].label);
@@ -912,13 +907,27 @@ function sideChatTabState(shell: EnvironmentThreadShell | null) {
   return threadRuntimeIsActive(shell.runtime) ? "running" : null;
 }
 
+const NO_THREAD_SHELL = Atom.make<EnvironmentThreadShell | null>(null);
+const selectIsSubagentTab = (shell: EnvironmentThreadShell | null) =>
+  shell !== null && shell.lineage.sideChat !== true;
+const selectSideChatTabTitle = (shell: EnvironmentThreadShell | null) =>
+  shell === null
+    ? null
+    : shell.lineage.sideChat === true
+      ? shell.title
+      : formatSubagentDisplayTitle(shell.title);
+
 // Static dots: a side chat or subagent tab can stay open for a whole run.
 function SideChatTabIcon(props: { environmentId: EnvironmentId | null; threadId: ThreadId }) {
-  const shell = useQuietThreadShell(
-    props.environmentId === null ? null : scopeThreadRef(props.environmentId, props.threadId),
-  );
-  const state = sideChatTabState(shell);
-  const Icon = shell !== null && shell.lineage.sideChat !== true ? Bot : MessagesSquare;
+  const shellAtom =
+    props.environmentId === null
+      ? NO_THREAD_SHELL
+      : environmentThreadShells.quietThreadShellAtom(
+          scopeThreadRef(props.environmentId, props.threadId),
+        );
+  const state = useAtomValue(shellAtom, sideChatTabState);
+  const isSubagent = useAtomValue(shellAtom, selectIsSubagentTab);
+  const Icon = isSubagent ? Bot : MessagesSquare;
   return (
     <>
       <Icon className="size-3 shrink-0" />
@@ -933,30 +942,6 @@ function SideChatTabIcon(props: { environmentId: EnvironmentId | null; threadId:
       )}
     </>
   );
-}
-
-function resolvePullRequestTabLink(
-  threads: readonly Pick<EnvironmentThreadShell, "environmentId" | "pullRequests">[],
-  environmentId: EnvironmentId | null,
-  host: string | null,
-  reference: { repository: string; number: number },
-) {
-  if (environmentId === null || host === null) return undefined;
-  // Keys are cached per object, so one target normalizes once instead of once per link.
-  const target = { host, repository: reference.repository, number: reference.number };
-  let newest: EnvironmentThreadShell["pullRequests"][number] | undefined;
-  for (const thread of threads) {
-    if (thread.environmentId !== environmentId) continue;
-    for (const link of visibleThreadPullRequests(thread.pullRequests)) {
-      if (!threadPullRequestKeysEqual(link, target)) continue;
-      if (
-        newest === undefined ||
-        (link.snapshot?.syncedAt ?? "") > (newest.snapshot?.syncedAt ?? "")
-      )
-        newest = link;
-    }
-  }
-  return newest;
 }
 
 /** The issue's own state mark, from the detail its panel already reads; a plain dot until then. */
@@ -1003,10 +988,10 @@ function PullRequestSurfaceIcon({
   environmentId: EnvironmentId | null;
   seed: PullRequestTabStatusSeed | undefined;
 }) {
+  const m = useMessages();
   const resolvedEnvironmentId =
     (surface.environmentId as EnvironmentId | undefined) ?? environmentId;
   const projects = useProjects();
-  const threads = useThreadShells();
   const project = projects.find(
     (entry) => entry.environmentId === resolvedEnvironmentId && entry.id === surface.projectId,
   );
@@ -1028,14 +1013,12 @@ function PullRequestSurfaceIcon({
     reference,
     project?.repositoryIdentity,
   );
-  const linkedSnapshot = resolvePullRequestTabLink(
-    threads,
+  const hasLinkedSnapshot = useHasSavedPullRequestSummary(
     resolvedEnvironmentId,
-    observationReference.host ?? null,
     observationReference,
-  )?.snapshot;
+  );
   useEnvironmentQuery(
-    resolvedEnvironmentId === null || capabilities === undefined || linkedSnapshot != null
+    resolvedEnvironmentId === null || capabilities === undefined || hasLinkedSnapshot
       ? null
       : pullRequestEnvironment.detail({
           environmentId: resolvedEnvironmentId,
@@ -1051,10 +1034,13 @@ function PullRequestSurfaceIcon({
   if (status === null) {
     return <PullRequestGlyph.pullRequest className="size-3 shrink-0 text-muted-foreground" />;
   }
-  const presentation = resolvePullRequestState({
-    state: status.state,
-    isDraft: status.isDraft ?? seed?.isDraft ?? false,
-  });
+  const presentation = resolvePullRequestState(
+    {
+      state: status.state,
+      isDraft: status.isDraft ?? seed?.isDraft ?? false,
+    },
+    m,
+  );
   return <presentation.Icon className={cn("size-3 shrink-0", presentation.toneClassName)} />;
 }
 
@@ -1204,18 +1190,15 @@ function RightPanelTab(
       strip.style.removeProperty("--selected-tab-drag-transform");
     };
   }, [groupTranslation, tabListRef]);
-  const sideChatShell = useQuietThreadShell(
+  const sideChatShellAtom =
     surface.kind === "thread" && props.environmentId !== null
-      ? scopeThreadRef(props.environmentId, surface.threadId)
-      : null,
-  );
-  const title =
-    sideChatShell === null
-      ? props.title
-      : sideChatShell.lineage.sideChat === true
-        ? sideChatShell.title
-        : formatSubagentDisplayTitle(sideChatShell.title);
-  const sideChatState = sideChatTabState(sideChatShell);
+      ? environmentThreadShells.quietThreadShellAtom(
+          scopeThreadRef(props.environmentId, surface.threadId),
+        )
+      : NO_THREAD_SHELL;
+  const sideChatTitle = useAtomValue(sideChatShellAtom, selectSideChatTabTitle);
+  const title = sideChatTitle ?? props.title;
+  const sideChatState = useAtomValue(sideChatShellAtom, sideChatTabState);
   const subagentsTabState =
     surface.kind !== "subagents" ||
     props.subagentsStatus === null ||
@@ -1318,7 +1301,7 @@ function RightPanelTab(
             >
               <span
                 className={cn("truncate", isPreviewFileSurface(surface) && "italic")}
-                dir={sideChatShell === null ? undefined : textDirection(title)}
+                dir={sideChatTitle === null ? undefined : textDirection(title)}
               >
                 {title}
               </span>
@@ -1331,7 +1314,7 @@ function RightPanelTab(
                 environmentId={props.environmentId}
                 title={title}
               />
-            ) : sideChatShell === null ? (
+            ) : sideChatTitle === null ? (
               title
             ) : (
               <div dir={textDirection(title)}>{title}</div>
@@ -1408,6 +1391,8 @@ function RightPanelTab(
         props.selected &&
           !isDragging &&
           "in-data-dragging-selection:relative in-data-dragging-selection:z-10 in-data-dragging-selection:transform-(--selected-tab-drag-transform)! in-data-dragging-selection:transition-none!",
+        (props.active || props.selected) &&
+          "forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2",
         isDragging && "relative z-10",
       )}
     >

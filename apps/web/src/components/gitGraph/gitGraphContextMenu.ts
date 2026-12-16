@@ -4,39 +4,42 @@ import type {
   GitGraphCommit,
   GitGraphWorkingChanges,
 } from "@t3tools/contracts";
-import { msg } from "gt-react";
+import { type M, getMessages, msg } from "gt-react";
 
 import { namedClipboardTarget, writeTextToClipboard } from "~/hooks/useCopyToClipboard";
-import { m } from "~/i18n/messages";
 import { readLocalApi } from "~/localApi";
 
 import { toastManager } from "../ui/toast";
 import { refLabels, type RefLabel } from "./gitGraph.logic";
 
-const copyNameLabel = (labels: ReadonlyArray<RefLabel>) =>
+const copyNameLabel = (m: M, labels: ReadonlyArray<RefLabel>) =>
   labels.every((label) => label.kind === "tag")
     ? m(msg("Copy tag name"))
     : labels.every((label) => label.kind !== "tag")
       ? m(msg("Copy branch name"))
       : m(msg("Copy branch or tag name"));
 
-function gitGraphContextMenuItems(commit: GitGraphCommit, ref: RefLabel | null): ContextMenuItem[] {
+function gitGraphContextMenuItems(
+  m: M,
+  commit: GitGraphCommit,
+  ref: RefLabel | null,
+): ContextMenuItem[] {
   const sha: ContextMenuItem = { id: "sha", label: m(msg("Copy commit SHA")), icon: "copy" };
   if (ref) {
-    const copy = [{ id: `ref:${ref.name}`, label: copyNameLabel([ref]), icon: "copy" }, sha];
+    const copy = [{ id: `ref:${ref.name}`, label: copyNameLabel(m, [ref]), icon: "copy" }, sha];
     if (ref.kind !== "head" && ref.kind !== "branch") return copy;
     return [{ id: "push", label: m(msg("Push…")), icon: "cloud-upload" }, ...copy];
   }
   // A detached HEAD label names no branch, so there is nothing to copy for it.
   const named = refLabels(commit.refs).filter((label) => label.name !== "HEAD");
   const only = named.length === 1 ? named[0] : undefined;
-  if (only) return [sha, { id: `ref:${only.name}`, label: copyNameLabel(named), icon: "copy" }];
+  if (only) return [sha, { id: `ref:${only.name}`, label: copyNameLabel(m, named), icon: "copy" }];
   if (named.length === 0) return [sha];
   return [
     sha,
     {
       id: "names",
-      label: copyNameLabel(named),
+      label: copyNameLabel(m, named),
       icon: "copy",
       children: named.map((label) => ({ id: `ref:${label.name}`, label: label.name })),
     },
@@ -54,12 +57,13 @@ export async function showGitGraphContextMenu(input: {
   readonly source: ContextMenuSource;
   readonly onPush: (branch: string) => void;
 }): Promise<void> {
+  const m = await getMessages();
   const api = readLocalApi();
   if (!api) return;
   let action: string | null;
   try {
     action = await api.contextMenu.show(
-      gitGraphContextMenuItems(input.commit, input.ref),
+      gitGraphContextMenuItems(m, input.commit, input.ref),
       input.position,
       input.source,
     );
@@ -82,7 +86,7 @@ export async function showGitGraphContextMenu(input: {
 
 type WorkingChangesAction = "commit-staged" | "commit-all" | "stash";
 
-function workingChangesMenuItems(changes: GitGraphWorkingChanges): ContextMenuItem[] {
+function workingChangesMenuItems(m: M, changes: GitGraphWorkingChanges): ContextMenuItem[] {
   const unstaged = changes.unstaged + changes.untracked > 0;
   return [
     ...(changes.staged > 0
@@ -108,12 +112,13 @@ export async function showGitGraphWorkingChangesMenu(input: {
   readonly source: ContextMenuSource;
   readonly onAction: (action: WorkingChangesAction) => void;
 }): Promise<void> {
+  const m = await getMessages();
   const api = readLocalApi();
   if (!api) return;
   let action: string | null;
   try {
     action = await api.contextMenu.show(
-      workingChangesMenuItems(input.changes),
+      workingChangesMenuItems(m, input.changes),
       input.position,
       input.source,
     );
