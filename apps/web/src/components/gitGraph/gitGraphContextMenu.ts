@@ -5,7 +5,9 @@ import type {
   GitGraphWorkingChanges,
 } from "@t3tools/contracts";
 import { type M, getMessages, msg } from "gt-react";
+import type { MouseEvent } from "react";
 
+import { contextMenuSourceOf } from "~/contextMenuSource";
 import { namedClipboardTarget, writeTextToClipboard } from "~/hooks/useCopyToClipboard";
 import { readLocalApi } from "~/localApi";
 
@@ -128,4 +130,24 @@ export async function showGitGraphWorkingChangesMenu(input: {
   if (action === "commit-staged" || action === "commit-all" || action === "stash") {
     input.onAction(action);
   }
+}
+
+/** Opens the commit menu from a right-click on its row or one of its labels, selecting it. */
+export function openGitGraphContextMenu(
+  event: MouseEvent,
+  commit: GitGraphCommit,
+  ref: RefLabel | null,
+  onSelect: (hash: string) => void,
+  onPush: (branch: string) => void,
+) {
+  event.preventDefault();
+  event.stopPropagation();
+  onSelect(commit.hash);
+  void showGitGraphContextMenu({
+    commit,
+    ref,
+    position: { x: event.clientX, y: event.clientY },
+    source: contextMenuSourceOf(event),
+    onPush,
+  });
 }
