@@ -25,7 +25,7 @@ import {
   listContinuationForEnter,
   listIndentForTab,
   listOutdentForTab,
-} from "../../composer-list-continuation";
+} from "@t3tools/client-runtime/composer-editor/list-continuation";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 
 const DOUBLE_TAB_SEND_WINDOW_MS = 600;

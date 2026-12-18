@@ -65,6 +65,10 @@ const externalProtocolPromptUrl = (rawUrl: string | undefined): string | null =>
   }
 };
 
+// A Chrome User-Agent from a browser without Chrome's brands gets Google's full sign-in flow, which
+// rejects this browser as embedded after the email step. The Electron User-Agent gets the lite flow.
+const isGoogleSignInUrl = (url: string): boolean => url.startsWith("https://accounts.google.com/");
+
 const GREASE_CHARS = [" ", "(", ":", "-", ".", "/", ")", ";", "=", "?", "_"];
 const GREASE_VERSIONS = ["8", "99", "24"];
 
@@ -934,26 +938,30 @@ ${{ url: truncateForPrompt(url) }}`),
             },
           );
           const clientHints = lowEntropyClientHints(process.versions.chrome, platform);
+          const electronUserAgent = session.defaultSession.getUserAgent();
           // Electron adds client hints to subresources only; sites that compare them across a session reject navigations without them.
           // Fork: Electron keeps one listener per session, so tab headers share it.
           browserSession.webRequest.onBeforeSendHeaders(
             { urls: ["http://*/*", "https://*/*", "ws://*/*", "wss://*/*"] },
             ({ url, resourceType, requestHeaders, webContentsId }, callback) => {
-              const hints =
+              let next = requestHeaders;
+              if (
                 (resourceType === "mainFrame" || resourceType === "subFrame") &&
                 !Object.keys(requestHeaders).some((name) => name.toLowerCase() === "sec-ch-ua") &&
                 isPotentiallyTrustworthy(url)
-                  ? clientHints
-                  : null;
+              ) {
+                next = { ...next, ...clientHints };
+              }
+              if (isGoogleSignInUrl(url)) {
+                const name = Object.keys(next).find((key) => key.toLowerCase() === "user-agent");
+                if (name !== undefined) next = { ...next, [name]: electronUserAgent };
+              }
               const tabHeaders =
                 webContentsId === undefined
                   ? null
                   : tabHeadersForUrl(headersByWebContents.get(webContentsId) ?? [], url);
-              callback(
-                hints === null && tabHeaders === null
-                  ? {}
-                  : { requestHeaders: { ...requestHeaders, ...hints, ...tabHeaders } },
-              );
+              if (tabHeaders !== null) next = { ...next, ...tabHeaders };
+              callback(next === requestHeaders ? {} : { requestHeaders: next });
             },
           );
           return browserSession;
