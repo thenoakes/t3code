@@ -43,6 +43,7 @@ T3 Code is an open-source control plane for coding agents. It gives the coding a
 
 ### Getting started
 
+- [Nexus features](./nexus.md) — What this fork adds: build updates, memory, Git graph, Cleanup and Nexus tools.
 - [Install T3 Code](./install.md) — Desktop app, `t3` CLI, mobile app, WSL, and provider setup.
 - [Welcome page](./welcome-page.md) — First-run setup and importing existing Claude, Codex, and Pi sessions.
 - [FAQ](./faq.md) — Common questions on pricing, subscriptions, privacy, limits, and troubleshooting.
