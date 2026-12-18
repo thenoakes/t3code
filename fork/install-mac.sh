@@ -76,8 +76,8 @@ if [ -n "$staged" ]; then
 fi
 
 case "$(uname -m)" in
-  arm64) arch=arm64 ;;
-  x86_64) arch=x64 ;;
+  arm64) arch=arm64 app_dir=release/mac-arm64 ;;
+  x86_64) arch=x64 app_dir=release/mac ;;
   *) echo "Unsupported Mac: $(uname -m)" >&2; exit 1 ;;
 esac
 
@@ -93,25 +93,37 @@ if $build; then
   else
     run=""
   fi
+  # A build installed only here skips the zip and Apple's per-file signing timestamps, which
+  # notarization needs; together they took about three minutes.
   if $notarize; then
     export APPLE_KEYCHAIN_PROFILE="${APPLE_KEYCHAIN_PROFILE:-nexus-notary}"
+    target=zip
   else
     unset APPLE_KEYCHAIN_PROFILE APPLE_API_KEY APPLE_API_KEY_ID APPLE_API_ISSUER APPLE_ID
+    export NEXUS_CODESIGN_TIMESTAMP=none
+    target=dir
   fi
   # A pull can move the lockfile; building against stale node_modules fails on missing exports.
   $run vp install --frozen-lockfile
-  $run node scripts/build-desktop-artifact.ts --platform mac --target zip --arch "$arch" --signed
+  $run node scripts/build-desktop-artifact.ts --platform mac --target "$target" --arch "$arch" --signed
 fi
 
 zip=$(ls -t release/Nexus-*-"$arch".zip 2>/dev/null | head -n 1 || true)
-if [ -z "$zip" ]; then
+if ! $notarize && [ -d "$app_dir/Nexus.app" ]; then
+  zip=""
+elif [ -z "$zip" ]; then
   echo "No Nexus build in release/. Run without --skip-build." >&2
   exit 1
 fi
 
 echo "Verifying the build..."
 stage=$(mktemp -d "${TMPDIR:-/tmp}/nexus-install.XXXXXX")
-ditto -x -k "$zip" "$stage"
+# Copied, so a build started while this one waits to install can't change it.
+if [ -n "$zip" ]; then
+  ditto -x -k "$zip" "$stage"
+else
+  ditto "$app_dir/Nexus.app" "$stage/Nexus.app"
+fi
 new_app="$stage/Nexus.app"
 codesign --verify --deep --strict "$new_app"
 version=$(defaults read "$new_app/Contents/Info" CFBundleShortVersionString)
