@@ -1,7 +1,10 @@
 // Fork: the Sign-in checks optional feature. Each check is a shell command the server host runs;
 // exit 0 means the user is signed in to that tool.
+import * as Rpc from "effect/rpc/Rpc";
 import * as Schema from "effect/Schema";
 import { TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { AuthTerminalReadScope, EnvironmentAuthorizationError } from "./auth.ts";
+import type { NexusRpcPolicies } from "./forkRpcPolicy.ts";
 
 export const SIGN_IN_CHECKS_MAX_COUNT = 16;
 
@@ -37,3 +40,21 @@ export const SignInChecksStatus = Schema.Struct({
   checkedAt: Schema.Number,
 });
 export type SignInChecksStatus = typeof SignInChecksStatus.Type;
+
+// Its RPC, combined with the other Nexus features' in forkRpc.ts.
+export const SIGN_IN_CHECKS_WS_METHODS = { signInChecksStatus: "signInChecks.status" } as const;
+
+export const SIGN_IN_CHECKS_RPCS = [
+  Rpc.make(SIGN_IN_CHECKS_WS_METHODS.signInChecksStatus, {
+    payload: Schema.Struct({}),
+    success: SignInChecksStatus,
+    error: EnvironmentAuthorizationError,
+  }),
+] as const;
+
+export const SIGN_IN_CHECKS_RPC_POLICIES = {
+  [SIGN_IN_CHECKS_WS_METHODS.signInChecksStatus]: {
+    scope: AuthTerminalReadScope,
+    aggregate: "workspace",
+  },
+} as const satisfies NexusRpcPolicies<typeof SIGN_IN_CHECKS_WS_METHODS>;

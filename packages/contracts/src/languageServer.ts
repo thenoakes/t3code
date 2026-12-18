@@ -1,7 +1,10 @@
 // Fork: Nexus code navigation. Language servers the user configures answer go-to-definition and
 // find-references for files shown in the Diff, pull request and file tabs.
+import * as Rpc from "effect/rpc/Rpc";
 import * as Schema from "effect/Schema";
 import { NonNegativeInt, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { AuthTerminalOperateScope, EnvironmentAuthorizationError } from "./auth.ts";
+import type { NexusRpcPolicies } from "./forkRpcPolicy.ts";
 
 /** A file extension with its dot, lower-case: `.ts`. */
 const LanguageServerFileExtension = Schema.String.check(
@@ -140,3 +143,38 @@ export const LanguageServerError = Schema.Union([
   LanguageServerFileReadError,
 ]);
 export type LanguageServerError = typeof LanguageServerError.Type;
+
+// Its RPCs, combined with the other Nexus features' in forkRpc.ts.
+export const LANGUAGE_SERVER_WS_METHODS = {
+  languageServerDefinition: "languageServer.definition",
+  languageServerReferences: "languageServer.references",
+} as const;
+
+const LanguageServerRpcError = Schema.Union([LanguageServerError, EnvironmentAuthorizationError]);
+
+export const LANGUAGE_SERVER_RPCS = [
+  Rpc.make(LANGUAGE_SERVER_WS_METHODS.languageServerDefinition, {
+    payload: LanguageServerQueryInput,
+    success: LanguageServerLocations,
+    error: LanguageServerRpcError,
+  }),
+  Rpc.make(LANGUAGE_SERVER_WS_METHODS.languageServerReferences, {
+    payload: LanguageServerQueryInput,
+    success: LanguageServerLocations,
+    error: LanguageServerRpcError,
+  }),
+] as const;
+
+// A language server runs project code (tsserver plugins, build scripts), as a terminal does.
+export const LANGUAGE_SERVER_RPC_POLICIES = {
+  [LANGUAGE_SERVER_WS_METHODS.languageServerDefinition]: {
+    scope: AuthTerminalOperateScope,
+    guarded: true,
+    aggregate: "workspace",
+  },
+  [LANGUAGE_SERVER_WS_METHODS.languageServerReferences]: {
+    scope: AuthTerminalOperateScope,
+    guarded: true,
+    aggregate: "workspace",
+  },
+} as const satisfies NexusRpcPolicies<typeof LANGUAGE_SERVER_WS_METHODS>;

@@ -1,7 +1,14 @@
 // Fork: the Git graph panel's history of a thread's checkout, with fetch, push, search and its
 // uncommitted changes.
+import * as Rpc from "effect/rpc/Rpc";
 import * as Schema from "effect/Schema";
 import { NonBlankString, NonNegativeInt, ThreadId } from "./baseSchemas.ts";
+import {
+  AuthFilesystemReadScope,
+  AuthSourceControlWriteScope,
+  EnvironmentAuthorizationError,
+} from "./auth.ts";
+import type { NexusRpcPolicies } from "./forkRpcPolicy.ts";
 
 export const GIT_GRAPH_MAX_LIMIT = 500;
 
@@ -168,3 +175,99 @@ export class GitGraphError extends Schema.TaggedError<GitGraphError>()("GitGraph
     return `Git graph ${this.operation} failed in ${this.cwd}: ${this.detail}`;
   }
 }
+
+// The panel's RPCs, combined with the other Nexus features' in forkRpc.ts.
+export const GIT_GRAPH_WS_METHODS = {
+  gitGraphLog: "gitGraph.log",
+  gitGraphCommitDetails: "gitGraph.commitDetails",
+  gitGraphSearch: "gitGraph.search",
+  gitGraphFetch: "gitGraph.fetch",
+  gitGraphPushPreview: "gitGraph.pushPreview",
+  gitGraphPush: "gitGraph.push",
+  gitGraphWorkingChanges: "gitGraph.workingChanges",
+  gitGraphCommitChanges: "gitGraph.commitChanges",
+  gitGraphStashChanges: "gitGraph.stashChanges",
+} as const;
+
+const GitGraphRpcError = Schema.Union([GitGraphError, EnvironmentAuthorizationError]);
+
+export const GIT_GRAPH_RPCS = [
+  Rpc.make(GIT_GRAPH_WS_METHODS.gitGraphLog, {
+    payload: GitGraphLogInput,
+    success: GitGraphLogResult,
+    error: GitGraphRpcError,
+  }),
+  Rpc.make(GIT_GRAPH_WS_METHODS.gitGraphCommitDetails, {
+    payload: GitGraphCommitDetailsInput,
+    success: GitGraphCommitDetails,
+    error: GitGraphRpcError,
+  }),
+  Rpc.make(GIT_GRAPH_WS_METHODS.gitGraphSearch, {
+    payload: GitGraphSearchInput,
+    success: GitGraphSearchResult,
+    error: GitGraphRpcError,
+  }),
+  Rpc.make(GIT_GRAPH_WS_METHODS.gitGraphFetch, {
+    payload: GitGraphFetchInput,
+    error: GitGraphRpcError,
+  }),
+  Rpc.make(GIT_GRAPH_WS_METHODS.gitGraphPushPreview, {
+    payload: GitGraphPushPreviewInput,
+    success: GitGraphPushPreview,
+    error: GitGraphRpcError,
+  }),
+  Rpc.make(GIT_GRAPH_WS_METHODS.gitGraphPush, {
+    payload: GitGraphPushInput,
+    error: GitGraphRpcError,
+  }),
+  Rpc.make(GIT_GRAPH_WS_METHODS.gitGraphWorkingChanges, {
+    payload: GitGraphWorkingChangesInput,
+    success: GitGraphWorkingChanges,
+    error: GitGraphRpcError,
+  }),
+  Rpc.make(GIT_GRAPH_WS_METHODS.gitGraphCommitChanges, {
+    payload: GitGraphCommitChangesInput,
+    success: GitGraphChangesResult,
+    error: GitGraphRpcError,
+  }),
+  Rpc.make(GIT_GRAPH_WS_METHODS.gitGraphStashChanges, {
+    payload: GitGraphStashChangesInput,
+    success: GitGraphChangesResult,
+    error: GitGraphRpcError,
+  }),
+] as const;
+
+// Reads history as the Diff panel does; fetches, pushes, commits and stashes as the Git actions do.
+export const GIT_GRAPH_RPC_POLICIES = {
+  [GIT_GRAPH_WS_METHODS.gitGraphLog]: { scope: AuthFilesystemReadScope, aggregate: "review" },
+  [GIT_GRAPH_WS_METHODS.gitGraphCommitDetails]: {
+    scope: AuthFilesystemReadScope,
+    aggregate: "review",
+  },
+  [GIT_GRAPH_WS_METHODS.gitGraphSearch]: { scope: AuthFilesystemReadScope, aggregate: "review" },
+  [GIT_GRAPH_WS_METHODS.gitGraphPushPreview]: { scope: AuthFilesystemReadScope, aggregate: "git" },
+  [GIT_GRAPH_WS_METHODS.gitGraphWorkingChanges]: {
+    scope: AuthFilesystemReadScope,
+    aggregate: "review",
+  },
+  [GIT_GRAPH_WS_METHODS.gitGraphFetch]: {
+    scope: AuthSourceControlWriteScope,
+    guarded: true,
+    aggregate: "git",
+  },
+  [GIT_GRAPH_WS_METHODS.gitGraphPush]: {
+    scope: AuthSourceControlWriteScope,
+    guarded: true,
+    aggregate: "git",
+  },
+  [GIT_GRAPH_WS_METHODS.gitGraphCommitChanges]: {
+    scope: AuthSourceControlWriteScope,
+    guarded: true,
+    aggregate: "git",
+  },
+  [GIT_GRAPH_WS_METHODS.gitGraphStashChanges]: {
+    scope: AuthSourceControlWriteScope,
+    guarded: true,
+    aggregate: "git",
+  },
+} as const satisfies NexusRpcPolicies<typeof GIT_GRAPH_WS_METHODS>;

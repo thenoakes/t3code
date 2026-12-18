@@ -1,8 +1,15 @@
 // Fork: the Server hub optional feature, whose HTTP API v1 is the only contract with the hub.
 // Responses decode loosely, since a hub may add fields: what Nexus does not show is left out,
 // which also keeps fields that change on every request out of the state sent to clients.
+import * as Rpc from "effect/rpc/Rpc";
 import * as Schema from "effect/Schema";
 import { NonBlankString, PositiveInt } from "./baseSchemas.ts";
+import {
+  AuthTerminalOperateScope,
+  AuthTerminalReadScope,
+  EnvironmentAuthorizationError,
+} from "./auth.ts";
+import type { NexusRpcPolicies } from "./forkRpcPolicy.ts";
 
 export const DEFAULT_SERVER_HUB_URL = "http://localhost:7244";
 export const SERVER_HUB_MCP_SERVER_NAME = "server-hub";
@@ -148,3 +155,76 @@ export const serverHubSettingsPatch = (enabled: boolean, url: string) => {
     },
   };
 };
+
+// The tab's RPCs, combined with the other Nexus features' in forkRpc.ts.
+export const SERVER_HUB_WS_METHODS = {
+  serverHubSubscribe: "serverHub.subscribe",
+  serverHubRefresh: "serverHub.refresh",
+  serverHubDefinitions: "serverHub.definitions",
+  serverHubStart: "serverHub.start",
+  serverHubStop: "serverHub.stop",
+  serverHubLogs: "serverHub.logs",
+} as const;
+
+const ServerHubRpcError = Schema.Union([ServerHubError, EnvironmentAuthorizationError]);
+
+export const SERVER_HUB_RPCS = [
+  Rpc.make(SERVER_HUB_WS_METHODS.serverHubSubscribe, {
+    payload: Schema.Struct({}),
+    success: ServerHubState,
+    error: ServerHubRpcError,
+    stream: true,
+  }),
+  Rpc.make(SERVER_HUB_WS_METHODS.serverHubRefresh, {
+    payload: Schema.Struct({}),
+    success: Schema.Void,
+    error: ServerHubRpcError,
+  }),
+  Rpc.make(SERVER_HUB_WS_METHODS.serverHubDefinitions, {
+    payload: ServerHubDefinitionsInput,
+    success: ServerHubDefinitions,
+    error: ServerHubRpcError,
+  }),
+  Rpc.make(SERVER_HUB_WS_METHODS.serverHubStart, {
+    payload: ServerHubStartInput,
+    success: ServerHubServer,
+    error: ServerHubRpcError,
+  }),
+  Rpc.make(SERVER_HUB_WS_METHODS.serverHubStop, {
+    payload: ServerHubServerInput,
+    success: ServerHubServer,
+    error: ServerHubRpcError,
+  }),
+  Rpc.make(SERVER_HUB_WS_METHODS.serverHubLogs, {
+    payload: ServerHubLogsInput,
+    success: ServerHubLogs,
+    error: ServerHubRpcError,
+  }),
+] as const;
+
+// Shows what dev servers run in a checkout, and starts and stops them, as a terminal would.
+export const SERVER_HUB_RPC_POLICIES = {
+  [SERVER_HUB_WS_METHODS.serverHubSubscribe]: {
+    scope: AuthTerminalReadScope,
+    aggregate: "workspace",
+  },
+  [SERVER_HUB_WS_METHODS.serverHubRefresh]: {
+    scope: AuthTerminalReadScope,
+    aggregate: "workspace",
+  },
+  [SERVER_HUB_WS_METHODS.serverHubDefinitions]: {
+    scope: AuthTerminalReadScope,
+    aggregate: "workspace",
+  },
+  [SERVER_HUB_WS_METHODS.serverHubLogs]: { scope: AuthTerminalReadScope, aggregate: "workspace" },
+  [SERVER_HUB_WS_METHODS.serverHubStart]: {
+    scope: AuthTerminalOperateScope,
+    guarded: true,
+    aggregate: "workspace",
+  },
+  [SERVER_HUB_WS_METHODS.serverHubStop]: {
+    scope: AuthTerminalOperateScope,
+    guarded: true,
+    aggregate: "workspace",
+  },
+} as const satisfies NexusRpcPolicies<typeof SERVER_HUB_WS_METHODS>;

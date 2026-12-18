@@ -253,9 +253,6 @@ import { invalidateSettingsSecrets } from "./sourceControl/sourceControlHostSecr
 import * as DatabaseStorage from "./persistence/DatabaseStorage.ts";
 import * as StorageCleanup from "./storageCleanup.ts";
 import * as TerminalManager from "./terminal/Manager.ts";
-// Fork: Nexus code navigation.
-import * as MemoryReports from "./resourceTelemetry/MemoryReports.ts";
-import * as LanguageServerManager from "./languageServer/LanguageServerManager.ts";
 import { makePrepareTerminalLaunch } from "./workspace/restoreMissingWorktree.ts";
 import { terminalOutputStream, withOutputWindow } from "./terminal/OutputProtocol.ts";
 import { withSocketHeartbeat } from "./socketHeartbeat.ts";
@@ -284,16 +281,12 @@ import * as VcsStatusBroadcaster from "./vcs/VcsStatusBroadcaster.ts";
 import * as VcsProvisioningService from "./vcs/VcsProvisioningService.ts";
 import * as GitWorkflowService from "./git/GitWorkflowService.ts";
 import { assertCheckoutIdle } from "./git/sharedCheckoutGuard.ts";
+// Fork: Nexus's own RPCs.
+import { NEXUS_WS_METHODS, type NexusWsMethod } from "@t3tools/contracts";
+import * as NexusWsRpc from "./fork/NexusWsRpc.ts";
 import { refreshPushedPullRequests } from "./git/refreshPushedPullRequests.ts";
 import { linkCreatedPullRequest } from "./git/linkCreatedPullRequest.ts";
 import * as ReviewService from "./review/ReviewService.ts";
-// Fork: the Git graph panel.
-import * as GitGraph from "./gitGraph/GitGraph.ts";
-// Fork: the Cleanup panel.
-import * as RepoCleanup from "./repoCleanup/RepoCleanup.ts";
-// Fork: the Server hub tab.
-import * as ServerHub from "./serverHub/ServerHub.ts";
-import * as SignInChecks from "./signInChecks/SignInChecks.ts";
 import * as ProjectEnrichmentService from "./project/ProjectEnrichmentService.ts";
 import * as ProjectService from "./project/ProjectService.ts";
 import { threadWorkspaceRoot } from "./project/threadWorkspaceRoot.ts";
@@ -1304,6 +1297,8 @@ const EXTRACTED_WS_RPC_TAGS = new Set<string>([
   ...ORCHESTRATION_DISPATCH_WS_RPC_TAGS,
   ...VCS_STATUS_AND_WORKSPACE_WS_RPC_TAGS,
   ...TERMINAL_WS_RPC_TAGS,
+  // Fork: Nexus's own RPCs, handled in fork/NexusWsRpc.ts.
+  ...Object.values(NEXUS_WS_METHODS),
 ]);
 type ExtractedWsRpcTag =
   | (typeof SERVER_CONFIG_WS_RPC_TAGS)[number]
@@ -1312,7 +1307,8 @@ type ExtractedWsRpcTag =
   | (typeof ORCHESTRATION_READ_WS_RPC_TAGS)[number]
   | (typeof ORCHESTRATION_DISPATCH_WS_RPC_TAGS)[number]
   | (typeof VCS_STATUS_AND_WORKSPACE_WS_RPC_TAGS)[number]
-  | (typeof TERMINAL_WS_RPC_TAGS)[number];
+  | (typeof TERMINAL_WS_RPC_TAGS)[number]
+  | NexusWsMethod;
 type RemainingWsRpc = Exclude<ServerWsRpc, { readonly _tag: ExtractedWsRpcTag }>;
 
 // RpcGroup.toLayer derives each handler's requirements by scanning every RPC in
@@ -3353,6 +3349,8 @@ const layerWsRpc = (
     }),
     layerVcsStatusAndWorkspaceWsRpc,
     layerTerminalWsRpc,
+    // Fork: Nexus's own RPCs.
+    NexusWsRpc.layer,
     Layer.effectContext(
       Effect.gen(function* () {
         const currentSessionId = currentSession.sessionId;
@@ -3428,18 +3426,6 @@ const layerWsRpc = (
         const gitWorkflow = yield* GitWorkflowService.GitWorkflowService;
         const review = yield* ReviewService.ReviewService;
         const vcsProvisioning = yield* VcsProvisioningService.VcsProvisioningService;
-        // Fork: the Git graph panel.
-        const gitGraph = yield* GitGraph.GitGraph;
-        // Fork: the Cleanup panel.
-        const repoCleanup = yield* RepoCleanup.RepoCleanup;
-        // Fork: the Server hub tab.
-        const serverHub = yield* ServerHub.ServerHub;
-        // Fork: Nexus tools → Sign-in checks.
-        const signInChecks = yield* SignInChecks.SignInChecks;
-        // Fork: Nexus code navigation.
-        const languageServers = yield* LanguageServerManager.LanguageServerManager;
-        // Fork: the memory indicator.
-        const memoryReports = yield* MemoryReports.MemoryReports;
         const vcsStatusBroadcaster = yield* VcsStatusBroadcaster.VcsStatusBroadcaster;
         const previewManager = yield* PreviewManager.PreviewManager;
         const portDiscovery = yield* PortScanner.PortDiscovery;
@@ -4978,34 +4964,6 @@ const layerWsRpc = (
               .pipe(Effect.tap(() => refreshStatusForCwd(input.cwd))),
           [WS_METHODS.reviewGetBranchCommits]: (input) => review.getBranchCommits(input),
           [WS_METHODS.reviewGetDiffFileContents]: (input) => review.getDiffFileContents(input),
-          // Fork: Nexus code navigation.
-          [WS_METHODS.languageServerDefinition]: (input) => languageServers.definition(input),
-          [WS_METHODS.languageServerReferences]: (input) => languageServers.references(input),
-          // Fork: the Git graph panel.
-          [WS_METHODS.gitGraphLog]: (input) => gitGraph.log(input),
-          [WS_METHODS.gitGraphCommitDetails]: (input) => gitGraph.commitDetails(input),
-          [WS_METHODS.gitGraphSearch]: (input) => gitGraph.search(input),
-          [WS_METHODS.gitGraphFetch]: (input) => gitGraph.fetch(input),
-          [WS_METHODS.gitGraphPushPreview]: (input) => gitGraph.pushPreview(input),
-          [WS_METHODS.gitGraphPush]: (input) => gitGraph.push(input),
-          [WS_METHODS.gitGraphWorkingChanges]: (input) => gitGraph.workingChanges(input),
-          [WS_METHODS.gitGraphCommitChanges]: (input) => gitGraph.commitChanges(input),
-          [WS_METHODS.gitGraphStashChanges]: (input) => gitGraph.stashChanges(input),
-          // Fork: the Cleanup panel.
-          [WS_METHODS.repoCleanupScan]: (input) => repoCleanup.scan(input),
-          [WS_METHODS.repoCleanupMeasure]: (input) => repoCleanup.measure(input),
-          [WS_METHODS.repoCleanupDeleteBranch]: (input) => repoCleanup.deleteBranch(input),
-          // Fork: the Server hub tab.
-          [WS_METHODS.serverHubSubscribe]: (_input) => serverHub.states,
-          [WS_METHODS.serverHubRefresh]: (_input) => serverHub.refresh,
-          [WS_METHODS.serverHubDefinitions]: (input) => serverHub.definitions(input),
-          [WS_METHODS.serverHubStart]: (input) => serverHub.start(input),
-          [WS_METHODS.serverHubStop]: (input) => serverHub.stop(input),
-          [WS_METHODS.serverHubLogs]: (input) => serverHub.logs(input),
-          // Fork: Nexus tools → Sign-in checks.
-          [WS_METHODS.signInChecksStatus]: (_input) => signInChecks.status,
-          // Fork: the memory indicator.
-          [WS_METHODS.subscribeMemoryReport]: (_input) => memoryReports.reports,
           [WS_METHODS.previewOpen]: (input) => previewManager.open(input),
           [WS_METHODS.previewResize]: (input) => previewManager.resize(input),
           [WS_METHODS.previewAdjust]: (input) => previewManager.adjust(input),

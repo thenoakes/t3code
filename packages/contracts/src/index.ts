@@ -87,6 +87,8 @@ export * from "./clientRpcPermissions.ts";
 export * from "./readAloud.ts";
 // Fork: Nexus build status for the wordmark popover.
 export * from "./forkNexusBuild.ts";
+export * from "./forkRpc.ts";
+export * from "./forkRpcPolicy.ts";
 export * from "./gitGraph.ts";
 // Fork: what is using memory, for the sidebar memory indicator.
 export * from "./forkMemoryReport.ts";

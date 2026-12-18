@@ -1,7 +1,10 @@
 // Fork: what is using memory, by owner, for the sidebar memory indicator.
+import * as Rpc from "effect/rpc/Rpc";
 import * as Schema from "effect/Schema";
 
 import { NonNegativeInt, PositiveInt, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { AuthDiagnosticsReadScope, EnvironmentAuthorizationError } from "./auth.ts";
+import type { NexusRpcPolicies } from "./forkRpcPolicy.ts";
 import { HostMemorySnapshot } from "./resourceTelemetry.ts";
 
 /** Who a group of processes belongs to. The first three are claimed when the server spawns them. */
@@ -70,3 +73,24 @@ export const MemoryReport = Schema.Struct({
   host: Schema.NullOr(HostMemorySnapshot),
 });
 export type MemoryReport = typeof MemoryReport.Type;
+
+// Its RPC, combined with the other Nexus features' in forkRpc.ts.
+export const MEMORY_REPORT_WS_METHODS = { subscribeMemoryReport: "subscribeMemoryReport" } as const;
+
+export const MEMORY_REPORT_RPCS = [
+  // Every 30 seconds while subscribed.
+  Rpc.make(MEMORY_REPORT_WS_METHODS.subscribeMemoryReport, {
+    payload: Schema.Struct({}),
+    success: MemoryReport,
+    error: EnvironmentAuthorizationError,
+    stream: true,
+  }),
+] as const;
+
+// Reads the same process table as diagnostics.
+export const MEMORY_REPORT_RPC_POLICIES = {
+  [MEMORY_REPORT_WS_METHODS.subscribeMemoryReport]: {
+    scope: AuthDiagnosticsReadScope,
+    aggregate: "server",
+  },
+} as const satisfies NexusRpcPolicies<typeof MEMORY_REPORT_WS_METHODS>;

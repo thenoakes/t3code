@@ -190,34 +190,6 @@ import {
   VcsRefreshStatusResponse,
   VcsStatusStreamEvent,
 } from "./git.ts";
-// Fork: the Git graph panel.
-import {
-  GitGraphChangesResult,
-  GitGraphCommitChangesInput,
-  GitGraphCommitDetails,
-  GitGraphCommitDetailsInput,
-  GitGraphError,
-  GitGraphFetchInput,
-  GitGraphLogInput,
-  GitGraphLogResult,
-  GitGraphPushInput,
-  GitGraphPushPreview,
-  GitGraphPushPreviewInput,
-  GitGraphSearchInput,
-  GitGraphSearchResult,
-  GitGraphStashChangesInput,
-  GitGraphWorkingChanges,
-  GitGraphWorkingChangesInput,
-} from "./gitGraph.ts";
-// Fork: the Cleanup panel.
-import {
-  RepoCleanupDeleteBranchInput,
-  RepoCleanupError,
-  RepoCleanupMeasureInput,
-  RepoCleanupMeasureResult,
-  RepoCleanupScanInput,
-  RepoCleanupScanResult,
-} from "./repoCleanup.ts";
 import {
   ReviewBranchCommitsInput,
   ReviewBranchCommitsResult,
@@ -386,25 +358,6 @@ import {
   TerminalSessionSnapshot,
   TerminalWriteInput,
 } from "./terminal.ts";
-import {
-  LanguageServerError,
-  LanguageServerLocations,
-  LanguageServerQueryInput,
-} from "./languageServer.ts";
-// Fork: the memory indicator.
-import { MemoryReport } from "./forkMemoryReport.ts";
-import {
-  ServerHubDefinitions,
-  ServerHubDefinitionsInput,
-  ServerHubError,
-  ServerHubLogs,
-  ServerHubLogsInput,
-  ServerHubServer,
-  ServerHubServerInput,
-  ServerHubStartInput,
-  ServerHubState,
-} from "./serverHub.ts";
-import { SignInChecksStatus } from "./signInChecks.ts";
 import {
   DiscoveredLocalServerList,
   ConfiguredLocalServerUrls,
@@ -584,6 +537,8 @@ import {
 } from "./sourceControl.ts";
 import { VcsError } from "./vcs.ts";
 import { Project, ProjectMutation, ProjectMutationError } from "./project.ts";
+// Fork: Nexus's own RPCs.
+import { NEXUS_RPCS, NEXUS_WS_METHODS } from "./forkRpc.ts";
 
 export const WS_METHODS = {
   projectsListEntries: "projects.listEntries",
@@ -660,31 +615,6 @@ export const WS_METHODS = {
   reviewGetBranchCommits: "review.getBranchCommits",
   reviewGetDiffPreview: "review.getDiffPreview",
   reviewGetDiffFileContents: "review.getDiffFileContents",
-
-  // Fork: Nexus code navigation.
-  languageServerDefinition: "languageServer.definition",
-  languageServerReferences: "languageServer.references",
-  // Fork: the Git graph panel.
-  gitGraphLog: "gitGraph.log",
-  gitGraphCommitDetails: "gitGraph.commitDetails",
-  gitGraphSearch: "gitGraph.search",
-  gitGraphFetch: "gitGraph.fetch",
-  gitGraphPushPreview: "gitGraph.pushPreview",
-  gitGraphPush: "gitGraph.push",
-  gitGraphWorkingChanges: "gitGraph.workingChanges",
-  gitGraphCommitChanges: "gitGraph.commitChanges",
-  gitGraphStashChanges: "gitGraph.stashChanges",
-  // Fork: the Cleanup panel.
-  repoCleanupScan: "repoCleanup.scan",
-  repoCleanupMeasure: "repoCleanup.measure",
-  repoCleanupDeleteBranch: "repoCleanup.deleteBranch",
-  serverHubSubscribe: "serverHub.subscribe",
-  serverHubRefresh: "serverHub.refresh",
-  serverHubDefinitions: "serverHub.definitions",
-  signInChecksStatus: "signInChecks.status",
-  serverHubStart: "serverHub.start",
-  serverHubStop: "serverHub.stop",
-  serverHubLogs: "serverHub.logs",
 
   terminalOpen: "terminal.open",
   terminalAttach: "terminal.attach",
@@ -888,8 +818,8 @@ export const WS_METHODS = {
   subscribeServerLifecycle: "subscribeServerLifecycle",
   subscribeAuthAccess: "subscribeAuthAccess",
   subscribeResourceTelemetry: "subscribeResourceTelemetry",
-  // Fork: the memory indicator.
-  subscribeMemoryReport: "subscribeMemoryReport",
+  // Fork: Nexus's own methods (forkRpc.ts).
+  ...NEXUS_WS_METHODS,
 } as const;
 
 const WsServerUpsertKeybindingRpc = Rpc.make(WS_METHODS.serverUpsertKeybinding, {
@@ -2247,142 +2177,10 @@ const WsReviewGetDiffPreviewRpc = Rpc.make(WS_METHODS.reviewGetDiffPreview, {
   error: Schema.Union([ReviewDiffPreviewError, EnvironmentAuthorizationError]),
 });
 
-// Fork: the Git graph panel.
-const WsGitGraphLogRpc = Rpc.make(WS_METHODS.gitGraphLog, {
-  payload: GitGraphLogInput,
-  success: GitGraphLogResult,
-  error: Schema.Union([GitGraphError, EnvironmentAuthorizationError]),
-});
-
-const WsGitGraphCommitDetailsRpc = Rpc.make(WS_METHODS.gitGraphCommitDetails, {
-  payload: GitGraphCommitDetailsInput,
-  success: GitGraphCommitDetails,
-  error: Schema.Union([GitGraphError, EnvironmentAuthorizationError]),
-});
-
-const WsGitGraphSearchRpc = Rpc.make(WS_METHODS.gitGraphSearch, {
-  payload: GitGraphSearchInput,
-  success: GitGraphSearchResult,
-  error: Schema.Union([GitGraphError, EnvironmentAuthorizationError]),
-});
-
-const WsGitGraphFetchRpc = Rpc.make(WS_METHODS.gitGraphFetch, {
-  payload: GitGraphFetchInput,
-  error: Schema.Union([GitGraphError, EnvironmentAuthorizationError]),
-});
-
-const WsGitGraphPushPreviewRpc = Rpc.make(WS_METHODS.gitGraphPushPreview, {
-  payload: GitGraphPushPreviewInput,
-  success: GitGraphPushPreview,
-  error: Schema.Union([GitGraphError, EnvironmentAuthorizationError]),
-});
-
-const WsGitGraphPushRpc = Rpc.make(WS_METHODS.gitGraphPush, {
-  payload: GitGraphPushInput,
-  error: Schema.Union([GitGraphError, EnvironmentAuthorizationError]),
-});
-
-const WsGitGraphWorkingChangesRpc = Rpc.make(WS_METHODS.gitGraphWorkingChanges, {
-  payload: GitGraphWorkingChangesInput,
-  success: GitGraphWorkingChanges,
-  error: Schema.Union([GitGraphError, EnvironmentAuthorizationError]),
-});
-
-const WsGitGraphCommitChangesRpc = Rpc.make(WS_METHODS.gitGraphCommitChanges, {
-  payload: GitGraphCommitChangesInput,
-  success: GitGraphChangesResult,
-  error: Schema.Union([GitGraphError, EnvironmentAuthorizationError]),
-});
-
-const WsGitGraphStashChangesRpc = Rpc.make(WS_METHODS.gitGraphStashChanges, {
-  payload: GitGraphStashChangesInput,
-  success: GitGraphChangesResult,
-  error: Schema.Union([GitGraphError, EnvironmentAuthorizationError]),
-});
-
-// Fork: the Cleanup panel.
-const RepoCleanupRpcError = Schema.Union([RepoCleanupError, EnvironmentAuthorizationError]);
-
-const WsRepoCleanupScanRpc = Rpc.make(WS_METHODS.repoCleanupScan, {
-  payload: RepoCleanupScanInput,
-  success: RepoCleanupScanResult,
-  error: RepoCleanupRpcError,
-});
-
-const WsRepoCleanupMeasureRpc = Rpc.make(WS_METHODS.repoCleanupMeasure, {
-  payload: RepoCleanupMeasureInput,
-  success: RepoCleanupMeasureResult,
-  error: RepoCleanupRpcError,
-});
-
-const WsRepoCleanupDeleteBranchRpc = Rpc.make(WS_METHODS.repoCleanupDeleteBranch, {
-  payload: RepoCleanupDeleteBranchInput,
-  error: RepoCleanupRpcError,
-});
-
-// Fork: the Server hub optional feature.
-const ServerHubRpcError = Schema.Union([ServerHubError, EnvironmentAuthorizationError]);
-
-const WsServerHubSubscribeRpc = Rpc.make(WS_METHODS.serverHubSubscribe, {
-  payload: Schema.Struct({}),
-  success: ServerHubState,
-  error: ServerHubRpcError,
-  stream: true,
-});
-
-const WsServerHubRefreshRpc = Rpc.make(WS_METHODS.serverHubRefresh, {
-  payload: Schema.Struct({}),
-  success: Schema.Void,
-  error: ServerHubRpcError,
-});
-
-const WsSignInChecksStatusRpc = Rpc.make(WS_METHODS.signInChecksStatus, {
-  payload: Schema.Struct({}),
-  success: SignInChecksStatus,
-  error: EnvironmentAuthorizationError,
-});
-
-const WsServerHubDefinitionsRpc = Rpc.make(WS_METHODS.serverHubDefinitions, {
-  payload: ServerHubDefinitionsInput,
-  success: ServerHubDefinitions,
-  error: ServerHubRpcError,
-});
-
-const WsServerHubStartRpc = Rpc.make(WS_METHODS.serverHubStart, {
-  payload: ServerHubStartInput,
-  success: ServerHubServer,
-  error: ServerHubRpcError,
-});
-
-const WsServerHubStopRpc = Rpc.make(WS_METHODS.serverHubStop, {
-  payload: ServerHubServerInput,
-  success: ServerHubServer,
-  error: ServerHubRpcError,
-});
-
-const WsServerHubLogsRpc = Rpc.make(WS_METHODS.serverHubLogs, {
-  payload: ServerHubLogsInput,
-  success: ServerHubLogs,
-  error: ServerHubRpcError,
-});
-
 const WsReviewGetDiffFileContentsRpc = Rpc.make(WS_METHODS.reviewGetDiffFileContents, {
   payload: ReviewDiffFileContentsInput,
   success: ReviewDiffFileContentsResult,
   error: Schema.Union([ReviewDiffPreviewError, EnvironmentAuthorizationError]),
-});
-
-// Fork: Nexus code navigation.
-const WsLanguageServerDefinitionRpc = Rpc.make(WS_METHODS.languageServerDefinition, {
-  payload: LanguageServerQueryInput,
-  success: LanguageServerLocations,
-  error: Schema.Union([LanguageServerError, EnvironmentAuthorizationError]),
-});
-
-const WsLanguageServerReferencesRpc = Rpc.make(WS_METHODS.languageServerReferences, {
-  payload: LanguageServerQueryInput,
-  success: LanguageServerLocations,
-  error: Schema.Union([LanguageServerError, EnvironmentAuthorizationError]),
 });
 
 const WsTerminalOpenRpc = Rpc.make(WS_METHODS.terminalOpen, {
@@ -2971,14 +2769,6 @@ const WsSubscribeResourceTelemetryRpc = Rpc.make(WS_METHODS.subscribeResourceTel
   stream: true,
 });
 
-// Fork: what is using memory, every 30 seconds while subscribed.
-const WsSubscribeMemoryReportRpc = Rpc.make(WS_METHODS.subscribeMemoryReport, {
-  payload: Schema.Struct({}),
-  success: MemoryReport,
-  error: EnvironmentAuthorizationError,
-  stream: true,
-});
-
 export class RpcScopeAuthorization extends RpcMiddleware.Service<RpcScopeAuthorization>()(
   "t3/contracts/RpcScopeAuthorization",
   { error: EnvironmentAuthorizationError },
@@ -3208,29 +2998,6 @@ export const WsRpcGroup = RpcGroup.make(
   WsReviewGetBranchCommitsRpc,
   WsReviewGetDiffPreviewRpc,
   WsReviewGetDiffFileContentsRpc,
-  WsLanguageServerDefinitionRpc,
-  WsLanguageServerReferencesRpc,
-  // Fork: the Git graph panel.
-  WsGitGraphLogRpc,
-  WsServerHubSubscribeRpc,
-  WsServerHubRefreshRpc,
-  WsServerHubDefinitionsRpc,
-  WsSignInChecksStatusRpc,
-  WsServerHubStartRpc,
-  WsServerHubStopRpc,
-  WsServerHubLogsRpc,
-  WsGitGraphCommitDetailsRpc,
-  WsGitGraphSearchRpc,
-  WsGitGraphFetchRpc,
-  WsGitGraphPushPreviewRpc,
-  WsGitGraphPushRpc,
-  WsGitGraphWorkingChangesRpc,
-  WsGitGraphCommitChangesRpc,
-  WsGitGraphStashChangesRpc,
-  // Fork: the Cleanup panel.
-  WsRepoCleanupScanRpc,
-  WsRepoCleanupMeasureRpc,
-  WsRepoCleanupDeleteBranchRpc,
   WsTerminalOpenRpc,
   WsTerminalAttachRpc,
   WsTerminalObserveRpc,
@@ -3266,7 +3033,6 @@ export const WsRpcGroup = RpcGroup.make(
   WsSubscribeServerLifecycleRpc,
   WsSubscribeAuthAccessRpc,
   WsSubscribeResourceTelemetryRpc,
-  WsSubscribeMemoryReportRpc,
   WsOrchestrationV2DispatchCommandRpc,
   WsOrchestrationV2GetWorkflowScriptRpc,
   WsOrchestrationV2GetNativeChildWorkRpc,
@@ -3290,4 +3056,6 @@ export const WsRpcGroup = RpcGroup.make(
   WsOrchestrationV2SubscribeThreadRpc,
   WsOrchestrationV2SubscribeCommandOutputRpc,
   WsOrchestrationV2SubscribePromptSuggestionRpc,
+  // Fork: Nexus's own RPCs (forkRpc.ts).
+  ...NEXUS_RPCS,
 ).middleware(RpcScopeAuthorization);

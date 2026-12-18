@@ -175,6 +175,17 @@ The hooks in upstream files (`rightPanelStore.ts`, `closedViewStore.ts`, `RightP
 `RightPanelSurfaceContent.tsx`, `ChatView.tsx`, `CommandPalette.tsx`) are marked `Fork:`; keep
 them when resolving merge conflicts there.
 
-A tab that needs data from the server adds its own calls the way the Git graph does: schemas in
-`packages/contracts/src/gitGraph.ts`, a service in `apps/server/src/gitGraph/`, and its methods
-listed in `ws.ts`, `RpcAuthorization.ts` and `RpcInstrumentation.ts`.
+## Nexus RPCs
+
+Every RPC Nexus adds is declared in its feature's contract file, as the Git graph's are in
+`packages/contracts/src/gitGraph.ts`: a `*_WS_METHODS` object, a `*_RPCS` list and a
+`*_RPC_POLICIES` table giving each method its scope, whether clients also check that scope before
+offering the action (`guarded`), and its instrumentation aggregate. `forkRpc.ts` combines the
+features, and upstream's `WS_METHODS`, `WsRpcGroup`, `CLIENT_GUARDED_RPC_SCOPES`,
+`RPC_REQUIRED_SCOPES` and `RPC_AGGREGATES` each take the result in one line. The handlers are in
+`apps/server/src/fork/NexusWsRpc.ts`, a group of their own beside upstream's; handlers are matched
+to requests by method alone, so that group needs none of the server group's middleware.
+
+To add an RPC, add it to those three in the feature's contract file, give its service a method,
+and add the handler to `NexusWsRpc.ts`. A new feature also adds its three exports to `forkRpc.ts`.
+No upstream file changes.

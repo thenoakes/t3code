@@ -34,6 +34,8 @@ import {
   WS_METHODS,
   WsRpcGroup,
 } from "@t3tools/contracts";
+// Fork: Nexus's own RPCs.
+import { NEXUS_RPC_REQUIRED_SCOPES } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Layer from "effect/Layer";
@@ -230,35 +232,12 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.subscribeWorktreeSetup]: AuthOrchestrationReadScope,
   [WS_METHODS.worktreeSetupCancel]: AuthOrchestrationOperateScope,
   [WS_METHODS.subscribeResourceTelemetry]: AuthDiagnosticsReadScope,
-  // Fork: the memory indicator reads the same process table as diagnostics.
-  [WS_METHODS.subscribeMemoryReport]: AuthDiagnosticsReadScope,
   [WS_METHODS.vcsRefreshStatus]: AuthOrchestrationReadScope,
   [WS_METHODS.gitResolvePullRequest]: AuthOrchestrationReadScope,
   [WS_METHODS.vcsListRefs]: AuthOrchestrationReadScope,
   [WS_METHODS.reviewGetBranchCommits]: AuthFilesystemReadScope,
   [WS_METHODS.reviewGetDiffPreview]: AuthFilesystemReadScope,
   [WS_METHODS.reviewGetDiffFileContents]: AuthFilesystemReadScope,
-  // Fork: a language server runs project code (tsserver plugins, build scripts), as a terminal does.
-  [WS_METHODS.languageServerDefinition]: AuthTerminalOperateScope,
-  [WS_METHODS.languageServerReferences]: AuthTerminalOperateScope,
-  // Fork: the Git graph panel reads history as the Diff panel does.
-  [WS_METHODS.gitGraphLog]: AuthFilesystemReadScope,
-  [WS_METHODS.gitGraphCommitDetails]: AuthFilesystemReadScope,
-  [WS_METHODS.gitGraphSearch]: AuthFilesystemReadScope,
-  [WS_METHODS.gitGraphPushPreview]: AuthFilesystemReadScope,
-  [WS_METHODS.gitGraphWorkingChanges]: AuthFilesystemReadScope,
-  // Fork: the Cleanup panel reads repository state and folder sizes.
-  [WS_METHODS.repoCleanupScan]: AuthFilesystemReadScope,
-  [WS_METHODS.repoCleanupMeasure]: AuthFilesystemReadScope,
-  // Fork: the Server hub tab shows what dev servers run in a checkout, and starts and stops them as
-  // a terminal would.
-  [WS_METHODS.serverHubSubscribe]: AuthTerminalReadScope,
-  [WS_METHODS.serverHubRefresh]: AuthTerminalReadScope,
-  [WS_METHODS.serverHubDefinitions]: AuthTerminalReadScope,
-  [WS_METHODS.signInChecksStatus]: AuthTerminalReadScope,
-  [WS_METHODS.serverHubLogs]: AuthTerminalReadScope,
-  [WS_METHODS.serverHubStart]: AuthTerminalOperateScope,
-  [WS_METHODS.serverHubStop]: AuthTerminalOperateScope,
   [WS_METHODS.terminalOpen]: AuthTerminalOperateScope,
   [WS_METHODS.terminalAttach]: AuthTerminalOperateScope,
   [WS_METHODS.terminalObserve]: AuthTerminalReadScope,
@@ -293,6 +272,8 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.subscribeServerConfig]: AuthOrchestrationReadScope,
   [WS_METHODS.subscribeServerLifecycle]: AuthOrchestrationReadScope,
   [WS_METHODS.subscribeAuthAccess]: AuthAccessReadScope,
+  // Fork: Nexus's own RPCs (forkRpc.ts).
+  ...NEXUS_RPC_REQUIRED_SCOPES,
 } as const satisfies Readonly<Record<WsRpcMethod, AuthEnvironmentScope>>;
 
 export function requiredScopeForRpcMethod(method: string): AuthEnvironmentScope {

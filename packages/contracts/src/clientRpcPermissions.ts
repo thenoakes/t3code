@@ -16,6 +16,7 @@ import {
 import { PeerLinkLinkPairingInput } from "./peerLink.ts";
 import { ORCHESTRATION_V2_WS_METHODS } from "./orchestrationV2.ts";
 import { WS_METHODS } from "./rpc.ts";
+import { NEXUS_CLIENT_GUARDED_RPC_SCOPES } from "./forkRpc.ts";
 
 /** Incremental client enforcement; the server still authorizes every request. */
 export const CLIENT_GUARDED_RPC_SCOPES = {
@@ -29,12 +30,6 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.previewClose]: AuthPreviewOperateScope,
   // Stopping a server signals its processes, as closing a terminal does.
   [WS_METHODS.previewStopLocalServer]: AuthTerminalOperateScope,
-  // Fork: a language server runs project code (tsserver plugins, build scripts), as a terminal does.
-  [WS_METHODS.languageServerDefinition]: AuthTerminalOperateScope,
-  [WS_METHODS.languageServerReferences]: AuthTerminalOperateScope,
-  // Fork: the hub starts and stops processes in a checkout, as a terminal does.
-  [WS_METHODS.serverHubStart]: AuthTerminalOperateScope,
-  [WS_METHODS.serverHubStop]: AuthTerminalOperateScope,
   [WS_METHODS.serverRunStorageCleanup]: AuthSettingsWriteScope,
   // Restarts the server, as an update does.
   [WS_METHODS.serverReclaimDatabaseSpace]: AuthEnvironmentMaintainScope,
@@ -80,13 +75,6 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.projectCloneRetry]: AuthSourceControlWriteScope,
   [WS_METHODS.vcsPull]: AuthSourceControlWriteScope,
   [WS_METHODS.gitRunStackedAction]: AuthSourceControlWriteScope,
-  // Fork: the Git graph panel fetches, pushes, commits and stashes as the Git actions do.
-  [WS_METHODS.gitGraphFetch]: AuthSourceControlWriteScope,
-  [WS_METHODS.gitGraphPush]: AuthSourceControlWriteScope,
-  [WS_METHODS.gitGraphCommitChanges]: AuthSourceControlWriteScope,
-  [WS_METHODS.gitGraphStashChanges]: AuthSourceControlWriteScope,
-  // Fork: the Cleanup panel deletes branches as the Git actions do.
-  [WS_METHODS.repoCleanupDeleteBranch]: AuthSourceControlWriteScope,
   [WS_METHODS.gitPreparePullRequestThread]: AuthSourceControlWriteScope,
   [WS_METHODS.vcsCreateWorktree]: AuthSourceControlWriteScope,
   [WS_METHODS.vcsRemoveWorktree]: AuthSourceControlWriteScope,
@@ -130,6 +118,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.threadHandoffAdopt]: AuthOrchestrationOperateScope,
   // Send stores and sends a report from a thread's turn: the bar of running that thread.
   [WS_METHODS.agentFeedbackAnswerRequest]: AuthOrchestrationOperateScope,
+  // Fork: Nexus's own RPCs (forkRpc.ts).
+  ...NEXUS_CLIENT_GUARDED_RPC_SCOPES,
 } as const;
 export type ClientGuardedRpcTag = keyof typeof CLIENT_GUARDED_RPC_SCOPES;
 

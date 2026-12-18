@@ -1,4 +1,6 @@
 import { ORCHESTRATION_V2_WS_METHODS, WS_METHODS, type WsRpcGroup } from "@t3tools/contracts";
+// Fork: Nexus's own RPCs.
+import { NEXUS_RPC_AGGREGATES } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -245,8 +247,6 @@ const RPC_AGGREGATES = {
   [WS_METHODS.subscribeWorktreeSetup]: "vcs",
   [WS_METHODS.worktreeSetupCancel]: "vcs",
   [WS_METHODS.subscribeResourceTelemetry]: "server",
-  // Fork: the memory indicator.
-  [WS_METHODS.subscribeMemoryReport]: "server",
   [WS_METHODS.vcsRefreshStatus]: "vcs",
   [WS_METHODS.vcsPull]: "git",
   [WS_METHODS.gitRunStackedAction]: "vcs",
@@ -261,31 +261,6 @@ const RPC_AGGREGATES = {
   [WS_METHODS.reviewGetBranchCommits]: "review",
   [WS_METHODS.reviewGetDiffPreview]: "review",
   [WS_METHODS.reviewGetDiffFileContents]: "review",
-  // Fork: Nexus code navigation.
-  [WS_METHODS.languageServerDefinition]: "workspace",
-  [WS_METHODS.languageServerReferences]: "workspace",
-  // Fork: the Git graph panel.
-  [WS_METHODS.gitGraphLog]: "review",
-  [WS_METHODS.gitGraphCommitDetails]: "review",
-  [WS_METHODS.gitGraphSearch]: "review",
-  [WS_METHODS.gitGraphPushPreview]: "git",
-  [WS_METHODS.gitGraphFetch]: "git",
-  [WS_METHODS.gitGraphPush]: "git",
-  [WS_METHODS.gitGraphWorkingChanges]: "review",
-  [WS_METHODS.gitGraphCommitChanges]: "git",
-  [WS_METHODS.gitGraphStashChanges]: "git",
-  // Fork: the Cleanup panel.
-  [WS_METHODS.repoCleanupScan]: "git",
-  [WS_METHODS.repoCleanupMeasure]: "workspace",
-  [WS_METHODS.repoCleanupDeleteBranch]: "git",
-  // Fork: the Server hub tab.
-  [WS_METHODS.serverHubSubscribe]: "workspace",
-  [WS_METHODS.serverHubRefresh]: "workspace",
-  [WS_METHODS.serverHubDefinitions]: "workspace",
-  [WS_METHODS.signInChecksStatus]: "workspace",
-  [WS_METHODS.serverHubStart]: "workspace",
-  [WS_METHODS.serverHubStop]: "workspace",
-  [WS_METHODS.serverHubLogs]: "workspace",
   [WS_METHODS.terminalOpen]: "terminal",
   [WS_METHODS.terminalAttach]: "terminal",
   [WS_METHODS.terminalObserve]: "terminal",
@@ -320,6 +295,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.subscribeServerConfig]: "server",
   [WS_METHODS.subscribeServerLifecycle]: "server",
   [WS_METHODS.subscribeAuthAccess]: "auth",
+  // Fork: Nexus's own RPCs (forkRpc.ts).
+  ...NEXUS_RPC_AGGREGATES,
 } as const satisfies Readonly<Record<WsRpcMethod, string>>;
 
 const RPC_SPAN_PREFIX = "ws.rpc";

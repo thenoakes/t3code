@@ -1,6 +1,13 @@
 // Fork: the Cleanup panel's view of a repository's worktrees and local branches.
+import * as Rpc from "effect/rpc/Rpc";
 import * as Schema from "effect/Schema";
 import { NonBlankString, NonNegativeInt, ProjectId, ThreadId } from "./baseSchemas.ts";
+import {
+  AuthFilesystemReadScope,
+  AuthSourceControlWriteScope,
+  EnvironmentAuthorizationError,
+} from "./auth.ts";
+import type { NexusRpcPolicies } from "./forkRpcPolicy.ts";
 
 export const RepoCleanupScanInput = Schema.Struct({
   cwd: NonBlankString,
@@ -104,3 +111,43 @@ export class RepoCleanupError extends Schema.TaggedError<RepoCleanupError>()("Re
     return `Cleanup ${this.operation} failed in ${this.cwd}: ${this.detail}`;
   }
 }
+
+// The panel's RPCs, combined with the other Nexus features' in forkRpc.ts.
+export const REPO_CLEANUP_WS_METHODS = {
+  repoCleanupScan: "repoCleanup.scan",
+  repoCleanupMeasure: "repoCleanup.measure",
+  repoCleanupDeleteBranch: "repoCleanup.deleteBranch",
+} as const;
+
+const RepoCleanupRpcError = Schema.Union([RepoCleanupError, EnvironmentAuthorizationError]);
+
+export const REPO_CLEANUP_RPCS = [
+  Rpc.make(REPO_CLEANUP_WS_METHODS.repoCleanupScan, {
+    payload: RepoCleanupScanInput,
+    success: RepoCleanupScanResult,
+    error: RepoCleanupRpcError,
+  }),
+  Rpc.make(REPO_CLEANUP_WS_METHODS.repoCleanupMeasure, {
+    payload: RepoCleanupMeasureInput,
+    success: RepoCleanupMeasureResult,
+    error: RepoCleanupRpcError,
+  }),
+  Rpc.make(REPO_CLEANUP_WS_METHODS.repoCleanupDeleteBranch, {
+    payload: RepoCleanupDeleteBranchInput,
+    error: RepoCleanupRpcError,
+  }),
+] as const;
+
+// Reads repository state and folder sizes; deletes branches as the Git actions do.
+export const REPO_CLEANUP_RPC_POLICIES = {
+  [REPO_CLEANUP_WS_METHODS.repoCleanupScan]: { scope: AuthFilesystemReadScope, aggregate: "git" },
+  [REPO_CLEANUP_WS_METHODS.repoCleanupMeasure]: {
+    scope: AuthFilesystemReadScope,
+    aggregate: "workspace",
+  },
+  [REPO_CLEANUP_WS_METHODS.repoCleanupDeleteBranch]: {
+    scope: AuthSourceControlWriteScope,
+    guarded: true,
+    aggregate: "git",
+  },
+} as const satisfies NexusRpcPolicies<typeof REPO_CLEANUP_WS_METHODS>;
