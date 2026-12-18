@@ -17,6 +17,7 @@ scripts/metrics/mobile
 scripts/notify-discord-release.ts
 scripts/notify-discord-release.test.ts
 scripts/generate-release-notes.ts
+scripts/generate-release-notes.test.ts
 apps/web/scripts/verify-built-boot.ts
 apps/web/scripts/verify-eager-chunks.ts
 scripts/resolve-nightly-release.ts
