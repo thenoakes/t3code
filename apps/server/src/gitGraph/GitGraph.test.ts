@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { parseCommitDetails, parseLog, parseRefs } from "./GitGraph.ts";
+import { parseCommitDetails, parseLog, parseRefs } from "./parse.ts";
 
 const A = "a".repeat(40);
 const B = "b".repeat(40);
