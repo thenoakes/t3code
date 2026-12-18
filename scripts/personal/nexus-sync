@@ -2,7 +2,8 @@
 # Put this Mac's Nexus desktop app and a remote Nexus server on the same commit of the fork.
 #
 #   nexus-sync [<ref>]               build the app for <ref> (default: the branch head), deploy
-#                                    that commit to the server, then install the app
+#                                    that commit to the server, then install the app with that
+#                                    commit's fork/install-mac.sh (it quits and reopens the app)
 #   nexus-sync --status              show the commits the app and the server are on
 #   nexus-sync --app-only [<ref>]    build and install the app only
 #   nexus-sync --server-only [<ref>] deploy to the server only
@@ -30,7 +31,7 @@ SERVER="${NEXUS_SERVER:-}"
 
 say() { printf '==> %s\n' "$*"; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
-usage() { sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; }
 
 DO_APP=1 DO_SERVER=1 STATUS=0 FORCE="" REF=""
 while [ $# -gt 0 ]; do
@@ -98,51 +99,45 @@ say "target ${SHA:0:12}: $(git -C "$SRC" log -1 --format=%s "$SHA")"
 git -C "$SRC" cat-file -e "$SHA:scripts/personal/nexus-deploy" 2>/dev/null ||
 	die "${SHA:0:12} predates scripts/personal/nexus-deploy"
 
-APP="" NAME="" MOUNT=""
-cleanup() { [ -z "$MOUNT" ] || hdiutil detach -quiet "$MOUNT" 2>/dev/null || true; }
-trap cleanup EXIT
-app_running() { ps -axo command= | grep -F "/Applications/$NAME/Contents/MacOS/" | grep -vF grep >/dev/null; }
+APP_PATH="${NEXUS_APP_PATH:-/Applications/Nexus.app}"
+STAGE=""
 
 if [ "$DO_APP" = 1 ]; then
 	[ -z "${T3CODE_THREAD_ID:-}" ] || die "this is an agent's shell; installing the app would stop it. Run from a plain terminal"
+	git -C "$SRC" show "$SHA:fork/install-mac.sh" 2>/dev/null | grep -q -e '--swap-staged' ||
+		die "${SHA:0:12} predates fork/install-mac.sh --no-swap"
 	case "$(uname -m)" in
-	arm64) ARCH=arm64 TRIPLE=aarch64-apple-darwin ;;
-	x86_64) ARCH=x64 TRIPLE=x86_64-apple-darwin ;;
+	arm64) TRIPLE=aarch64-apple-darwin ;;
+	x86_64) TRIPLE=x86_64-apple-darwin ;;
 	*) die "unsupported CPU" ;;
 	esac
-	OUT="$ROOT/out/${SHA:0:12}"
-	DMG="$(ls -1t "$OUT"/*.dmg 2>/dev/null | head -1 || true)"
-	if [ -z "$DMG" ]; then
+	SKIP=""
+	if [ "$(cat "$ROOT/built" 2>/dev/null)" = "$SHA" ]; then
+		SKIP=--skip-build
+		say "app already built for ${SHA:0:12}"
+	else
 		for tool in git mise cargo vp pnpm; do command -v "$tool" >/dev/null || die "$tool is not installed"; done
 		FREE="$(df -g "$HOME" | awk 'NR==2 {print $4}')"
 		[ "$FREE" -ge "$MIN_FREE_GB" ] || die "only $FREE GB free; need $MIN_FREE_GB GB"
 		say "building the app"
-		(
-			cd "$SRC"
-			git checkout --quiet --force --detach "$SHA"
-			mise trust --quiet mise.toml
-			mise install --quiet
-			export PATH="$(dirname "$(mise which node)"):$PATH"
-			pnpm install --frozen-lockfile
-			# No update feed, so the app cannot replace itself with an upstream release.
-			unset GITHUB_REPOSITORY T3CODE_DESKTOP_UPDATE_REPOSITORY
-			rm -rf "$OUT"
-			trap 'git checkout --quiet -- .' EXIT # the build rewrites package versions
-			node scripts/build-desktop-artifact.ts --platform mac --target dmg --arch "$ARCH" --output-dir "$OUT"
-		) || die "app build failed. If it names a missing Rust target: rustup target add $TRIPLE"
-		DMG="$(ls -1t "$OUT"/*.dmg 2>/dev/null | head -1 || true)"
-		[ -n "$DMG" ] || die "no .dmg in $OUT"
-		# Keep only this build's output.
-		find "$ROOT/out" -mindepth 1 -maxdepth 1 ! -name "${SHA:0:12}" -exec rm -rf {} +
 	fi
-	say "app built: $DMG"
-	MOUNT="$(mktemp -d)"
-	hdiutil attach -quiet -nobrowse -readonly -mountpoint "$MOUNT" "$DMG"
-	APP="$(find "$MOUNT" -maxdepth 1 -name '*.app' -print -quit)"
-	[ -n "$APP" ] || die "no app in $DMG"
-	NAME="$(basename "$APP")"
-	# Check before touching the server, so a refusal here never leaves the two out of step.
-	! app_running || die "quit ${NAME%.app} first (this stops agents on this Mac), then rerun"
+	rm -f "$ROOT/built"
+	rm -rf "$ROOT/out" # dmg builds from before nexus-sync used fork/install-mac.sh
+	# fork/install-mac.sh as it is at the target commit builds the app and stages it for
+	# installing; the swap waits until the server has switched.
+	(
+		cd "$SRC"
+		git checkout --quiet --force --detach "$SHA"
+		mise trust --quiet mise.toml
+		mise install --quiet
+		# No update feed, so the app cannot replace itself with an upstream release.
+		unset GITHUB_REPOSITORY T3CODE_DESKTOP_UPDATE_REPOSITORY
+		trap 'git checkout --quiet -- .' EXIT # the build rewrites package versions
+		NEXUS_APP_PATH="$APP_PATH" sh fork/install-mac.sh $SKIP --no-swap
+	) | tee "$ROOT/build.log" || die "app build failed. If it names a missing Rust target: rustup target add $TRIPLE"
+	echo "$SHA" >"$ROOT/built"
+	STAGE="$(sed -n 's/^NEXUS_STAGED=//p' "$ROOT/build.log" | tail -1)"
+	[ -n "$STAGE" ] && [ -d "$STAGE/Nexus.app" ] || die "the build did not stage an app; see $ROOT/build.log"
 fi
 
 if [ "$DO_SERVER" = 1 ]; then
@@ -151,14 +146,16 @@ if [ "$DO_SERVER" = 1 ]; then
 fi
 
 if [ "$DO_APP" = 1 ]; then
-	! app_running || die "${NAME%.app} was started during the deploy; quit it and rerun with --app-only $SHA"
-	if [ -d "/Applications/$NAME" ]; then
+	if [ -d "$APP_PATH" ]; then
 		rm -rf "$ROOT/previous.app"
-		mv "/Applications/$NAME" "$ROOT/previous.app"
+		ditto "$APP_PATH" "$ROOT/previous.app"
 	fi
-	ditto "$APP" "/Applications/$NAME"
+	# Quits the app if it is running, swaps it and reopens it, from a detached helper, so this
+	# works from a terminal inside the app too.
+	NEXUS_APP_PATH="$APP_PATH" sh "$SRC/fork/install-mac.sh" --swap-staged "$STAGE" ||
+		die "the install helper did not start; the build is at $STAGE"
 	echo "$SHA" >"$ROOT/installed"
-	say "installed /Applications/$NAME from ${SHA:0:12}. The last app is at $ROOT/previous.app"
+	say "installing ${SHA:0:12} to $APP_PATH. The last app is at $ROOT/previous.app"
 fi
 [ "$DO_APP$DO_SERVER" = 11 ] && say "app and server are both on ${SHA:0:12}"
 exit 0

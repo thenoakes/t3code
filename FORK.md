@@ -315,6 +315,10 @@ any agent turn in progress. The helper logs to `~/Library/Logs/Nexus/install.log
 bundle's `Contents`, so installing over an existing app needs no admin rights; the first install
 into `/Applications` does. The resource monitor needs Rust 1.95 or later.
 
+It signs with a Developer ID Application identity when the keychain has one and otherwise builds
+unsigned (signed ad hoc), which runs on this Mac without the in-app browser's passkeys;
+`--unsigned` forces that.
+
 Options: `--skip-build` installs the newest build in `release/`. `--no-swap` stops once the build
 is unpacked and verified and prints `NEXUS_STAGED=<dir>`; `--swap-staged <dir>` later quits Nexus
 and installs it. `--notarize` also notarizes, which only matters for sharing the app with other
@@ -347,6 +351,11 @@ and moves through the popover's stages when it sees the lines the script and
 means updating the markers. When the build is ready the popover offers Restart now, warning how
 many threads on this app's own servers would be interrupted, and Restart runs
 `install-mac.sh --swap-staged`. A failure shows its stage and the last lines of output.
+
+`scripts/personal/nexus-sync` puts this Mac's app and a remote Nexus server
+(`scripts/personal/nexus-deploy`) on the same commit. It builds and installs the app with that
+commit's `install-mac.sh`, from its own clone, so it needs a commit pushed after `--no-swap`
+existed.
 
 Notarizing needs credentials stored once, with an app-specific password:
 

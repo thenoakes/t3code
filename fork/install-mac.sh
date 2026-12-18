@@ -1,12 +1,15 @@
 #!/bin/sh
-# Builds Nexus from this checkout, signed with your Developer ID, and installs it over the
-# installed app. Run it from the project's scripts menu ("Install Nexus") or a terminal:
+# Builds Nexus from this checkout and installs it over the installed app. It signs with your
+# Developer ID when the keychain has one, and otherwise builds unsigned. Run it from the project's
+# scripts menu ("Install Nexus") or a terminal:
 #
-#   sh fork/install-mac.sh [--notarize] [--skip-build] [--no-swap]
+#   sh fork/install-mac.sh [--notarize | --unsigned] [--skip-build] [--no-swap]
 #   sh fork/install-mac.sh --swap-staged <dir>
 #
 #   --notarize           Also notarize, with the nexus-notary keychain profile. Only needed to
 #                        share the app with other Macs; a build installed here runs without it.
+#   --unsigned           Don't sign, even with a Developer ID. The in-app browser's passkeys
+#                        need a signed build.
 #   --skip-build         Install the newest build in release/ instead of building.
 #   --no-swap            Stop once the build is unpacked and verified, printing
 #                        NEXUS_STAGED=<dir>. Nexus's Update button uses this so you choose when
@@ -25,12 +28,14 @@ LOG="$LOG_DIR/install.log"
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 
 notarize=false
+unsigned=false
 build=true
 swap=true
 staged=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --notarize) notarize=true ;;
+    --unsigned) unsigned=true ;;
     --skip-build) build=false ;;
     --no-swap) swap=false ;;
     --swap-staged)
@@ -93,6 +98,16 @@ if $build; then
   else
     run=""
   fi
+  if ! $unsigned &&
+    ! security find-identity -v -p codesigning 2>/dev/null | grep -q '"Developer ID Application:'; then
+    echo "No Developer ID Application identity in the keychain; building unsigned."
+    unsigned=true
+  fi
+  if $unsigned && $notarize; then
+    echo "Notarizing needs a Developer ID signature." >&2
+    exit 2
+  fi
+  if $unsigned; then sign_flag=""; else sign_flag="--signed"; fi
   # A build installed only here skips the zip and Apple's per-file signing timestamps, which
   # notarization needs; together they took about three minutes.
   if $notarize; then
@@ -105,7 +120,7 @@ if $build; then
   fi
   # A pull can move the lockfile; building against stale node_modules fails on missing exports.
   $run vp install --frozen-lockfile
-  $run node scripts/build-desktop-artifact.ts --platform mac --target "$target" --arch "$arch" --signed
+  $run node scripts/build-desktop-artifact.ts --platform mac --target "$target" --arch "$arch" $sign_flag
 fi
 
 zip=$(ls -t release/Nexus-*-"$arch".zip 2>/dev/null | head -n 1 || true)
