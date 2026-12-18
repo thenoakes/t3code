@@ -6,6 +6,7 @@ export const NexusBuildUpdateUnavailable = Schema.Literals([
   "no-source",
   "not-on-nexus",
   "uncommitted-changes",
+  "unsupported-platform",
 ]);
 export type NexusBuildUpdateUnavailable = typeof NexusBuildUpdateUnavailable.Type;
 

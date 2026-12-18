@@ -26,6 +26,8 @@ const UNAVAILABLE_REASONS: Record<NonNullable<NexusBuildStatus["updateUnavailabl
   "no-source": "This build doesn't record which checkout it came from.",
   "not-on-nexus": "Update builds the checkout, which isn't on the nexus branch.",
   "uncommitted-changes": "Update builds the checkout, which has uncommitted changes.",
+  "unsupported-platform":
+    "Update builds and installs the Mac app; on this platform, rebuild by hand.",
 };
 
 const BUILD_STAGES: ReadonlyArray<readonly [NexusBuildPhase, string]> = [

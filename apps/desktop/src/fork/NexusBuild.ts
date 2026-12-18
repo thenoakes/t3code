@@ -168,11 +168,13 @@ const make = Effect.gen(function* () {
     const changes = yield* git(sourceRoot, "status", "--porcelain", "--untracked-files=no");
     const updateUnavailable: NexusBuildUpdateUnavailable | null = !environment.isPackaged
       ? "development"
-      : branch.value !== NEXUS_BRANCH
-        ? "not-on-nexus"
-        : Option.getOrElse(changes, () => "") !== ""
-          ? "uncommitted-changes"
-          : null;
+      : environment.platform !== "darwin"
+        ? "unsupported-platform"
+        : branch.value !== NEXUS_BRANCH
+          ? "not-on-nexus"
+          : Option.getOrElse(changes, () => "") !== ""
+            ? "uncommitted-changes"
+            : null;
     return {
       ...base,
       behind: Option.match(behind, {
