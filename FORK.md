@@ -311,10 +311,18 @@ keep upstream's default through `FORK_USES_UPSTREAM_IDENTITY`.
 **Install Nexus** in the project's scripts menu (`fork/install-mac.sh`) builds a signed app from
 the current checkout and replaces `/Applications/Nexus.app`. A detached helper quits Nexus, swaps
 the app and reopens it, because quitting Nexus ends the terminal the script runs in. Quitting stops
-any agent turn in progress. `--skip-build` installs the newest build in `release/`; `--notarize`
-also notarizes, which only matters for sharing the app with other Macs. The helper logs to
-`~/Library/Logs/Nexus/install.log`. The resource monitor needs Rust 1.95 or later. The helper swaps the bundle's `Contents`, so
-installing over an existing app needs no admin rights; the first install into `/Applications` does.
+any agent turn in progress. The helper logs to `~/Library/Logs/Nexus/install.log`. It swaps the
+bundle's `Contents`, so installing over an existing app needs no admin rights; the first install
+into `/Applications` does. The resource monitor needs Rust 1.95 or later.
+
+Options: `--skip-build` installs the newest build in `release/`. `--no-swap` stops once the build
+is unpacked and verified and prints `NEXUS_STAGED=<dir>`; `--swap-staged <dir>` later quits Nexus
+and installs it. `--notarize` also notarizes, which only matters for sharing the app with other
+Macs.
+
+A build for this Mac alone skips the zip (`--target dir`) and Apple's signing timestamps
+(`NEXUS_CODESIGN_TIMESTAMP=none`, read by `scripts/sign-macos.ts`), which only notarization needs:
+together they took about three of the four minutes. `--notarize` keeps both.
 
 Signed Nexus builds skip upstream's passkey sign-in setup (Associated Domains for T3's Clerk,
 which only trusts T3's app) and sign with `scripts/lib/fork-mac-entitlements.ts`. The in-app
@@ -323,13 +331,22 @@ browser's passkeys still need a Developer ID provisioning profile for `com.theno
 passkeys follow from the profile; system passkeys (iCloud Keychain) also need Apple's "Web Browser
 Public Key Credential Requests" capability on the App ID. The build log says which are enabled.
 
+### Update from the app
+
 The sidebar wordmark opens a popover in the desktop app (`apps/desktop/src/fork/NexusBuild.ts`,
 `NexusBuildPopover.tsx`): when the build was made, how many commits behind the checkout's `nexus`
-branch and `origin/nexus` it is, and an Update button that fast-forwards `nexus` and `thin` from
-`origin` and `main` from `upstream`, then runs `fork/install-mac.sh` there. Update stops when
-`nexus` has diverged from `origin/nexus`. Builds record their
-checkout in the app's `package.json`. Update needs that checkout on `nexus` with no uncommitted
-changes. While it builds, the X in the wordmark takes the accent colour.
+branch and `origin/nexus` it is, and an Update button. Builds record their checkout in the app's
+`package.json`; Update needs that checkout on `nexus` with no uncommitted changes, and is offered
+on macOS only.
+
+Update fast-forwards `nexus` and `thin` from `origin` and `main` from `upstream`, stopping if
+`nexus` has diverged from `origin/nexus`, then runs `install-mac.sh --no-swap`. The desktop
+process reads the script's output line by line, writing it to `~/Library/Logs/Nexus/build.log`,
+and moves through the popover's stages when it sees the lines the script and
+`scripts/build-desktop-artifact.ts` print at each step (`PHASE_MARKERS`); rewording those lines
+means updating the markers. When the build is ready the popover offers Restart now, warning how
+many threads on this app's own servers would be interrupted, and Restart runs
+`install-mac.sh --swap-staged`. A failure shows its stage and the last lines of output.
 
 Notarizing needs credentials stored once, with an app-specific password:
 
