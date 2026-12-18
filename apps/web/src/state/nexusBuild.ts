@@ -4,7 +4,9 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { Atom } from "effect/reactivity";
 
+import { environmentCatalog } from "~/connection/catalog";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
+import { environmentThreadShells, localKeepAliveEnvironmentIds } from "./threads";
 
 class NexusBuildLoadError extends Schema.TaggedError<NexusBuildLoadError>()("NexusBuildLoadError", {
   cause: Schema.Defect(),
@@ -36,3 +38,18 @@ export const nexusBuildStatusAtom = Atom.make(loadNexusBuildStatus()).pipe(
 export function refreshNexusBuildStatus(): void {
   appAtomRegistry.refresh(nexusBuildStatusAtom);
 }
+
+const RUNNING_STATUSES = new Set(["preparing", "queued", "starting", "running"]);
+
+/** Threads running on the servers this app hosts, which restarting Nexus interrupts. */
+export const localRunningThreadCountAtom = Atom.make((get) => {
+  let count = 0;
+  for (const environmentId of localKeepAliveEnvironmentIds(
+    get(environmentCatalog.catalogValueAtom),
+  )) {
+    for (const thread of get(environmentThreadShells.environmentThreadsAtom(environmentId))) {
+      if (RUNNING_STATUSES.has(thread.status)) count += 1;
+    }
+  }
+  return count;
+}).pipe(Atom.withLabel("desktop:nexus-build:local-running-threads"));

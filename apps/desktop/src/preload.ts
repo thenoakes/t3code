@@ -383,6 +383,7 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   nexusBuild: {
     getStatus: () => ipcRenderer.invoke(IpcChannels.NEXUS_BUILD_GET_STATUS_CHANNEL),
     update: () => ipcRenderer.invoke(IpcChannels.NEXUS_BUILD_UPDATE_CHANNEL),
+    restart: () => ipcRenderer.invoke(IpcChannels.NEXUS_BUILD_RESTART_CHANNEL),
   },
   onUpdateState: (listener) => {
     const wrappedListener = (_event: Electron.IpcRendererEvent, state: unknown) => {

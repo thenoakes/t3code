@@ -9,6 +9,19 @@ export const NexusBuildUpdateUnavailable = Schema.Literals([
 ]);
 export type NexusBuildUpdateUnavailable = typeof NexusBuildUpdateUnavailable.Type;
 
+/** The stages of an update, in order; `ready` waits for the user to restart. */
+export const NexusBuildPhase = Schema.Literals([
+  "fetching",
+  "dependencies",
+  "compiling",
+  "staging",
+  "packaging",
+  "verifying",
+  "ready",
+  "restarting",
+]);
+export type NexusBuildPhase = typeof NexusBuildPhase.Type;
+
 export const NexusBuildStatusSchema = Schema.Struct({
   version: Schema.String,
   /** The commit this build came from; the checkout's HEAD in a development build. */
@@ -30,12 +43,34 @@ export const NexusBuildStatusSchema = Schema.Struct({
     }),
   ),
   updateUnavailable: Schema.NullOr(NexusBuildUpdateUnavailable),
+  /** True from Update until the build fails or Nexus quits to install it, `ready` included. */
   updating: Schema.Boolean,
-  lastError: Schema.NullOr(Schema.String),
+  /** The running update; null when none is. */
+  progress: Schema.NullOr(
+    Schema.Struct({
+      phase: NexusBuildPhase,
+      /** ISO 8601. */
+      startedAt: Schema.String,
+      /** ISO 8601, when the current phase began. */
+      phaseStartedAt: Schema.String,
+      /** The newest lines of the build's output. */
+      tail: Schema.Array(Schema.String),
+    }),
+  ),
+  /** Why the last update failed; null after a success or before any update. */
+  failure: Schema.NullOr(
+    Schema.Struct({
+      phase: NexusBuildPhase,
+      message: Schema.String,
+      tail: Schema.Array(Schema.String),
+    }),
+  ),
 });
 export type NexusBuildStatus = typeof NexusBuildStatusSchema.Type;
 
 export interface NexusBuildBridge {
   readonly getStatus: () => Promise<NexusBuildStatus>;
   readonly update: () => Promise<NexusBuildStatus>;
+  /** Quits Nexus and installs the build an update left `ready`. */
+  readonly restart: () => Promise<NexusBuildStatus>;
 }

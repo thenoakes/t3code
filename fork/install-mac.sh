@@ -2,11 +2,16 @@
 # Builds Nexus from this checkout, signed with your Developer ID, and installs it over the
 # installed app. Run it from the project's scripts menu ("Install Nexus") or a terminal:
 #
-#   sh fork/install-mac.sh [--notarize] [--skip-build]
+#   sh fork/install-mac.sh [--notarize] [--skip-build] [--no-swap]
+#   sh fork/install-mac.sh --swap-staged <dir>
 #
-#   --notarize    Also notarize, with the nexus-notary keychain profile. Only needed to share
-#                 the app with other Macs; a build installed here runs without it.
-#   --skip-build  Install the newest build in release/ instead of building.
+#   --notarize           Also notarize, with the nexus-notary keychain profile. Only needed to
+#                        share the app with other Macs; a build installed here runs without it.
+#   --skip-build         Install the newest build in release/ instead of building.
+#   --no-swap            Stop once the build is unpacked and verified, printing
+#                        NEXUS_STAGED=<dir>. Nexus's Update button uses this so you choose when
+#                        it restarts.
+#   --swap-staged <dir>  Quit Nexus and install a build that --no-swap left in <dir>.
 #
 # Nexus has to quit to be replaced, and quitting ends the terminal this runs in, so a detached
 # helper waits for Nexus to close, swaps the app and reopens it. It logs to
@@ -21,13 +26,54 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 
 notarize=false
 build=true
-for arg in "$@"; do
-  case "$arg" in
+swap=true
+staged=""
+while [ $# -gt 0 ]; do
+  case "$1" in
     --notarize) notarize=true ;;
     --skip-build) build=false ;;
-    *) echo "Unknown option: $arg" >&2; exit 2 ;;
+    --no-swap) swap=false ;;
+    --swap-staged)
+      [ $# -ge 2 ] || { echo "--swap-staged needs a directory" >&2; exit 2; }
+      staged=$2
+      shift
+      ;;
+    *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
+  shift
 done
+
+# Starts the detached helper that quits Nexus, swaps the app in $stage and reopens it.
+launch_swap() {
+  mkdir -p "$LOG_DIR"
+  rm -f "$stage/detached"
+  # setsid puts the helper in its own session, so closing Nexus and this terminal leaves it running.
+  nohup perl -MPOSIX=setsid -e 'setsid() or die "setsid: $!"; exec @ARGV' \
+    /bin/sh "$stage/swap.sh" "$APP_ID" "$stage/Nexus.app" "$APP_PATH" "$stage" >>"$LOG" 2>&1 &
+
+  # Nexus's Update button stops this script's process group once it exits, so wait until the
+  # helper has left the group; exiting first took the helper down with it.
+  waited=0
+  while [ ! -e "$stage/detached" ]; do
+    sleep 0.1
+    waited=$((waited + 1))
+    if [ "$waited" -ge 100 ]; then
+      echo "The install helper did not start. The new build is at $stage/Nexus.app; see $LOG."
+      exit 1
+    fi
+  done
+}
+
+if [ -n "$staged" ]; then
+  stage=$staged
+  if [ ! -d "$stage/Nexus.app" ] || [ ! -f "$stage/swap.sh" ]; then
+    echo "No staged build in $stage." >&2
+    exit 1
+  fi
+  launch_swap
+  echo "Nexus will quit, update and reopen in a moment. If it doesn't, see $LOG."
+  exit 0
+fi
 
 case "$(uname -m)" in
   arm64) arch=arm64 ;;
@@ -63,6 +109,7 @@ if [ -z "$zip" ]; then
   exit 1
 fi
 
+echo "Verifying the build..."
 stage=$(mktemp -d "${TMPDIR:-/tmp}/nexus-install.XXXXXX")
 ditto -x -k "$zip" "$stage"
 new_app="$stage/Nexus.app"
@@ -106,22 +153,12 @@ open "$app_path"
 echo "$(date '+%F %T') Installed and reopened."
 SWAP
 
-mkdir -p "$LOG_DIR"
-# setsid puts the helper in its own session, so closing Nexus and this terminal leaves it running.
-nohup perl -MPOSIX=setsid -e 'setsid() or die "setsid: $!"; exec @ARGV' \
-  /bin/sh "$stage/swap.sh" "$APP_ID" "$new_app" "$APP_PATH" "$stage" >>"$LOG" 2>&1 &
+if ! $swap; then
+  echo "Nexus $version is built and ready to install."
+  echo "NEXUS_STAGED=$stage"
+  exit 0
+fi
 
-# Nexus's Update button stops this script's process group once it exits, so wait until the helper
-# has left the group; exiting first took the helper down with it.
-waited=0
-while [ ! -e "$stage/detached" ]; do
-  sleep 0.1
-  waited=$((waited + 1))
-  if [ "$waited" -ge 100 ]; then
-    echo "The install helper did not start. The new build is at $new_app; see $LOG."
-    exit 1
-  fi
-done
-
+launch_swap
 echo "Nexus $version is built. Nexus will quit, update and reopen in a moment."
 echo "If it doesn't, see $LOG."

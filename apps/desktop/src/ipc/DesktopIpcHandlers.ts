@@ -100,7 +100,7 @@ import {
   uninstallCliCommand,
   addCliCommandToPath,
 } from "./methods/cliCommand.ts";
-import { getNexusBuildStatus, updateNexusBuild } from "./methods/nexusBuild.ts";
+import { getNexusBuildStatus, restartNexusBuild, updateNexusBuild } from "./methods/nexusBuild.ts";
 
 export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers")(function* () {
   const ipc = yield* DesktopIpc.DesktopIpc;
@@ -202,6 +202,7 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   // Fork: the Nexus wordmark popover.
   yield* ipc.handle(getNexusBuildStatus);
   yield* ipc.handle(updateNexusBuild);
+  yield* ipc.handle(restartNexusBuild);
   for (const previewMethod of PreviewIpc.methods) {
     // Explicit types preserve the error/service union of these heterogeneous preview methods.
     yield* ipc.handle<

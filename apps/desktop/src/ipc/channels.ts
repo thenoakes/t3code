@@ -41,6 +41,7 @@ export const CLI_COMMAND_ADD_TO_PATH_CHANNEL = "desktop:cli-command-add-to-path"
 // Fork: the Nexus wordmark popover.
 export const NEXUS_BUILD_GET_STATUS_CHANNEL = "desktop:nexus-build-get-status";
 export const NEXUS_BUILD_UPDATE_CHANNEL = "desktop:nexus-build-update";
+export const NEXUS_BUILD_RESTART_CHANNEL = "desktop:nexus-build-restart";
 export const GET_APP_BRANDING_CHANNEL = "desktop:get-app-branding";
 export const GET_DATABASE_MIGRATION_PROGRESS_CHANNEL = "desktop:get-database-migration-progress";
 export const GET_RELAY_TELEMETRY_ENABLED_CHANNEL = "desktop:get-relay-telemetry-enabled";

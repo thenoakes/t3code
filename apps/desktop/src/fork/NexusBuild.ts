@@ -1,10 +1,14 @@
-// Fork: what the Nexus wordmark popover shows about this build, and its Update button. A packaged
-// build records the checkout it came from (scripts/build-desktop-artifact.ts); staleness is the
-// commits on that checkout's nexus branch, or on origin/nexus, the build lacks. Update fast-forwards
-// nexus, thin and main from their remotes, then runs fork/install-mac.sh there.
-import type { NexusBuildStatus, NexusBuildUpdateUnavailable } from "@t3tools/contracts";
+// Fork: the Nexus wordmark popover's build details. Staleness is the commits on the recorded
+// checkout's nexus branch, or origin/nexus, that this build lacks. Update fast-forwards the branches
+// and runs fork/install-mac.sh --no-swap, reading its output for progress; Restart installs it.
+import type {
+  NexusBuildPhase,
+  NexusBuildStatus,
+  NexusBuildUpdateUnavailable,
+} from "@t3tools/contracts";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -21,6 +25,28 @@ import * as DesktopShellEnvironment from "../shell/DesktopShellEnvironment.ts";
 const NEXUS_BRANCH = "nexus";
 const PENDING_LIMIT = 5;
 const FETCH_INTERVAL_MS = 10 * 60_000;
+const TAIL_LINES = 15;
+const STAGED_PREFIX = "NEXUS_STAGED=";
+
+// Lines fork/install-mac.sh and scripts/build-desktop-artifact.ts print as each phase starts.
+const PHASE_MARKERS: ReadonlyArray<readonly [string, NexusBuildPhase]> = [
+  ["[desktop-artifact] Building desktop/server/web", "compiling"],
+  ["[desktop-artifact] Staging release app", "staging"],
+  ["[desktop-artifact] Building mac/", "packaging"],
+  ["Verifying the build...", "verifying"],
+];
+
+interface Progress {
+  readonly phase: NexusBuildPhase;
+  readonly startedAt: string;
+  readonly phaseStartedAt: string;
+  readonly tail: ReadonlyArray<string>;
+  readonly stage: string | null;
+}
+
+type Failure = NonNullable<NexusBuildStatus["failure"]>;
+
+const nowIso = Effect.map(DateTime.now, DateTime.formatIso);
 
 const BuildMetadata = Schema.Struct({
   t3codeCommitHash: Schema.optional(Schema.String),
@@ -34,6 +60,7 @@ export class NexusBuild extends Context.Service<
   {
     readonly status: Effect.Effect<NexusBuildStatus>;
     readonly update: Effect.Effect<NexusBuildStatus>;
+    readonly restart: Effect.Effect<NexusBuildStatus>;
   }
 >()("@t3tools/desktop/fork/NexusBuild") {}
 
@@ -42,8 +69,8 @@ const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const shellEnvironment = yield* DesktopShellEnvironment.DesktopShellEnvironment;
-  const updating = yield* Ref.make(false);
-  const lastError = yield* Ref.make<string | null>(null);
+  const progress = yield* Ref.make<Progress | null>(null);
+  const failure = yield* Ref.make<Failure | null>(null);
   const lastFetchedAt = yield* Ref.make(0);
   const logPath = environment.path.join(environment.homeDirectory, "Library/Logs/Nexus/build.log");
 
@@ -90,13 +117,23 @@ const make = Effect.gen(function* () {
 
   const status = Effect.gen(function* () {
     const { commit, builtAt, sourceRoot } = yield* build;
+    const current = yield* Ref.get(progress);
     const base = {
       version: environment.appVersion,
       commit,
       builtAt,
       sourceRoot,
-      updating: yield* Ref.get(updating),
-      lastError: yield* Ref.get(lastError),
+      updating: current !== null,
+      progress:
+        current === null
+          ? null
+          : {
+              phase: current.phase,
+              startedAt: current.startedAt,
+              phaseStartedAt: current.phaseStartedAt,
+              tail: current.tail,
+            },
+      failure: yield* Ref.get(failure),
     };
     const branch =
       sourceRoot === null
@@ -156,6 +193,70 @@ const make = Effect.gen(function* () {
     } satisfies NexusBuildStatus;
   });
 
+  const enterPhase = Effect.fn("NexusBuild.enterPhase")(function* (
+    phase: NexusBuildPhase,
+    stage?: string,
+  ) {
+    const now = yield* nowIso;
+    yield* Ref.update(progress, (current) =>
+      current === null
+        ? null
+        : { ...current, phase, phaseStartedAt: now, stage: stage ?? current.stage },
+    );
+  });
+
+  const fail = Effect.fn("NexusBuild.fail")(function* (message: string) {
+    const current = yield* Ref.get(progress);
+    yield* Ref.set(failure, {
+      phase: current?.phase ?? "fetching",
+      message,
+      tail: current?.tail ?? [],
+    });
+    yield* Ref.set(progress, null);
+  });
+
+  const onLine = Effect.fn("NexusBuild.onLine")(function* (line: string) {
+    yield* fs
+      .writeFileString(logPath, `${line}\n`, { flag: "a" })
+      .pipe(Effect.orElseSucceed(() => undefined));
+    const trimmed = line.trim();
+    if (trimmed === "") return;
+    if (trimmed.startsWith(STAGED_PREFIX)) {
+      return yield* enterPhase("ready", trimmed.slice(STAGED_PREFIX.length));
+    }
+    yield* Ref.update(progress, (current) =>
+      current === null ? null : { ...current, tail: [...current.tail, trimmed].slice(-TAIL_LINES) },
+    );
+    const marker = PHASE_MARKERS.find(([prefix]) => trimmed.includes(prefix));
+    if (marker) yield* enterPhase(marker[1]);
+  });
+
+  /** Runs fork/install-mac.sh with its output merged, feeding each line to onLine. */
+  const runScript = (sourceRoot: string, args: ReadonlyArray<string>) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const handle = yield* spawner.spawn(
+          ChildProcess.make(
+            "/bin/sh",
+            ["-c", 'exec /bin/sh fork/install-mac.sh "$@" 2>&1', "install-mac", ...args],
+            { cwd: sourceRoot, extendEnv: true, stdin: "ignore", stderr: "ignore" },
+          ),
+        );
+        const [, exitCode] = yield* Effect.all(
+          [
+            handle.stdout.pipe(Stream.decodeText(), Stream.splitLines, Stream.runForEach(onLine)),
+            handle.exitCode,
+          ],
+          { concurrency: "unbounded" },
+        );
+        return exitCode;
+      }),
+    );
+
+  const lastTailLine = Effect.gen(function* () {
+    return (yield* Ref.get(progress))?.tail.at(-1);
+  });
+
   const runInstall = Effect.fn("NexusBuild.runInstall")(
     function* (sourceRoot: string) {
       yield* shellEnvironment.awaitDiscovery;
@@ -172,42 +273,20 @@ const make = Effect.gen(function* () {
         `origin/${NEXUS_BRANCH}`,
       );
       if (Option.isNone(pulled)) {
-        return yield* Ref.set(
-          lastError,
+        return yield* fail(
           `The checkout's nexus branch has diverged from origin/${NEXUS_BRANCH}; merge or rebase it first.`,
         );
       }
       yield* fs.makeDirectory(environment.path.dirname(logPath), { recursive: true });
-      const exitCode = yield* Effect.scoped(
-        Effect.gen(function* () {
-          const handle = yield* spawner.spawn(
-            ChildProcess.make(
-              "/bin/sh",
-              ["-c", 'exec /bin/sh fork/install-mac.sh >"$NEXUS_BUILD_LOG" 2>&1'],
-              {
-                cwd: sourceRoot,
-                env: { NEXUS_BUILD_LOG: logPath },
-                extendEnv: true,
-                stdin: "ignore",
-                stdout: "ignore",
-                stderr: "ignore",
-              },
-            ),
-          );
-          return yield* handle.exitCode;
-        }),
-      );
-      if (exitCode !== 0) {
-        const log = yield* fs.readFileString(logPath).pipe(Effect.orElseSucceed(() => ""));
-        const lastLine = log
-          .split("\n")
-          .map((line) => line.trim())
-          .findLast((line) => line !== "");
-        yield* Ref.set(lastError, lastLine ?? `The build exited with ${exitCode}.`);
+      yield* fs.writeFileString(logPath, "");
+      yield* enterPhase("dependencies");
+      const exitCode = yield* runScript(sourceRoot, ["--no-swap"]);
+      const after = yield* Ref.get(progress);
+      if (exitCode !== 0 || after?.phase !== "ready") {
+        yield* fail((yield* lastTailLine) ?? `The build exited with ${exitCode}.`);
       }
     },
-    Effect.catchCause(() => Ref.set(lastError, "The build could not start.")),
-    Effect.ensuring(Ref.set(updating, false)),
+    Effect.catchCause(() => fail("The build could not start.")),
   );
 
   const update = Effect.gen(function* () {
@@ -215,15 +294,45 @@ const make = Effect.gen(function* () {
     if (current.updating || current.updateUnavailable !== null || current.sourceRoot === null) {
       return current;
     }
-    yield* Ref.set(updating, true);
-    yield* Ref.set(lastError, null);
+    const now = yield* nowIso;
+    yield* Ref.set(progress, {
+      phase: "fetching",
+      startedAt: now,
+      phaseStartedAt: now,
+      tail: [],
+      stage: null,
+    });
+    yield* Ref.set(failure, null);
     yield* Effect.forkDetach(runInstall(current.sourceRoot));
-    return { ...current, updating: true, lastError: null };
+    return yield* status;
+  });
+
+  const restart = Effect.gen(function* () {
+    const { sourceRoot } = yield* build;
+    const current = yield* Ref.get(progress);
+    if (sourceRoot === null || current?.phase !== "ready" || current.stage === null) {
+      return yield* status;
+    }
+    yield* Ref.set(failure, null);
+    yield* enterPhase("restarting");
+    const exitCode = yield* runScript(sourceRoot, ["--swap-staged", current.stage]).pipe(
+      Effect.orElseSucceed(() => -1),
+    );
+    if (exitCode !== 0) {
+      yield* Ref.set(failure, {
+        phase: "restarting" as const,
+        message: (yield* lastTailLine) ?? "The install helper could not start.",
+        tail: (yield* Ref.get(progress))?.tail ?? [],
+      });
+      yield* enterPhase("ready");
+    }
+    return yield* status;
   });
 
   return NexusBuild.of({
     status: status.pipe(Effect.withSpan("NexusBuild.status")),
     update: update.pipe(Effect.withSpan("NexusBuild.update")),
+    restart: restart.pipe(Effect.withSpan("NexusBuild.restart")),
   });
 });
 

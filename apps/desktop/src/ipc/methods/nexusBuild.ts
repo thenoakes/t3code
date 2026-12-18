@@ -24,3 +24,12 @@ export const updateNexusBuild = makeIpcMethod({
     return yield* (yield* NexusBuild.NexusBuild).update;
   }),
 });
+
+export const restartNexusBuild = makeIpcMethod({
+  channel: IpcChannels.NEXUS_BUILD_RESTART_CHANNEL,
+  payload: Schema.Void,
+  result: NexusBuildStatusSchema,
+  handler: Effect.fn("desktop.ipc.nexusBuild.restart")(function* () {
+    return yield* (yield* NexusBuild.NexusBuild).restart;
+  }),
+});

@@ -1,13 +1,16 @@
 /* oxlint-disable t3code/no-untranslated-copy -- Fork: Nexus-only maintainer UI, English only. */
 // Fork: the Nexus wordmark opens this build's details: when it was built, how far it is behind
-// the checkout's nexus branch and origin/nexus, and an Update button that pulls, rebuilds and
-// reinstalls the app.
-import type { NexusBuildStatus } from "@t3tools/contracts";
+// the checkout's nexus branch and origin/nexus, and an Update button that pulls and rebuilds,
+// showing each stage, then waits for Restart to reinstall the app.
+import type { NexusBuildPhase, NexusBuildStatus } from "@t3tools/contracts";
+import { useAtomValue } from "@effect/atom-react";
+import { CheckIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { cn } from "~/lib/utils";
 import {
   getNexusBuildBridge,
+  localRunningThreadCountAtom,
   nexusBuildStatusAtom,
   refreshNexusBuildStatus,
 } from "~/state/nexusBuild";
@@ -23,6 +26,33 @@ const UNAVAILABLE_REASONS: Record<NonNullable<NexusBuildStatus["updateUnavailabl
   "no-source": "This build doesn't record which checkout it came from.",
   "not-on-nexus": "Update builds the checkout, which isn't on the nexus branch.",
   "uncommitted-changes": "Update builds the checkout, which has uncommitted changes.",
+};
+
+const BUILD_STAGES: ReadonlyArray<readonly [NexusBuildPhase, string]> = [
+  ["fetching", "Fetch"],
+  ["dependencies", "Dependencies"],
+  ["compiling", "Compile"],
+  ["staging", "Stage"],
+  ["packaging", "Package and sign"],
+  ["verifying", "Verify"],
+];
+
+const PHASE_LABELS: Record<NexusBuildPhase, string> = {
+  fetching: "fetching",
+  dependencies: "installing dependencies",
+  compiling: "compiling",
+  staging: "staging",
+  packaging: "packaging",
+  verifying: "verifying",
+  ready: "waiting to restart",
+  restarting: "restarting",
+};
+
+const LOG_PATH = "~/Library/Logs/Nexus/build.log";
+
+const formatElapsed = (fromIso: string, now: number) => {
+  const seconds = Math.max(0, Math.floor((now - Date.parse(fromIso)) / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 };
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
@@ -58,8 +88,106 @@ function PendingCommit({ commit }: { commit: NexusBuildStatus["pending"][number]
   );
 }
 
+function BuildStages({ progress }: { progress: NonNullable<NexusBuildStatus["progress"]> }) {
+  const [now, setNow] = useState(() => Date.now());
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a clock for the elapsed times while the popover is open.
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1_000);
+    return () => clearInterval(timer);
+  }, []);
+  const current = BUILD_STAGES.findIndex(([phase]) => phase === progress.phase);
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex justify-between text-xs">
+        <span className="font-medium">Updating</span>
+        <span className="font-mono text-muted-foreground tabular-nums">
+          {formatElapsed(progress.startedAt, now)}
+        </span>
+      </div>
+      <ol className="flex flex-col gap-1 text-xs">
+        {BUILD_STAGES.map(([phase, label], index) => {
+          const done = index < current;
+          const active = index === current;
+          return (
+            <li
+              key={phase}
+              className={cn(
+                "flex items-center gap-2",
+                !done && !active && "text-muted-foreground",
+                active && "font-medium",
+              )}
+            >
+              <span className="flex size-3.5 shrink-0 items-center justify-center">
+                {done ? (
+                  <CheckIcon className="size-3.5 text-muted-foreground" />
+                ) : (
+                  <span
+                    className={cn(
+                      "size-1.5 rounded-full",
+                      active ? "bg-primary" : "bg-muted-foreground/40",
+                    )}
+                  />
+                )}
+              </span>
+              <span className="flex-1">{label}</span>
+              {active ? (
+                <span className="font-mono text-muted-foreground tabular-nums">
+                  {formatElapsed(progress.phaseStartedAt, now)}
+                </span>
+              ) : null}
+            </li>
+          );
+        })}
+      </ol>
+      {progress.tail.length > 0 ? (
+        <div className="break-all font-mono text-2xs text-muted-foreground line-clamp-2">
+          {progress.tail.at(-1)}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function RestartPrompt({ onRestart, restarting }: { onRestart: () => void; restarting: boolean }) {
+  const running = useAtomValue(localRunningThreadCountAtom);
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="text-xs">
+        Built and ready. Nexus quits, installs it and reopens.
+        {running > 0 ? ` ${plural(running, "thread")} running here will be interrupted.` : null}
+      </div>
+      <Button
+        size="sm"
+        variant={running > 0 ? "destructive-outline" : "default"}
+        disabled={restarting}
+        onClick={onRestart}
+      >
+        {restarting ? "Restarting..." : running > 0 ? "Restart anyway" : "Restart now"}
+      </Button>
+    </div>
+  );
+}
+
+function FailureDetails({ failure }: { failure: NonNullable<NexusBuildStatus["failure"]> }) {
+  return (
+    <div className="flex flex-col gap-1.5 text-xs">
+      <div className="text-destructive">
+        Update failed while {PHASE_LABELS[failure.phase]}: {failure.message}
+      </div>
+      {failure.tail.length > 0 ? (
+        <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-sm bg-muted p-2 font-mono text-2xs text-muted-foreground">
+          {failure.tail.join("\n")}
+        </pre>
+      ) : null}
+      <div className="text-muted-foreground">Full log: {LOG_PATH}</div>
+    </div>
+  );
+}
+
 function BuildDetails({ status }: { status: NexusBuildStatus }) {
   const [requested, setRequested] = useState(false);
+  const progress = status.progress;
   const updating = status.updating || requested;
   const behind = status.behind;
   const built =
@@ -76,8 +204,16 @@ function BuildDetails({ status }: { status: NexusBuildStatus }) {
     void bridge
       .update()
       .then(refreshNexusBuildStatus)
-      .catch(() => setRequested(false));
+      .finally(() => setRequested(false));
   };
+
+  const restart = () => {
+    const bridge = getNexusBuildBridge();
+    if (!bridge) return;
+    void bridge.restart().then(refreshNexusBuildStatus, refreshNexusBuildStatus);
+  };
+
+  const ready = progress?.phase === "ready" || progress?.phase === "restarting";
 
   return (
     <div className="flex w-72 flex-col gap-3 text-sm">
@@ -120,17 +256,14 @@ function BuildDetails({ status }: { status: NexusBuildStatus }) {
         ) : null}
       </div>
 
-      {status.lastError && !updating ? (
-        <div className="text-destructive text-xs">
-          The last update failed: {status.lastError} The full log is in
-          ~/Library/Logs/Nexus/build.log.
-        </div>
-      ) : null}
+      {status.failure ? <FailureDetails failure={status.failure} /> : null}
 
-      {updating ? (
-        <div className="text-muted-foreground text-xs">
-          Building. Nexus will quit and reopen when it's ready, in a few minutes.
-        </div>
+      {progress && ready ? (
+        <RestartPrompt onRestart={restart} restarting={progress.phase === "restarting"} />
+      ) : progress ? (
+        <BuildStages progress={progress} />
+      ) : updating ? (
+        <div className="text-muted-foreground text-xs">Starting...</div>
       ) : status.updateUnavailable ? (
         <div className="text-muted-foreground text-xs">
           {UNAVAILABLE_REASONS[status.updateUnavailable]}
@@ -141,7 +274,7 @@ function BuildDetails({ status }: { status: NexusBuildStatus }) {
           variant={behind !== null && behind > 0 ? "default" : "outline"}
           onClick={update}
         >
-          {behind !== null && behind > 0 ? "Update" : "Rebuild"}
+          {status.failure ? "Retry" : behind !== null && behind > 0 ? "Update" : "Rebuild"}
         </Button>
       )}
     </div>
@@ -157,14 +290,20 @@ export function NexusBuildPopover({
 }) {
   const query = useEnvironmentQuery(nexusBuildStatusAtom);
   const status = query.data;
-  const building = status?.updating === true;
+  const phase = status?.progress?.phase;
+  const ready = phase === "ready" || phase === "restarting";
+  const building = status?.updating === true && !ready;
   const stale =
-    !building && status?.behind !== null && status?.behind !== undefined && status.behind > 0;
+    !building &&
+    !ready &&
+    status?.behind !== null &&
+    status?.behind !== undefined &&
+    status.behind > 0;
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a timer re-reading the desktop process's build state while it builds, so a failed build clears the indicator.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a timer re-reading the desktop process's build state while it builds, so stages advance and a failed build clears the indicator.
   useEffect(() => {
     if (!building) return;
-    const timer = setInterval(refreshNexusBuildStatus, 5_000);
+    const timer = setInterval(refreshNexusBuildStatus, 2_000);
     return () => clearInterval(timer);
   }, [building]);
 
@@ -178,9 +317,11 @@ export function NexusBuildPopover({
         aria-label={
           building
             ? "Nexus build, updating"
-            : stale
-              ? "Nexus build, updates available"
-              : "Nexus build"
+            : ready
+              ? "Nexus build, ready to restart"
+              : stale
+                ? "Nexus build, updates available"
+                : "Nexus build"
         }
         render={
           <button
@@ -203,7 +344,9 @@ export function NexusBuildPopover({
             xClassName={building ? "fill-primary" : undefined}
           />
         </span>
-        {stale ? <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-primary" /> : null}
+        {stale || ready ? (
+          <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-primary" />
+        ) : null}
       </PopoverTrigger>
       <PopoverPopup side="bottom" align="start">
         {status ? (
