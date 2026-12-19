@@ -309,10 +309,14 @@ export function resolveBranchTriggerLabel(
     return resolve(msg("Select ref"));
   }
   if (effectiveEnvMode === "worktree" && !activeWorktreePath) {
+    // A commit base, as the Git graph's "New thread from here" sets it.
+    const branch = /^[0-9a-f]{40}$/.test(resolvedActiveBranch)
+      ? resolvedActiveBranch.slice(0, 7)
+      : resolvedActiveBranch;
     // Only the server can determine a local branch's configured remote.
     return startFromOrigin && resolvedActiveBranchIsRemote === false
-      ? resolve(msg`From ${{ branch: resolvedActiveBranch }} (remote)`)
-      : resolve(msg`From ${{ branch: resolvedActiveBranch }}`);
+      ? resolve(msg`From ${{ branch }} (remote)`)
+      : resolve(msg`From ${{ branch }}`);
   }
   return resolvedActiveBranch;
 }

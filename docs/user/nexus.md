@@ -16,12 +16,17 @@ The figure in the sidebar footer is how much memory Nexus and everything it star
 
 ## Git graph
 
-The **Git graph** tab shows the history of the thread's checkout. Open it from the right panel's new-tab menu (`G`) or the command palette.
+The **Git graph** tab shows the history of the thread's checkout. Open it from the right panel's new-tab menu (`G`) or the command palette. It keeps itself up to date: commits, checkouts, fetches and branch changes appear as they happen, wherever they were made, including by agents in other worktrees and in your terminal.
 
 - Click a commit to see its files as diffs. Cmd-click (Ctrl-click) a second commit to compare the two, and press `Enter` to open the comparison in the Diff panel.
 - Branches checked out in other worktrees are marked, with the threads using them.
 - The top row shows uncommitted changes. Right-click it to commit or stash them.
+- Stashes sit just above the commit they were made on: all of them under **All**, and only the current branch's under **Current**. Click one to see its staged, unstaged and untracked files. Double-click or press `Enter` to pop it, or right-click to apply it, apply it in a new worktree thread, or drop it (**Undo** brings it back). If your uncommitted changes touch the same files, nothing is applied and you can stash them first or use a new thread instead. The archive button hides stashes.
 - Right-click a branch to push it. The dialog shows how far ahead or behind the remote branch it is and offers a force push when they have diverged.
+- Right-click a branch to rename or delete it, or a tag to delete it. Deleting asks first only when the ref is the last thing keeping its commits; either way, **Undo** on the notice brings it back. Branches checked out in a worktree can't be deleted.
+- Right-click a commit to start a new thread in a worktree from it, create a branch or tag there, or copy its SHA, short SHA or message.
+- **Reset current branch to here…** moves the thread's checkout to a commit. Press `S`, `M` or `H` for a soft, mixed or hard reset; the dialog says what a hard reset discards and warns when the thread's agent is working or the commits are already pushed. **Undo** on the confirmation puts the branch back.
+- Pull request numbers (`#123`) and Linear keys of teams your connected Linear account reads (`ENG-123`) are links in commit messages; they open beside the thread.
 - Search commit messages with `Cmd+F` (`Ctrl+F`), then `Enter` and `Shift+Enter` to step through matches.
 - **Fetch all remotes** fetches and prunes every remote.
 

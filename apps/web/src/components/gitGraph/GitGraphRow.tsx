@@ -2,7 +2,7 @@ import type { EnvironmentId, GitGraphCommit } from "@t3tools/contracts";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
 import { useGT } from "gt-react";
 import { CheckIcon, CopyIcon } from "lucide-react";
-import { Fragment, memo, type ReactNode } from "react";
+import { Fragment, memo } from "react";
 
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { cn } from "~/lib/utils";
@@ -10,32 +10,13 @@ import { formatFullTimestamp } from "~/timestampFormat";
 
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { CommitMessageText, type OpenCommitReference } from "./CommitMessageText";
+import type { CommitReferenceContext } from "./commitReferences";
 import { commitDateLabel, type GraphRow } from "./gitGraph.logic";
-import { openGitGraphContextMenu } from "./gitGraphContextMenu";
+import { type GitGraphCommitMenu, openGitGraphContextMenu } from "./gitGraphContextMenu";
 import { ROW_HEIGHT } from "./gitGraphGeometry";
 import { GraphCell } from "./GraphCell";
 import { RefLabels } from "./RefLabels";
-
-/** The subject with each case-insensitive occurrence of `query` marked. */
-function HighlightedSubject(props: { readonly subject: string; readonly query: string | null }) {
-  const { subject, query } = props;
-  if (!query) return <span className="truncate">{subject}</span>;
-  const lower = subject.toLowerCase();
-  const needle = query.toLowerCase();
-  const parts: ReactNode[] = [];
-  let from = 0;
-  for (let at = lower.indexOf(needle); at >= 0; at = lower.indexOf(needle, from)) {
-    if (at > from) parts.push(subject.slice(from, at));
-    parts.push(
-      <mark key={at} className="rounded-xs bg-warning/40 text-foreground">
-        {subject.slice(at, at + needle.length)}
-      </mark>,
-    );
-    from = at + needle.length;
-  }
-  parts.push(subject.slice(from));
-  return <span className="truncate">{parts}</span>;
-}
 
 export const GitGraphRow = memo(function GitGraphRow(props: {
   readonly environmentId: EnvironmentId;
@@ -52,7 +33,9 @@ export const GitGraphRow = memo(function GitGraphRow(props: {
   readonly onSelect: (hash: string) => void;
   readonly onCompare: (hash: string) => void;
   readonly onOpen: (hash: string) => void;
-  readonly onPush: (branch: string) => void;
+  readonly menu: GitGraphCommitMenu;
+  readonly references: CommitReferenceContext;
+  readonly onOpenReference: OpenCommitReference;
 }) {
   const { commit, row, selected } = props;
   const gt = useGT();
@@ -75,7 +58,7 @@ export const GitGraphRow = memo(function GitGraphRow(props: {
       }
       onDoubleClick={() => props.onOpen(commit.hash)}
       onContextMenu={(event) =>
-        openGitGraphContextMenu(event, commit, null, props.onSelect, props.onPush)
+        openGitGraphContextMenu(event, commit, null, props.onSelect, props.menu)
       }
     >
       <GraphCell
@@ -111,9 +94,16 @@ export const GitGraphRow = memo(function GitGraphRow(props: {
           commit={commit}
           color={row.color}
           onSelect={props.onSelect}
-          onPush={props.onPush}
+          menu={props.menu}
         />
-        <HighlightedSubject subject={commit.subject} query={props.highlight} />
+        <span className="truncate">
+          <CommitMessageText
+            text={commit.subject}
+            references={props.references}
+            onOpenReference={props.onOpenReference}
+            highlight={props.highlight}
+          />
+        </span>
       </span>
       <SharedTooltipTrigger
         render={<span className="w-12 shrink-0 text-right text-muted-foreground tabular-nums" />}

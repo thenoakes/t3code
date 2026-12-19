@@ -1,4 +1,4 @@
-import type { GitGraphCommit } from "@t3tools/contracts";
+import type { GitGraphCommit, GitGraphStash } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -7,9 +7,11 @@ import {
   continuesFrom,
   joinPages,
   layoutGraph,
+  mergeFoldStates,
   refLabels,
   stepSelection,
 } from "./gitGraph.logic";
+import { layoutVisible } from "./gitGraphLayout";
 
 const commit = (hash: string, parents: string[] = []): GitGraphCommit => ({
   hash,
@@ -157,6 +159,45 @@ describe("collapseMerges", () => {
   });
 });
 
+describe("mergeFoldStates", () => {
+  const states = (loaded: GitGraphCommit[], collapsed: string[]) =>
+    Object.fromEntries(
+      mergeFoldStates(loaded, collapseMerges(loaded, new Set(collapsed)), new Set(collapsed)),
+    );
+
+  it("gives no fold to main merged into a feature branch, whose commits main still shows", () => {
+    const history = [
+      commit("main", ["b"]),
+      commit("feat", ["f", "b"]),
+      commit("f", ["a"]),
+      commit("b", ["a"]),
+      commit("a"),
+    ];
+    expect(states(history, [])).toEqual({});
+  });
+
+  it("folds a merge only once no other shown branch keeps what it merged in", () => {
+    // m2 and m1 both merged the feature line f2 -> f1 into main.
+    const history = [
+      commit("m2", ["m1", "f2"]),
+      commit("f2", ["f1"]),
+      commit("m1", ["a", "f1"]),
+      commit("f1", ["a"]),
+      commit("a"),
+    ];
+    expect(states(history, [])).toEqual({ m2: "expanded" });
+    expect(states(history, ["m2"])).toEqual({ m2: "collapsed", m1: "expanded" });
+    expect(states(history, ["m1"])).toEqual({ m2: "expanded" });
+    expect(states(history, ["m1", "m2"])).toEqual({ m2: "collapsed", m1: "collapsed" });
+  });
+
+  it("folds a merge whose merged-in history is not loaded yet", () => {
+    const history = [commit("m", ["b", "far"]), commit("b")];
+    expect(states(history, [])).toEqual({ m: "expanded" });
+    expect(states(history, ["m"])).toEqual({ m: "collapsed" });
+  });
+});
+
 describe("refLabels", () => {
   it("merges tracking branches into their local label, keeps worktrees and sorts by kind", () => {
     expect(
@@ -207,5 +248,50 @@ describe("commitDateLabel", () => {
     expect(commitDateLabel("2026-06-13T12:00:00Z", now, "en-GB")).toBe("2d");
     expect(commitDateLabel("2026-03-12T12:00:00Z", now, "en-GB")).toBe("12 Mar");
     expect(commitDateLabel("2024-03-12T12:00:00Z", now, "en-GB")).toBe("Mar 2024");
+  });
+});
+
+describe("layoutVisible with stashes", () => {
+  const stash = (hash: string, base: string): GitGraphStash => ({
+    hash,
+    base,
+    indexHash: `${hash}-index`,
+    untrackedHash: null,
+    branch: "main",
+    message: hash,
+    createdAt: "2026-01-01T00:00:00Z",
+  });
+  const chain = (...hashes: string[]) => ({
+    commits: hashes.map((hash, index) =>
+      commit(hash, hashes[index + 1] ? [hashes[index + 1]!] : ["z"]),
+    ),
+    hasMore: true,
+  });
+
+  it("hangs each stash just above its base, once, and pages on from the commits alone", () => {
+    // The second page starts with the first page's last commit.
+    const pages = [chain("d", "c", "b"), chain("b", "a")];
+    const graph = layoutVisible(pages, [], null, [stash("s1", "b"), stash("s2", "a")]);
+    expect(graph.commits.map((entry) => entry.hash)).toEqual(["d", "c", "s1", "b", "s2", "a"]);
+    expect(graph.loadedCount).toBe(4);
+    // A stash starts a short line of its own beside its base's.
+    const s1 = graph.rows[2]!;
+    expect(s1.column).not.toBe(graph.rows[3]!.column);
+    expect(graph.rows[3]!.incoming.map((line) => line.column)).toContain(s1.column);
+  });
+
+  it("hides a stash whose base a folded merge hides", () => {
+    const pages = [
+      {
+        commits: [commit("m", ["a", "side"]), commit("side", ["a"]), commit("a")],
+        hasMore: false,
+      },
+    ];
+    const stashes = [stash("s", "side")];
+    expect(layoutVisible(pages, [], null, stashes).mergeStates.get("m")).toBe("expanded");
+    expect(layoutVisible(pages, ["m"], null, stashes).commits.map((entry) => entry.hash)).toEqual([
+      "m",
+      "a",
+    ]);
   });
 });

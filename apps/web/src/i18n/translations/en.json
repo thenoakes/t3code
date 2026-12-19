@@ -12583,16 +12583,60 @@
   "889dc706634b035f": "Unable to load folder.",
   "fd0322cdd77dacec": "Preparing file download…",
   "5b1c5de444b1e917": "Could not download file",
+  "65484f4ca8af3727": "Create branch",
+  "de9e266519e3cb5a": "Create tag",
+  "a686bd199f42b6fa": ["Renames ", ["branch"], ", wherever it is checked out."],
+  "106c99db3f44ad5b": ["At commit ", ["hash"], ". Your checkout stays where it is."],
+  "ff1ec6fa41476c0b": ["A lightweight tag at commit ", ["hash"], "."],
+  "aa497b68f277f6fb": "Branch name",
+  "3a52af5873eb6be7": "Tag name",
+  "baaf07d893736ec8": "Create",
   "55918d02bf038b67": "Stashed changes",
   "1620ef339d918f5e": "Committed changes",
   "fe17409fce171ec1": "Could not stash",
   "97a708c0e505f3cb": "Could not commit",
   "145d14bcbe546b67": "Could not fetch",
   "8e21468fed903388": "That commit is too far back to show",
+  "6502ac7473ed9675": "Could not read the commit message",
+  "7c759e5c75f905da": ["Could not delete branch ", ["name"]],
+  "0eefee1789d5d1e6": ["Could not delete tag ", ["name"]],
+  "47e848bbdedf9397": ["Deleted branch ", ["name"]],
+  "ea81750502b8c330": ["Deleted tag ", ["name"]],
+  "a1e79be5c67ffd31": ["Could not restore ", ["name"]],
+  "fe695f35ed5fe386": ["Renamed ", ["from"], " to ", ["to"]],
+  "1dc576dc8d35fc04": ["Could not rename ", ["to"], " back"],
+  "b08ba9b852c565d1": ["Reset ", ["branch"], " to ", ["hash"]],
+  "6a09b03ab125884d": ["Reset HEAD to ", ["hash"]],
+  "29b12a3991994c6e": "Could not undo the reset",
   "93998970c2b1f5ae": "History scope",
+  "910d7c3e6471adcf": "Show stashes",
+  "22a914b5a05ba649": "Hide stashes",
+  "0ce83b363b114c7b": ["Show ", ["count"], " stashes"],
   "2ccf3184e783e0ed": "Fetch all remotes",
   "f8ff019a0861ae1c": "Refresh history",
   "a85b47a3f605095c": "Commits",
+  "a5f5b51e9b336467": ["Created branch ", ["name"]],
+  "bc5cc95faf23a223": ["Created tag ", ["name"]],
+  "ddf7586ad3663b2f": ["Delete branch ", ["name"], "?"],
+  "abb64f792525978d": ["Delete tag ", ["name"], "?"],
+  "9b4b1b43a4bd065b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "It is the only ref to ",
+          ["count"],
+          " commit; Undo on the notice that follows brings it back."
+        ],
+        "other": [
+          "It is the only ref to ",
+          ["count"],
+          " commits; Undo on the notice that follows brings them back."
+        ]
+      }
+    ]
+  ],
   "c62e377991249945": ["Pushed ", ["branch"], " to ", ["target"]],
   "56995bc71c0c05ef": "Stashing…",
   "9b22c82738e39ccf": "Committing…",
@@ -14193,6 +14237,8 @@
   "4d76c55c33a91e34": [["count"], " more"],
   "1304870e972affcb": "No threads use this worktree",
   "eaee5d42de86e404": "Resize commit details",
+  "9a7b6bdf5f89bb65": "Hide commit message",
+  "cc5144263ad232eb": "Show commit message",
   "04e2e1cd2f803c1a": "Close commit details",
   "a735317fe28122dd": ["Go to parent ", ["hash"]],
   "220a97b2c95f7247": "Open in Diff panel",
@@ -14200,6 +14246,14 @@
   "587322e60afacf85": "From",
   "f4709fba3648d706": "To",
   "fe7ff83c41ecfdcb": "Close comparison",
+  "0096ad82b84123a7": "Staged",
+  "3b945f0472f0f102": "Unstaged",
+  "bb3ddcea45c6b907": "Untracked",
+  "32a74bb5daa34726": "Stashed with HEAD detached",
+  "20ba8a11d7fb9116": ["Stashed on ", ["branch"]],
+  "193199b79a8aa1ac": "Stash part",
+  "3b27a6a490c52fa4": "Apply",
+  "9510ab65b53c902c": "Pop",
   "24d1d792809b5562": [
     "This repository is on the ",
     [
@@ -14559,13 +14613,63 @@
   "e5c20b377ba85d3b": "The remote has commits this branch does not. A plain push will be rejected; force with lease replaces them.",
   "b48cd0e3a8fd5349": "Force with lease",
   "cb192e0953cae222": "Overwrites the remote branch, but only if it still matches your last fetch.",
-  "9da7c09aa70f3d7a": "Copy tag name",
-  "037dbe4ba530c72f": "Copy branch or tag name",
+  "198de77a5f4e188a": "Rename branch",
+  "6d5ad8782dcddb28": "The reset failed.",
+  "8e41719c79981a5e": "Soft",
   "a812ef230c6c28ea": "Push…",
+  "f0df8a8d21b557bf": "Rename branch…",
+  "ed88bb62b921040d": "Delete tag",
+  "c022e6056a304051": "New thread from here",
+  "843918f60b9e1b32": "Create branch here…",
+  "6fcc8c5d9cff3f83": "Create tag here…",
+  "5f09f1a9897584d9": "Reset current branch to here…",
+  "f6948c84154cd3fb": "Commit SHA",
+  "866d8f8a62ace952": "Short SHA",
+  "ee97d9388a5da031": "Commit message",
   "72b46deae126dd47": "Could not copy to the clipboard",
   "3af25db67bd51b56": "Commit staged changes",
   "7161db09f13193d9": "Commit all changes",
   "09e333784dd1f981": "Stash changes",
+  "1b8622fab13ea161": "Copy stash SHA",
+  "22bd49fad45ccfbe": "Pop stash",
+  "ee314ea448cb74a1": "Apply stash",
+  "792e217e7cc939e1": "Apply in a new thread",
+  "9891f310b3767113": "Drop stash",
+  "607b7644655409b6": "Could not pop the stash",
+  "511b57d27e83dbcc": "Could not apply the stash",
+  "5c0ecfd8cb5a0cff": "Applied with conflicts",
+  "e2c39f2b49b00483": "Resolve the conflicts in the marked files; the stash is kept until you drop it.",
+  "9f0d00bd9af89494": "Popped stash",
+  "b7d8a2ad8e6641d1": "Applied stash",
+  "e50585a29446ce61": "Could not apply the stash in a new worktree",
+  "9809faf2fd6e54d5": "Could not drop the stash",
+  "03b00e5faa512410": "Dropped stash",
+  "1bfe12d4af61aee5": "Could not restore the stash",
+  "21d6a24730b3496c": "Could not stash the uncommitted changes",
+  "1938ccccfe898459": "Pop the stash over your changes?",
+  "c534b822923d6fbf": "Apply the stash over your changes?",
+  "2da363275ff74c6d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Uncommitted changes touch ",
+          ["count"],
+          " file the stash also changes. Nothing was applied."
+        ],
+        "other": [
+          "Uncommitted changes touch ",
+          ["count"],
+          " files the stash also changes. Nothing was applied."
+        ]
+      }
+    ]
+  ],
+  "9bfb06fb47f757bb": ["and ", ["count"], " more"],
+  "86816b729aaba778": "Apply in a new thread",
+  "401a7e9da7a71c35": "Stash mine, then pop",
+  "6779ded6c7693d1b": "Stash mine, then apply",
   "a11d1a8b55c4f3d4": "Pull request video",
   "308e55392bd026ba": [
     "Open attachment on",
@@ -16976,6 +17080,8 @@
   "4842a70a611cde2a": "Current",
   "a65ad03dda72be9a": "All",
   "2fb89775b6a1f467": "No commits yet",
+  "c5cd23d129eeebe6": "Delete branch",
+  "121b319795de84f8": "Delete tag",
   "7e09fc7d5ec8c2b1": "Average",
   "f43cf926f684788a": "Peak",
   "7a0e38a775cd4e6d": "Max Mem",
@@ -17661,6 +17767,66 @@
   "a8db80235fa5f820": "Reset skipped runs kept to default",
   "b02798098387a77e": "Skipped runs kept",
   "bb45f1f3e73b1a88": "Mixed",
+  "d64e5b49472ca8b1": "Hard",
+  "9f85decb5fcc1794": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Discards uncommitted changes to ", ["count"], " file."],
+        "other": ["Discards uncommitted changes to ", ["count"], " files."]
+      }
+    ]
+  ],
+  "ab03e27eaca442d5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " commit will be on no branch or tag; Undo or the reflog can still bring it back."
+        ],
+        "other": [
+          ["count"],
+          " commits will be on no branch or tag; Undo or the reflog can still bring them back."
+        ]
+      }
+    ]
+  ],
+  "61799d39ede19a34": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Moves it to ", ["hash"], ", undoing ", ["count"], " commit."],
+        "other": ["Moves it to ", ["hash"], ", undoing ", ["count"], " commits."]
+      }
+    ]
+  ],
+  "ce4ba4193ef44a6a": ["Moves it to ", ["hash"], "."],
+  "cb72b75333a97465": "Reset mode",
+  "931f16755d9b9523": "Hard reset",
+  "be25ec7ffb43bb78": "Soft reset",
+  "d7ca20c9589fcbae": "Mixed reset",
+  "9ea1eb9ab94f131e": "Keeps your files, with the undone commits' changes staged.",
+  "5a4024cecff32ddc": "Keeps your files, with the undone commits' changes unstaged.",
+  "49005e556db2d793": "Makes your files match the commit. You have no uncommitted changes to lose.",
+  "530b5aac9c65583e": "This thread's agent is working in this checkout right now.",
+  "bafecd3446946671": "The upstream already has commits this removes, so pushing will need force.",
+  "461d65dada466627": [
+    "Reset",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    }
+  ],
+  "3795eb0b312b280d": "Reset HEAD",
   "8c876bf61f962449": "Show a predicted next message in the empty composer after a turn, for providers that support it. Tab uses it on web and desktop, Space on mobile. Each is an extra cached request on your plan. Open threads may need a restart to pick up a change.",
   "ab8c13ed56c1c28b": "Suggest next prompt",
   "bfe8496c33b2169d": "Background compaction",
@@ -23734,6 +23900,9 @@
   "7fb7ec3e37bcad13": "Couldn't save. Try again.",
   "a1cf50ddc345b7f3": "Search archived threads",
   "7396d44bd1e6a2d7": "Clear search",
+  "f9c6a9d237c2ba6a": "Stash",
+  "42c175801f9c0f59": ["Stash on ", ["branch"]],
+  "b9159a5fc05319ce": ["Stashed ", ["at"]],
   "e1c471a787c97c85": "Copy commit hash",
   "17465962a6b31078": "No matching archived threads",
   "bf48d23c0e9359d6": "Try another title, project, or environment.",
@@ -23937,11 +24106,21 @@
     " owner in Source control settings."
   ],
   "a21254b9f28477f8": [["label"], " account for ", ["repository"]],
-  "ee6b90e6f14ca6b5": ["Default (", { "t": "RedactedLogin", "i": 1 }, ")"],
+  "ee6b90e6f14ca6b5": [
+    "Default (",
+    {
+      "t": "RedactedLogin",
+      "i": 1
+    },
+    ")"
+  ],
   "affaa9baf4210546": "Default",
   "9074ac3bf0bf490a": [
     "This login is no longer signed in, so ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " uses the default account."
   ],
   "4e1b110c75783939": "Clear override",

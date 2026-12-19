@@ -1,5 +1,10 @@
 // Fork: the Git graph panel's pure parts: lane layout, ref labels, paging and selection.
-import type { GitGraphCommit, GitGraphLogResult, GitGraphRef } from "@t3tools/contracts";
+import type {
+  GitGraphCommit,
+  GitGraphLogResult,
+  GitGraphRef,
+  GitGraphStash,
+} from "@t3tools/contracts";
 
 export const GIT_GRAPH_COLOR_COUNT = 8;
 const GIT_GRAPH_MAX_LANES = 10;
@@ -212,6 +217,45 @@ export function collapseMerges(
   });
 }
 
+export type MergeFoldState = "expanded" | "collapsed";
+
+/**
+ * The shown merges whose fold changes the graph, given the `shown` result of `collapseMerges`
+ * over `loaded`. A merge has no state when what it merged in stays shown anyway, as when main is
+ * merged into a feature branch, or when another branch still reaches it.
+ */
+export function mergeFoldStates(
+  loaded: ReadonlyArray<GitGraphCommit>,
+  shown: ReadonlyArray<GitGraphCommit>,
+  collapsed: ReadonlySet<string>,
+): Map<string, MergeFoldState> {
+  const visible = new Set(shown.map((commit) => commit.hash));
+  const shownMerges = loaded.filter(
+    (commit) => commit.parents.length > 1 && visible.has(commit.hash),
+  );
+  const states = new Map<string, MergeFoldState>();
+  if (shownMerges.length === 0) return states;
+  // How many shown commits keep each commit shown. Folding a merge cuts only its own edges, and
+  // in a DAG no other path to a parent runs through them, so a parent whose one keeper is the
+  // merge is hidden by folding it.
+  const keepers = new Map<string, number>();
+  for (const commit of loaded) {
+    if (!visible.has(commit.hash)) continue;
+    const followed = collapsed.has(commit.hash) ? commit.parents.slice(0, 1) : commit.parents;
+    for (const parent of followed) keepers.set(parent, (keepers.get(parent) ?? 0) + 1);
+  }
+  for (const merge of shownMerges) {
+    const side = merge.parents.slice(1);
+    // A merged-in parent that is not shown is either hidden or not loaded yet; folding drops its edge.
+    if (collapsed.has(merge.hash)) {
+      if (side.some((parent) => !visible.has(parent))) states.set(merge.hash, "collapsed");
+    } else if (side.some((parent) => !visible.has(parent) || keepers.get(parent) === 1)) {
+      states.set(merge.hash, "expanded");
+    }
+  }
+  return states;
+}
+
 export interface RefLabel {
   readonly kind: GitGraphRef["kind"];
   readonly name: string;
@@ -281,6 +325,49 @@ export function workingChangesCommit(headHash: string | null): GitGraphCommit {
   return lastWorkingChanges;
 }
 
+const stashCommits = new WeakMap<GitGraphStash, GitGraphCommit>();
+
+/** A stash as a row whose one parent is its base, the same object for the same stash. */
+export function stashCommit(stash: GitGraphStash): GitGraphCommit {
+  let commit = stashCommits.get(stash);
+  if (!commit) {
+    commit = {
+      hash: stash.hash,
+      parents: [stash.base],
+      refs: [],
+      author: "",
+      authorEmail: "",
+      authoredAt: stash.createdAt,
+      committer: "",
+      committerEmail: "",
+      committedAt: stash.createdAt,
+      subject: stash.message,
+    };
+    stashCommits.set(stash, commit);
+  }
+  return commit;
+}
+
+/**
+ * `commits` with each stash just above its base, so it hangs off it on a short line of its own.
+ * Commits before `from` are left alone. The same array when no stash's base is among them.
+ */
+export function insertStashes(
+  commits: ReadonlyArray<GitGraphCommit>,
+  byBase: ReadonlyMap<string, ReadonlyArray<GitGraphStash>>,
+  from = 0,
+): ReadonlyArray<GitGraphCommit> {
+  if (byBase.size === 0) return commits;
+  let result: GitGraphCommit[] | null = null;
+  for (let index = from; index < commits.length; index++) {
+    const commit = commits[index]!;
+    const stashes = byBase.get(commit.hash);
+    if (stashes) result ??= commits.slice(0, index);
+    if (result) result.push(...(stashes ?? []).map(stashCommit), commit);
+  }
+  return result ?? commits;
+}
+
 /** The checked-out commit among `commits`, which the current scope always lists first. */
 export function headCommitHash(commits: ReadonlyArray<GitGraphCommit>): string | null {
   return commits.find((commit) => commit.refs.some((ref) => ref.kind === "head"))?.hash ?? null;
@@ -303,6 +390,11 @@ export function joinPages(
     pages.push(page);
   }
   return pages;
+}
+
+/** Where the page after `pages` starts, overlapping their last commit. */
+export function nextPageSkip(pages: ReadonlyArray<GitGraphLogResult>): number {
+  return pages.reduce((sum, page, index) => sum + page.commits.length - (index > 0 ? 1 : 0), 0) - 1;
 }
 
 export function stepSelection(

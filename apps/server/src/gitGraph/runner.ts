@@ -103,7 +103,7 @@ export const makeRunner = Effect.gen(function* () {
       ),
     );
 
-  return { git, fail, assertKnownWorkspace, run, runRemote, hasHead };
+  return { git, fileSystem, path, fail, assertKnownWorkspace, run, runRemote, hasHead };
 });
 
 export type Runner = Effect.Success<typeof makeRunner>;

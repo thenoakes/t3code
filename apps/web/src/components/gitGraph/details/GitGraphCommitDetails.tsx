@@ -13,12 +13,16 @@ import { formatFullTimestamp } from "~/timestampFormat";
 import { Button } from "../../ui/button";
 import { SharedTooltipTrigger } from "../../ui/shared-tooltip";
 import { Spinner } from "../../ui/spinner";
+import { CommitMessageText, type OpenCommitReference } from "../CommitMessageText";
+import type { CommitReferenceContext } from "../commitReferences";
 import { GitGraphFiles } from "./GitGraphFiles";
 
 export function GitGraphCommitDetails(props: {
   readonly environmentId: EnvironmentId;
   readonly cwd: string;
   readonly hash: string;
+  readonly references: CommitReferenceContext;
+  readonly onOpenReference: OpenCommitReference;
   readonly onJump: (hash: string) => void;
   readonly onClose: () => void;
 }) {
@@ -42,23 +46,33 @@ export function GitGraphCommitDetails(props: {
             {details.error ?? <Spinner size="sm" tone="muted" />}
           </div>
         ) : (
-          <button
-            type="button"
-            aria-expanded={expanded}
-            className="flex min-w-0 flex-1 items-start gap-1 text-start"
+          // The subject toggles too, but sits outside the button so its links stay links.
+          <div
+            className="flex min-w-0 flex-1 cursor-default items-start gap-1"
             onClick={() => setExpanded((current) => !current)}
           >
-            {expanded ? (
-              <ChevronDownIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-            ) : (
-              <ChevronRightIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-            )}
+            <button
+              type="button"
+              aria-expanded={expanded}
+              aria-label={expanded ? gt`Hide commit message` : gt`Show commit message`}
+              className="shrink-0"
+            >
+              {expanded ? (
+                <ChevronDownIcon className="mt-0.5 size-4 text-muted-foreground" />
+              ) : (
+                <ChevronRightIcon className="mt-0.5 size-4 text-muted-foreground" />
+              )}
+            </button>
             <span
               className={cn("min-w-0 font-medium text-sm", expanded ? "break-words" : "truncate")}
             >
-              {commitSubject(commit.message)}
+              <CommitMessageText
+                text={commitSubject(commit.message)}
+                references={props.references}
+                onOpenReference={props.onOpenReference}
+              />
             </span>
-          </button>
+          </div>
         )}
         <SharedTooltipTrigger
           render={
@@ -114,7 +128,11 @@ export function GitGraphCommitDetails(props: {
             <div className="flex flex-col gap-2">
               {commitBody(commit.message) ? (
                 <p className="whitespace-pre-wrap break-words text-muted-foreground">
-                  {commitBody(commit.message)}
+                  <CommitMessageText
+                    text={commitBody(commit.message)}
+                    references={props.references}
+                    onOpenReference={props.onOpenReference}
+                  />
                 </p>
               ) : null}
               <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-muted-foreground">

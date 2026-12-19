@@ -1,9 +1,13 @@
-// Fork: the Git graph panel's history queries, fetch, push, and its uncommitted changes.
+// Fork: the Git graph panel's history queries, fetch, push, stashes and its uncommitted changes.
 import { WS_METHODS } from "@t3tools/contracts";
 import type { Atom } from "effect/reactivity";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
-import { createEnvironmentRpcCommand, createEnvironmentRpcQueryAtomFamily } from "./runtime.ts";
+import {
+  createEnvironmentRpcCommand,
+  createEnvironmentRpcQueryAtomFamily,
+  createEnvironmentRpcSubscriptionAtomFamily,
+} from "./runtime.ts";
 
 export function createGitGraphEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
@@ -24,6 +28,11 @@ export function createGitGraphEnvironmentAtoms<R, E>(
       tag: WS_METHODS.gitGraphCommitDetails,
       // A commit never changes.
       staleTimeMs: Number.POSITIVE_INFINITY,
+    }),
+    /** One commit's details, read once for a menu action. */
+    commitDetailsOnce: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:git-graph:commit-details",
+      tag: WS_METHODS.gitGraphCommitDetails,
     }),
     search: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:git-graph:search",
@@ -52,6 +61,52 @@ export function createGitGraphEnvironmentAtoms<R, E>(
     stashChanges: createEnvironmentRpcCommand(runtime, {
       label: "environment-command:git-graph:stash-changes",
       tag: WS_METHODS.gitGraphStashChanges,
+    }),
+    createRef: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:git-graph:create-ref",
+      tag: WS_METHODS.gitGraphCreateRef,
+    }),
+    renameBranch: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:git-graph:rename-branch",
+      tag: WS_METHODS.gitGraphRenameBranch,
+    }),
+    deleteRef: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:git-graph:delete-ref",
+      tag: WS_METHODS.gitGraphDeleteRef,
+    }),
+    resetPreview: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:git-graph:reset-preview",
+      tag: WS_METHODS.gitGraphResetPreview,
+    }),
+    reset: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:git-graph:reset",
+      tag: WS_METHODS.gitGraphReset,
+    }),
+    stashes: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:git-graph:stashes",
+      tag: WS_METHODS.gitGraphStashes,
+    }),
+    applyStash: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:git-graph:apply-stash",
+      tag: WS_METHODS.gitGraphApplyStash,
+    }),
+    stashToWorktree: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:git-graph:stash-to-worktree",
+      tag: WS_METHODS.gitGraphStashToWorktree,
+    }),
+    dropStash: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:git-graph:drop-stash",
+      tag: WS_METHODS.gitGraphDropStash,
+    }),
+    restoreStash: createEnvironmentRpcCommand(runtime, {
+      label: "environment-command:git-graph:restore-stash",
+      tag: WS_METHODS.gitGraphRestoreStash,
+    }),
+    /** A stamp of the repository's refs, new whenever they move; watched while the panel is open. */
+    refsStamp: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:git-graph:refs-stamp",
+      tag: WS_METHODS.gitGraphWatchRefs,
+      idleTtlMs: 0,
     }),
   };
 }

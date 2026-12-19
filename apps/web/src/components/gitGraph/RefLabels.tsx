@@ -13,7 +13,7 @@ import { formatWorktreePathForDisplay } from "~/worktreeCleanup";
 
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { refLabels, type RefLabel } from "./gitGraph.logic";
-import { openGitGraphContextMenu } from "./gitGraphContextMenu";
+import { type GitGraphCommitMenu, openGitGraphContextMenu } from "./gitGraphContextMenu";
 import { laneColor } from "./gitGraphGeometry";
 
 // Labels take their commit's lane colour; icons say what kind of ref each is.
@@ -22,7 +22,7 @@ export function RefLabels(props: {
   readonly commit: GitGraphCommit;
   readonly color: number;
   readonly onSelect: (hash: string) => void;
-  readonly onPush: (branch: string) => void;
+  readonly menu: GitGraphCommitMenu;
 }) {
   const gt = useGT();
   if (props.commit.refs.length === 0) return null;
@@ -46,7 +46,7 @@ export function RefLabels(props: {
                 props.commit,
                 detached ? null : label,
                 props.onSelect,
-                props.onPush,
+                props.menu,
               )
             }
           />
