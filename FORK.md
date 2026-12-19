@@ -69,7 +69,7 @@ fork/sync-upstream.sh
 ```
 
 The script merges `upstream/main`, deletes the removed paths again, regenerates the lockfile and
-lists any conflicts left. Resolve them, type-check, commit. Then merge `thin` into a temporary
+the desktop preview's annotation stylesheet, and lists any conflicts left. Resolve them, type-check, commit. Then merge `thin` into a temporary
 branch made from `nexus` in the same worktree, type-check it, and fast-forward `nexus` to it from
 wherever `nexus` is checked out (`git merge --ff-only <branch>`). Push both `thin` and `nexus`
 straight away: the script refuses to start while either local branch is missing commits from
