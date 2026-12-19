@@ -74,13 +74,20 @@ fi
 unmerged="$(git diff --name-only --diff-filter=U -- . ':!pnpm-lock.yaml')"
 if [ -n "$unmerged" ]; then
   echo
-  echo "Resolve these and git add them, then run: mise exec -- vp i && git add pnpm-lock.yaml"
+  echo "Resolve these and git add them, then run:"
+  echo "  mise exec -- vp i && git add pnpm-lock.yaml"
+  echo "  mise exec -- node apps/desktop/scripts/build-preview-annotation-css.mjs && git add apps/desktop/src/preview/AnnotationStyles.generated.ts"
   echo "$unmerged"
   exit 1
 fi
 
 run vp i
 git add pnpm-lock.yaml
+
+# Upstream commits this generated file without always regenerating it, so the first desktop build
+# after a sync would leave the tree dirty.
+run node apps/desktop/scripts/build-preview-annotation-css.mjs
+git add apps/desktop/src/preview/AnnotationStyles.generated.ts
 
 echo
 echo "Ready to commit. Before committing, check for new references to removed code:"
