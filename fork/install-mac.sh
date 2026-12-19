@@ -1,6 +1,7 @@
 #!/bin/sh
 # Builds Nexus from this checkout and installs it over the installed app. It signs with your
-# Developer ID when the keychain has one, and otherwise builds unsigned. Run it from the project's
+# Developer ID when the keychain has one, and otherwise builds unsigned and signs the result with
+# an Apple Development identity if there is one. Run it from the project's
 # scripts menu ("Install Nexus") or a terminal:
 #
 #   sh fork/install-mac.sh [--notarize | --unsigned] [--skip-build] [--no-swap]
@@ -140,6 +141,16 @@ else
   ditto "$app_dir/Nexus.app" "$stage/Nexus.app"
 fi
 new_app="$stage/Nexus.app"
+# An ad hoc signature changes with every build, so macOS asks for the login password before each
+# new build reads its Safe Storage keychain item. A team certificate keeps that trust across builds.
+if ! codesign -dv "$new_app" 2>&1 | grep -q '^TeamIdentifier=[A-Z0-9]'; then
+  dev_identity=$(security find-identity -v -p codesigning 2>/dev/null |
+    sed -n 's/.*"\(Apple Development: [^"]*\)".*/\1/p' | head -n 1)
+  if [ -n "$dev_identity" ]; then
+    echo "Signing with $dev_identity..."
+    codesign --force --deep --sign "$dev_identity" "$new_app"
+  fi
+fi
 codesign --verify --deep --strict "$new_app"
 version=$(defaults read "$new_app/Contents/Info" CFBundleShortVersionString)
 
