@@ -1,0 +1,241 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      :root {
+        --ok: var(--success);
+        --aware: var(--warning);
+        --broke: var(--destructive);
+        --skipped: var(--muted-foreground);
+      }
+      body {
+        margin: 0;
+        line-height: 1.45;
+        font-size: 14px;
+      }
+      .verdict {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        padding: 16px;
+        border-radius: var(--radius);
+        background: color-mix(in srgb, var(--tone) 14%, transparent);
+      }
+      .dot {
+        flex: none;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: var(--tone);
+        box-shadow: 0 0 0 4px color-mix(in srgb, var(--tone) 25%, transparent);
+      }
+      .headline {
+        font-size: 17px;
+        font-weight: 600;
+      }
+      .meta {
+        color: var(--muted-foreground);
+        font-size: 12px;
+        font-family: var(--font-mono);
+        overflow-wrap: anywhere;
+      }
+      h3 {
+        margin: 20px 0 8px;
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--muted-foreground);
+      }
+      ol.next {
+        margin: 0;
+        padding-left: 20px;
+      }
+      ol.next li {
+        margin: 4px 0;
+      }
+      code {
+        font-family: var(--font-mono);
+        font-size: 12.5px;
+        background: var(--code-background);
+        padding: 1px 5px;
+        border-radius: 4px;
+        overflow-wrap: anywhere;
+      }
+      .steps {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+        gap: 8px;
+      }
+      .step {
+        padding: 10px 12px;
+        border-radius: var(--radius);
+        border: 1px solid var(--border);
+        border-top: 3px solid var(--tone);
+      }
+      .step .label {
+        font-weight: 600;
+        font-size: 13px;
+      }
+      .step .detail {
+        color: var(--muted-foreground);
+        font-size: 12px;
+      }
+      .item {
+        display: flex;
+        gap: 10px;
+        padding: 8px 0;
+        border-top: 1px solid var(--border);
+      }
+      .item:first-child {
+        border-top: 0;
+      }
+      .item .dot {
+        width: 8px;
+        height: 8px;
+        margin-top: 7px;
+        box-shadow: none;
+      }
+      .item .title {
+        font-weight: 600;
+      }
+      .item .body {
+        color: var(--muted-foreground);
+      }
+      details {
+        margin-top: 12px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 8px 12px;
+      }
+      summary {
+        cursor: pointer;
+        font-weight: 600;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 8px;
+        font-size: 13px;
+      }
+      td {
+        padding: 6px 8px 6px 0;
+        border-top: 1px solid var(--border);
+        vertical-align: top;
+      }
+      td:first-child {
+        white-space: nowrap;
+      }
+      .scroll {
+        overflow-x: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="card"></div>
+    <script>
+      // REPORT: replace this whole object with the run's facts. Shape and rules: SKILL.md.
+      const report = {
+        status: "aware",
+        headline: "Synced, 3 things to be aware of",
+        date: "2026-12-18",
+        branches: [
+          { name: "thin", from: "42c9b0d65c", to: "576683d140" },
+          { name: "nexus", from: "3ba769b922", to: "7911807fe9" },
+        ],
+        next: [
+          "Update your checkout: <code>git pull</code> on <code>nexus</code>, then <code>mise exec -- vp i</code>",
+          "Confirm the <code>fork/removed-paths.txt</code> addition below, or say how to handle it instead",
+        ],
+        steps: [
+          { label: "Upstream → thin", state: "aware", detail: "410 commits, 2 conflicts" },
+          { label: "thin → nexus", state: "ok", detail: "2 conflicts" },
+          { label: "Type-check", state: "ok", detail: "passes on both" },
+          { label: "Tests", state: "ok", detail: "budget test passes" },
+          { label: "Push", state: "ok", detail: "both pushed" },
+        ],
+        aware: [
+          {
+            state: "aware",
+            title: "Edited fork/removed-paths.txt",
+            body: "Upstream added a test for the removed scripts/generate-release-notes.ts. Deleted the test and listed it under the script.",
+          },
+          {
+            state: "aware",
+            title: "New upstream package accepted: infra/state-key",
+            body: "Alchemy deploy package under the existing infra/* glob, beside relay and task-cache.",
+          },
+          {
+            state: "aware",
+            title: "sync-upstream.sh refused to start",
+            body: "Local nexus was behind origin, which the preflight allows. Ran the script's steps by hand.",
+          },
+        ],
+        conflicts: [
+          { file: "pnpm-lock.yaml", resolution: "Took upstream's, regenerated with vp i" },
+          { file: "scripts/generate-release-notes.test.ts", resolution: "Deleted (tests a removed script)" },
+          { file: "apps/desktop/src/main.ts", resolution: "Upstream's DesktopCliCommand pipe, NexusBuild.layer kept after it" },
+          { file: "agentContextBudget.json", resolution: "mcpToolListJsonBytes 65202 → 66396 (measured)" },
+        ],
+        rewritten: [],
+        tests: [],
+      };
+
+      const esc = (text) =>
+        String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+      const tone = (state) => `--tone: var(--${state})`;
+      const list = (items, row) => items.map(row).join("");
+      const branchMeta = report.branches
+        .map((b) => `${esc(b.name)} ${esc(b.from).slice(0, 9)} → ${b.to ? esc(b.to).slice(0, 9) : "not pushed"}`)
+        .join(" · ");
+      const detailRows = [
+        ...report.conflicts.map((c) => [c.file, c.resolution]),
+        ...report.rewritten.map((r) => [r.file, `Rewritten: ${r.change}`]),
+        ...report.tests.map((t) => [t.name, t.note]),
+      ];
+
+      document.getElementById("card").innerHTML = `
+        <div class="verdict" style="${tone(report.status)}">
+          <div class="dot"></div>
+          <div>
+            <div class="headline">${esc(report.headline)}</div>
+            <div class="meta">${branchMeta} · ${esc(report.date)}</div>
+          </div>
+        </div>
+        <h3>Do next</h3>
+        <ol class="next">${list(report.next, (n) => `<li>${n}</li>`)}</ol>
+        <h3>Steps</h3>
+        <div class="steps">${list(
+          report.steps,
+          (s) => `<div class="step" style="${tone(s.state)}">
+            <div class="label">${esc(s.label)}</div>
+            <div class="detail">${esc(s.detail)}</div>
+          </div>`,
+        )}</div>
+        ${
+          report.aware.length === 0
+            ? ""
+            : `<h3>${report.status === "broke" ? "What broke" : "Be aware"}</h3>
+              <div>${list(
+                report.aware,
+                (a) => `<div class="item" style="${tone(a.state)}">
+                  <div class="dot"></div>
+                  <div><div class="title">${esc(a.title)}</div><div class="body">${esc(a.body)}</div></div>
+                </div>`,
+              )}</div>`
+        }
+        ${
+          detailRows.length === 0
+            ? ""
+            : `<details>
+                <summary>Conflicts, rewrites and tests (${detailRows.length})</summary>
+                <div class="scroll"><table>${list(
+                  detailRows,
+                  ([what, how]) => `<tr><td><code>${esc(what)}</code></td><td>${esc(how)}</td></tr>`,
+                )}</table></div>
+              </details>`
+        }`;
+    </script>
+  </body>
+</html>
