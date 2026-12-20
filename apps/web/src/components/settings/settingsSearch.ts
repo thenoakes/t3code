@@ -684,6 +684,16 @@ const SETTINGS_SEARCH_ITEMS = [
     scope: "environment",
     searchTerms: [msg("optional feature go to definition find references lsp")],
   },
+  // Fork: Nexus folder environments.
+  {
+    id: "folder-environments",
+    title: msg("Folder environments"),
+    to: "/settings/features",
+    scope: "environment",
+    searchTerms: [
+      msg("optional feature version manager mise fnm nvm asdf node version path shell agents"),
+    ],
+  },
   {
     id: "server-hub",
     title: msg("Server hub"),

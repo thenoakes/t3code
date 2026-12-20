@@ -4,6 +4,7 @@ import { useGT } from "gt-react";
 
 import { BrowserBreakpointsListRow, BrowserBreakpointsSwitchRow } from "./BrowserCompareSettings";
 import { CodeNavigationSettingsRow, CodeNavigationSwitchRow } from "./CodeNavigationSettings";
+import { FolderEnvironmentSwitchRow } from "./FolderEnvironmentSettings";
 import {
   ServerHubCommandRow,
   ServerHubIdentityRow,
@@ -22,6 +23,9 @@ export function OptionalFeaturesSettingsPanel() {
       <SettingsSection id="code-navigation-section" title={gt`Code navigation`}>
         <CodeNavigationSwitchRow />
         <CodeNavigationSettingsRow />
+      </SettingsSection>
+      <SettingsSection id="folder-environments-section" title={gt`Folder environments`}>
+        <FolderEnvironmentSwitchRow />
       </SettingsSection>
       <SettingsSection id="server-hub-section" title={gt`Server hub`}>
         <ServerHubSwitchRow />

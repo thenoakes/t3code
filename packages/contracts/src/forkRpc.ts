@@ -1,6 +1,11 @@
 // Fork: every RPC Nexus adds. Each feature declares its methods, RPCs and policies in its own
 // contract file; upstream's method list, RPC group, permission and instrumentation tables each take
 // these in one line, so a new Nexus RPC touches no upstream file.
+import {
+  FOLDER_ENVIRONMENT_RPC_POLICIES,
+  FOLDER_ENVIRONMENT_RPCS,
+  FOLDER_ENVIRONMENT_WS_METHODS,
+} from "./folderEnvironment.ts";
 import { GIT_GRAPH_RPC_POLICIES, GIT_GRAPH_RPCS, GIT_GRAPH_WS_METHODS } from "./gitGraph.ts";
 import {
   LANGUAGE_SERVER_RPC_POLICIES,
@@ -31,6 +36,7 @@ export const NEXUS_WS_METHODS = {
   ...SIGN_IN_CHECKS_WS_METHODS,
   ...LANGUAGE_SERVER_WS_METHODS,
   ...MEMORY_REPORT_WS_METHODS,
+  ...FOLDER_ENVIRONMENT_WS_METHODS,
 } as const;
 export type NexusWsMethod = (typeof NEXUS_WS_METHODS)[keyof typeof NEXUS_WS_METHODS];
 
@@ -41,6 +47,7 @@ export const NEXUS_RPCS = [
   ...SIGN_IN_CHECKS_RPCS,
   ...LANGUAGE_SERVER_RPCS,
   ...MEMORY_REPORT_RPCS,
+  ...FOLDER_ENVIRONMENT_RPCS,
 ] as const;
 
 const NEXUS_RPC_POLICIES = {
@@ -50,6 +57,7 @@ const NEXUS_RPC_POLICIES = {
   ...SIGN_IN_CHECKS_RPC_POLICIES,
   ...LANGUAGE_SERVER_RPC_POLICIES,
   ...MEMORY_REPORT_RPC_POLICIES,
+  ...FOLDER_ENVIRONMENT_RPC_POLICIES,
 } as const;
 type Policies = typeof NEXUS_RPC_POLICIES;
 

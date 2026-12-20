@@ -4,6 +4,7 @@ import { NEXUS_RPCS, NEXUS_WS_METHODS } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 
+import * as FolderEnvironment from "../folderEnvironment/FolderEnvironment.ts";
 import * as GitGraph from "../gitGraph/GitGraph.ts";
 import * as LanguageServerManager from "../languageServer/LanguageServerManager.ts";
 import * as RepoCleanup from "../repoCleanup/RepoCleanup.ts";
@@ -23,6 +24,7 @@ export const layer = NexusWsRpcGroup.toLayer(
     const signInChecks = yield* SignInChecks.SignInChecks;
     const languageServers = yield* LanguageServerManager.LanguageServerManager;
     const memoryReports = yield* MemoryReports.MemoryReports;
+    const folderEnvironment = yield* FolderEnvironment.FolderEnvironment;
     return NexusWsRpcGroup.of({
       [NEXUS_WS_METHODS.gitGraphLog]: (input) => gitGraph.log(input),
       [NEXUS_WS_METHODS.gitGraphCommitDetails]: (input) => gitGraph.commitDetails(input),
@@ -57,6 +59,8 @@ export const layer = NexusWsRpcGroup.toLayer(
       [NEXUS_WS_METHODS.languageServerDefinition]: (input) => languageServers.definition(input),
       [NEXUS_WS_METHODS.languageServerReferences]: (input) => languageServers.references(input),
       [NEXUS_WS_METHODS.subscribeMemoryReport]: (_input) => memoryReports.reports,
+      [NEXUS_WS_METHODS.folderEnvironmentState]: (input) => folderEnvironment.state(input),
+      [NEXUS_WS_METHODS.folderEnvironmentRefresh]: (input) => folderEnvironment.refresh(input),
     });
   }),
 );

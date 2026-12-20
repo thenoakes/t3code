@@ -17,6 +17,8 @@ export * from "./ipc.ts";
 export * from "./terminal.ts";
 // Fork: Nexus code navigation.
 export * from "./languageServer.ts";
+// Fork: Nexus folder environments.
+export * from "./folderEnvironment.ts";
 export * from "./provider.ts";
 export * from "./providerInstance.ts";
 export * from "./providerSetup.ts";

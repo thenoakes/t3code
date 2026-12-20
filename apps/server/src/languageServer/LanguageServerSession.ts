@@ -83,6 +83,8 @@ export const startLanguageServerSession = Effect.fn("LanguageServerSession.start
     readonly config: LanguageServerConfig;
     readonly command: string;
     readonly cwd: string;
+    /** Added to the server's own environment. */
+    readonly env?: Readonly<Record<string, string>>;
     readonly rootUri: string;
     readonly initializationOptions: Record<string, unknown> | undefined;
   }) {
@@ -92,6 +94,7 @@ export const startLanguageServerSession = Effect.fn("LanguageServerSession.start
       .spawn(
         ChildProcess.make(input.command, [...input.config.args], {
           cwd: input.cwd,
+          ...(input.env === undefined ? {} : { env: input.env, extendEnv: true }),
           detached: false,
           shell: false,
           stdin: "pipe",

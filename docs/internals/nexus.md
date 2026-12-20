@@ -94,6 +94,32 @@ What the code alone does not explain:
 Not built yet: per-project server settings, and showing a server's status (starting, loading,
 failed) in the panes that use it.
 
+## Folder environments
+
+A Nexus tool, on unless turned off. The desktop app captures the user's login shell environment
+once at startup, outside any project, and every process the server starts inherits it, so a
+version manager that switches tools by folder (mise, fnm, nvm auto-use) gives
+every agent the home folder's versions. `apps/server/src/folderEnvironment/` runs the login shell
+in the thread's folder and at home, and agents (through the runtime policy's `environment`, the
+same path as the forge's `GH_TOKEN`) and language servers get what differs. The contract is
+`packages/contracts/src/folderEnvironment.ts`; the thread header chip is
+`apps/web/src/components/chat/FolderEnvironmentChip.tsx`.
+
+What the code alone does not explain:
+
+- Comparing against a home capture, rather than taking the folder's whole environment, keeps the
+  profile's own setup and the server's variables out. PATH is applied as a change to the PATH the
+  process would get: added folders first, removed ones dropped.
+- The output must be the same capture after capture: Claude starts a new process whenever its
+  runtime policy's variables change. Variables that differ between two home captures, such as
+  mise's `__MISE_SESSION` and prompt session ids, are dropped. The two run a second apart, as
+  time-stamped values match when run together.
+- A thread's start waits at most 3 seconds for a folder's first capture, then starts without it.
+  Captures are kept per folder and refreshed in the background after 5 minutes; a failed refresh
+  keeps the last good changes in use.
+- Shims-based managers (asdf, pyenv, Volta) need none of this but are unaffected by it. Not built
+  yet: direnv, which acts only at the prompt and so needs `direnv export json`.
+
 ## Tab headers
 
 A Nexus tool, off by default: Settings → Nexus tools → Tab headers. The user defines

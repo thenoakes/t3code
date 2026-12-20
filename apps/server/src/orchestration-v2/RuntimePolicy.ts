@@ -18,6 +18,8 @@ import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as ServerSettings from "../serverSettings.ts";
 import * as AgentSourceControlEnvironment from "../sourceControl/AgentSourceControlEnvironment.ts";
+// Fork: Nexus folder environments.
+import * as FolderEnvironment from "../folderEnvironment/FolderEnvironment.ts";
 import * as WorkspaceFolders from "../workspace/WorkspaceFolders.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 
@@ -143,6 +145,8 @@ export const layerFromProjectStore: Layer.Layer<
   Effect.gen(function* () {
     const projects = yield* ProjectStore.ProjectStoreV2;
     const agentEnvironment = yield* AgentSourceControlEnvironment.AgentSourceControlEnvironment;
+    // Fork: Nexus folder environments; optional, as runtimes such as the CLI's have none.
+    const folderEnvironment = yield* Effect.serviceOption(FolderEnvironment.FolderEnvironment);
     const workspaceFolders = yield* WorkspaceFolders.WorkspaceFolders;
     const providerInstances = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
     // The same ceiling the orchestrator enforces, fixed for the server's life.
@@ -212,7 +216,14 @@ export const layerFromProjectStore: Layer.Layer<
           ),
           Effect.orElseSucceed(() => false),
         );
-        const environment = instanceSetsToken ? {} : yield* agentEnvironment.forCheckout(cwd);
+        // Fork: what the folder's shell setup changes, under the forge's own variables.
+        const folderVariables = Option.isSome(folderEnvironment)
+          ? yield* folderEnvironment.value.forAgent(cwd)
+          : {};
+        const environment = {
+          ...folderVariables,
+          ...(instanceSetsToken ? {} : yield* agentEnvironment.forCheckout(cwd)),
+        };
         return ProviderAdapter.ProviderAdapterRuntimePolicy.make({
           ...policy,
           ...(workspace === undefined || workspace.folders.length === 0 ? {} : { workspace }),

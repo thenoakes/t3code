@@ -116,6 +116,8 @@ import * as TerminalManager from "./terminal/Manager.ts";
 // Fork: Nexus code navigation.
 import * as MemoryReports from "./resourceTelemetry/MemoryReports.ts";
 import * as LanguageServerManager from "./languageServer/LanguageServerManager.ts";
+// Fork: Nexus folder environments.
+import * as FolderEnvironment from "./folderEnvironment/FolderEnvironment.ts";
 import * as McpHttpServer from "./mcp/McpHttpServer.ts";
 import * as PeerForwarding from "./peer/PeerForwarding.ts";
 import * as RemoteDelegation from "./peer/RemoteDelegation.ts";
@@ -920,9 +922,12 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   Layer.provideMerge(SecretCheck.layer),
   Layer.provideMerge(SecretResolver.layer),
   // Above the settings it writes when a theme is applied. Fork: Nexus code navigation reads the
-  // language servers listed in settings, so it sits here too.
+  // language servers listed in settings, so it sits here too, as do folder environments, which
+  // language servers and agents' runtime policy read.
   Layer.provideMerge(
-    Layer.mergeAll(EnvironmentTheme.layer, HomeWidgets.layer, LanguageServerManager.layer),
+    Layer.mergeAll(EnvironmentTheme.layer, HomeWidgets.layer, LanguageServerManager.layer).pipe(
+      Layer.provideMerge(FolderEnvironment.layer.pipe(Layer.provide(ProcessRunner.layer))),
+    ),
   ),
   Layer.provideMerge(layerServerSettings),
   Layer.provideMerge(layerSourceControlProviderRegistry),

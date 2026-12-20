@@ -28,7 +28,10 @@ import * as Schedule from "effect/Schedule";
 import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as Option from "effect/Option";
 
+import * as FolderEnvironment from "../folderEnvironment/FolderEnvironment.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { type LanguageServerSession, startLanguageServerSession } from "./LanguageServerSession.ts";
 
@@ -100,12 +103,15 @@ const make = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
+  const hostEnvironment = yield* HostProcess.Environment;
+  // Optional, so runtimes and tests without it run servers with the server's own environment.
+  const folderEnvironment = yield* Effect.serviceOption(FolderEnvironment.FolderEnvironment);
   const layerScope = yield* Effect.scope;
   const pool = new Map<string, PoolEntry>();
 
   const exists = (file: string) => fileSystem.exists(file).pipe(Effect.orElseSucceed(() => false));
-  const findOnPath = (command: string) =>
-    resolveCommandPath(command).pipe(
+  const findOnPath = (command: string, env: NodeJS.ProcessEnv) =>
+    resolveCommandPath(command, { env }).pipe(
       Effect.provideService(FileSystem.FileSystem, fileSystem),
       Effect.provideService(Path.Path, path),
     );
@@ -132,11 +138,12 @@ const make = Effect.gen(function* () {
   const resolveCommand = Effect.fn("LanguageServerManager.resolveCommand")(function* (
     config: LanguageServerConfig,
     cwd: string,
+    env: NodeJS.ProcessEnv,
   ) {
     if (/[\\/]/.test(config.command)) return path.resolve(cwd, config.command);
     const local = yield* findUp(cwd, path.join(".bin", config.command));
     if (local) return local;
-    const onPath = yield* findOnPath(config.command);
+    const onPath = yield* findOnPath(config.command, env);
     if (onPath) return onPath;
     return yield* new LanguageServerNotFoundError({
       serverId: config.id,
@@ -149,6 +156,7 @@ const make = Effect.gen(function* () {
   const typescriptFallback = Effect.fn("LanguageServerManager.typescriptFallback")(function* (
     command: string,
     cwd: string,
+    env: NodeJS.ProcessEnv,
   ) {
     if (path.basename(command) !== "typescript-language-server") return undefined;
     const installed = yield* findUp(cwd, path.join("typescript", "lib", "tsserver.js"));
@@ -159,7 +167,7 @@ const make = Effect.gen(function* () {
         : { tsserver: { path: installed } };
     }
     // Version manager shims, such as mise's, come first on PATH but are not the install itself.
-    const candidates = yield* resolveCommandPaths("tsserver", { until: () => false }).pipe(
+    const candidates = yield* resolveCommandPaths("tsserver", { env, until: () => false }).pipe(
       Effect.provideService(FileSystem.FileSystem, fileSystem),
       Effect.provideService(Path.Path, path),
     );
@@ -192,8 +200,13 @@ const make = Effect.gen(function* () {
     };
     pool.set(key, entry);
     yield* Effect.gen(function* () {
-      const command = yield* resolveCommand(config, cwd);
-      const fallback = yield* typescriptFallback(command, cwd);
+      // Fork: Nexus folder environments. The folder's own tool versions, such as its Node.
+      const folderVariables = Option.isSome(folderEnvironment)
+        ? yield* folderEnvironment.value.forProcess(cwd)
+        : {};
+      const env = { ...hostEnvironment, ...folderVariables };
+      const command = yield* resolveCommand(config, cwd, env);
+      const fallback = yield* typescriptFallback(command, cwd, env);
       const initializationOptions =
         fallback || config.initializationOptions
           ? { ...fallback, ...config.initializationOptions }
@@ -202,6 +215,7 @@ const make = Effect.gen(function* () {
         config,
         command,
         cwd,
+        env: folderVariables,
         rootUri: NodeURL.pathToFileURL(cwd).href,
         initializationOptions,
       }).pipe(Scope.provide(entry.scope));

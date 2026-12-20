@@ -31,6 +31,8 @@ export const NexusServerSettingsFields = {
   codeNavigationEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   /** Language servers for go-to-definition and find-references in code views. */
   languageServers: LanguageServerConfigs.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+  /** Nexus tools → Folder environments. Off captures nothing and hides the thread chip. */
+  folderEnvironmentsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   /** Nexus tools → Tab headers. Off sends none of them and hides their chips. */
   tabHeadersEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   tabHeaders: TabHeaderDefinitions.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
@@ -53,6 +55,7 @@ export const NexusServerSettingsPatchFields = {
   serverHubCommand: Schema.optionalKey(Schema.String),
   serverHubMarks: Schema.optionalKey(ServerHubMarks),
   languageServers: Schema.optionalKey(LanguageServerConfigs),
+  folderEnvironmentsEnabled: Schema.optionalKey(Schema.Boolean),
   tabHeadersEnabled: Schema.optionalKey(Schema.Boolean),
   tabHeaders: Schema.optionalKey(TabHeaderDefinitions),
   signInChecksEnabled: Schema.optionalKey(Schema.Boolean),

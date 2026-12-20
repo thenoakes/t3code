@@ -440,6 +440,10 @@
       "types": "./src/state/gitGraph.ts",
       "default": "./src/state/gitGraph.ts"
     },
+    "./state/folderEnvironment": {
+      "types": "./src/state/folderEnvironment.ts",
+      "default": "./src/state/folderEnvironment.ts"
+    },
     "./state/repoCleanup": {
       "types": "./src/state/repoCleanup.ts",
       "default": "./src/state/repoCleanup.ts"
