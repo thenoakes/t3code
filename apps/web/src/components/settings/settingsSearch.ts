@@ -781,7 +781,7 @@ const SETTINGS_SEARCH_ITEMS = [
     scope: "environment",
     searchTerms: [
       msg(
-        "code navigation lsp go to definition find references symbol typescript gopls rust python",
+        "code navigation lsp go to definition find references symbol typescript gopls rust python swift sourcekit",
       ),
     ],
   },

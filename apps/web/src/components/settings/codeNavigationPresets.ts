@@ -47,4 +47,12 @@ export const LANGUAGE_SERVER_PRESETS: ReadonlyArray<LanguageServerConfig> = [
     fileExtensions: [".py", ".pyi"],
     languageIds: { ".py": "python", ".pyi": "python" },
   },
+  {
+    id: "swift",
+    name: "Swift",
+    enabled: true,
+    command: "sourcekit-lsp",
+    args: [],
+    fileExtensions: [".swift"],
+  },
 ];
