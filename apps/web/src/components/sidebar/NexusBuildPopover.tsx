@@ -5,6 +5,7 @@
 import type { NexusBuildPhase, NexusBuildStatus } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { CheckIcon } from "lucide-react";
+import { mSource } from "gt-react";
 import { useEffect, useState } from "react";
 
 import { cn } from "~/lib/utils";
@@ -15,7 +16,7 @@ import {
   refreshNexusBuildStatus,
 } from "~/state/nexusBuild";
 import { useEnvironmentQuery } from "~/state/query";
-import { formatRelativeTimeLabel } from "~/timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { NexusWordmark } from "../NexusWordmark";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
@@ -82,7 +83,7 @@ function PendingCommit({ commit }: { commit: NexusBuildStatus["pending"][number]
           <div className="text-muted-foreground">
             <code className="font-mono">{commit.hash}</code>
             {commit.author ? ` · ${commit.author}` : ""}
-            {commit.date ? ` · ${formatRelativeTimeLabel(commit.date)}` : ""}
+            {commit.date ? ` · ${formatRelativeTimeLabel(commit.date, mSource)}` : ""}
           </div>
         </div>
       </PreviewCardPopup>
@@ -196,7 +197,7 @@ function BuildDetails({ status }: { status: NexusBuildStatus }) {
     status.updateUnavailable === "development"
       ? "Running from source"
       : status.builtAt
-        ? `Built ${formatRelativeTimeLabel(status.builtAt)}`
+        ? `Built ${formatRelativeTimeLabel(status.builtAt, mSource)}`
         : "Built at an unknown time";
 
   const update = () => {

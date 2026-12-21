@@ -14,7 +14,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import type { PullRequestListEntry } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
-import { T, useGT } from "gt-react";
+import { mSource, T, useGT } from "gt-react";
 import {
   CloudDownloadIcon,
   EllipsisIcon,
@@ -38,7 +38,7 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { vcsEnvironment } from "~/state/vcs";
 import { useNowMinute } from "~/hooks/useNowMinute";
 import { buildThreadRouteParams } from "~/threadRoutes";
-import { formatRelativeTimeLabel } from "~/timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { formatWorktreePathForDisplay } from "~/worktreeCleanup";
 
 import { Badge } from "../ui/badge";
@@ -513,7 +513,7 @@ function LastCommit(props: { readonly lastCommit: RepoCleanupWorktree["lastCommi
       hint={props.lastCommit.subject}
       render={<span className="text-xs text-muted-foreground" />}
     >
-      {gt`Last commit ${{ age: formatRelativeTimeLabel(props.lastCommit.committedAt) }}`}
+      {gt`Last commit ${{ age: formatRelativeTimeLabel(props.lastCommit.committedAt, mSource) }}`}
     </Hint>
   );
 }
@@ -542,8 +542,8 @@ function ThreadList(props: {
           </Link>
           <span className="shrink-0 text-muted-foreground">
             {thread.archivedAt === null
-              ? gt`active ${{ age: formatRelativeTimeLabel(thread.updatedAt) }}`
-              : gt`archived ${{ age: formatRelativeTimeLabel(thread.archivedAt) }}`}
+              ? gt`active ${{ age: formatRelativeTimeLabel(thread.updatedAt, mSource) }}`
+              : gt`archived ${{ age: formatRelativeTimeLabel(thread.archivedAt, mSource) }}`}
           </span>
         </li>
       ))}
@@ -739,7 +739,7 @@ function PullRequestRow(props: {
         ) : null}
         {idleDays < STALE_PULL_REQUEST_DAYS ? (
           <span className="text-xs text-muted-foreground">
-            {gt`Updated ${{ age: formatRelativeTimeLabel(entry.updatedAt) }}`}
+            {gt`Updated ${{ age: formatRelativeTimeLabel(entry.updatedAt, mSource) }}`}
           </span>
         ) : null}
       </div>

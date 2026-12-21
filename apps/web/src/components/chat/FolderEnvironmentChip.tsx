@@ -14,7 +14,7 @@ import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
 import { useEnvironmentScope } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { formatRelativeTimeLabel } from "~/timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popover";
@@ -91,7 +91,7 @@ function FolderEnvironmentDetails({
   const capturedAt =
     state.capturedAt === undefined
       ? null
-      : formatRelativeTimeLabel(new Date(state.capturedAt).toISOString(), nowMs, messages);
+      : formatRelativeTimeLabel(new Date(state.capturedAt).toISOString(), messages, nowMs);
   const statusLabel =
     state.status === "failed"
       ? gt`Failed`
