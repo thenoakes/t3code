@@ -55,6 +55,10 @@
       "types": "./src/server/SourceControlProvider.ts",
       "import": "./src/server/SourceControlProvider.ts"
     },
+    "./server/WorkflowRuns": {
+      "types": "./src/server/WorkflowRuns.ts",
+      "import": "./src/server/WorkflowRuns.ts"
+    },
     "./server/SourceControlRateLimit": {
       "types": "./src/server/SourceControlRateLimit.ts",
       "import": "./src/server/SourceControlRateLimit.ts"

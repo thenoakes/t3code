@@ -6,6 +6,7 @@ import * as RpcGroup from "effect/rpc/RpcGroup";
 
 import * as FolderEnvironment from "../folderEnvironment/FolderEnvironment.ts";
 import * as GitGraph from "../gitGraph/GitGraph.ts";
+import * as GithubRuns from "../githubRuns/GithubRuns.ts";
 import * as LanguageServerManager from "../languageServer/LanguageServerManager.ts";
 import * as RepoCleanup from "../repoCleanup/RepoCleanup.ts";
 import * as MemoryReports from "../resourceTelemetry/MemoryReports.ts";
@@ -19,6 +20,7 @@ const NexusWsRpcGroup = RpcGroup.make(...NEXUS_RPCS);
 export const layer = NexusWsRpcGroup.toLayer(
   Effect.gen(function* () {
     const gitGraph = yield* GitGraph.GitGraph;
+    const githubRuns = yield* GithubRuns.GithubRuns;
     const repoCleanup = yield* RepoCleanup.RepoCleanup;
     const serverHub = yield* ServerHub.ServerHub;
     const signInChecks = yield* SignInChecks.SignInChecks;
@@ -46,6 +48,11 @@ export const layer = NexusWsRpcGroup.toLayer(
       [NEXUS_WS_METHODS.gitGraphStashToWorktree]: (input) => gitGraph.stashToWorktree(input),
       [NEXUS_WS_METHODS.gitGraphDropStash]: (input) => gitGraph.dropStash(input),
       [NEXUS_WS_METHODS.gitGraphRestoreStash]: (input) => gitGraph.restoreStash(input),
+      [NEXUS_WS_METHODS.githubRunsSubscribe]: (input) => githubRuns.watch(input),
+      [NEXUS_WS_METHODS.githubRunsRefresh]: (_input) => githubRuns.refresh,
+      [NEXUS_WS_METHODS.githubRunsJobs]: (input) => githubRuns.jobs(input),
+      [NEXUS_WS_METHODS.githubRunsJobLog]: (input) => githubRuns.jobLog(input),
+      [NEXUS_WS_METHODS.githubRunsRerun]: (input) => githubRuns.rerun(input),
       [NEXUS_WS_METHODS.repoCleanupScan]: (input) => repoCleanup.scan(input),
       [NEXUS_WS_METHODS.repoCleanupMeasure]: (input) => repoCleanup.measure(input),
       [NEXUS_WS_METHODS.repoCleanupDeleteBranch]: (input) => repoCleanup.deleteBranch(input),

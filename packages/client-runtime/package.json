@@ -496,6 +496,10 @@
       "types": "./src/state/folderEnvironment.ts",
       "default": "./src/state/folderEnvironment.ts"
     },
+    "./state/githubRuns": {
+      "types": "./src/state/githubRuns.ts",
+      "default": "./src/state/githubRuns.ts"
+    },
     "./state/repoCleanup": {
       "types": "./src/state/repoCleanup.ts",
       "default": "./src/state/repoCleanup.ts"

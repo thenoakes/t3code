@@ -21,6 +21,8 @@ export const THREAD_DETAILS_ITEMS = [
     label: msg({ context: "thread details item: running dev servers" })`Servers`,
     defaultVisible: true,
   },
+  // Fork: the GitHub tab's failed and running workflows.
+  { id: "githubRuns", label: msg("GitHub Actions"), defaultVisible: true },
   { id: "automations", label: msg("Automations"), defaultVisible: true },
   {
     id: "lineage",
@@ -103,6 +105,7 @@ export const THREAD_DETAILS_BLOCKS = [
     group: null,
     label: msg({ context: "thread details item: running dev servers" })`Servers`,
   },
+  { id: "githubRuns", group: null, label: msg("GitHub Actions") },
   { id: "automations", group: null, label: msg("Automations") },
   { id: "relationships", group: null, label: msg("Lineage and side chats") },
   { id: "tasks", group: null, label: msg("Agent tasks") },

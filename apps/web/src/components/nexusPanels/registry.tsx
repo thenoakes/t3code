@@ -3,7 +3,13 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId, ScopedThreadRef, ServerSettings } from "@t3tools/contracts";
 import { msg, T } from "gt-react";
-import { BrushCleaningIcon, GitGraphIcon, MonitorPlayIcon, type LucideIcon } from "lucide-react";
+import {
+  BrushCleaningIcon,
+  CirclePlayIcon,
+  GitGraphIcon,
+  MonitorPlayIcon,
+  type LucideIcon,
+} from "lucide-react";
 import { lazy, Suspense, type ComponentType } from "react";
 
 import type { NexusPanelKind } from "../../nexusPanelKinds";
@@ -39,6 +45,10 @@ const GitGraphPanel = lazy(() =>
   import("../gitGraph/GitGraphPanel").then((module) => ({ default: module.GitGraphPanel })),
 );
 
+const GithubPanel = lazy(() =>
+  import("../githubRuns/GithubPanel").then((module) => ({ default: module.GithubPanel })),
+);
+
 const RepoCleanupPanel = lazy(() =>
   import("../repoCleanup/RepoCleanupPanel").then((module) => ({
     default: module.RepoCleanupPanel,
@@ -57,6 +67,14 @@ export const NEXUS_PANELS: Readonly<Record<NexusPanelKind, NexusPanelDefinition>
     shortcut: "G",
     paletteSearchTerms: ["git", "graph", "history", "log", "commits", "branches"],
     Content: GitGraphPanel,
+  },
+  github: {
+    kind: "github",
+    label: msg("GitHub"),
+    icon: CirclePlayIcon,
+    shortcut: "I",
+    paletteSearchTerms: ["github", "actions", "workflows", "runs", "ci", "deploy", "release"],
+    Content: GithubPanel,
   },
   "dev-clients": {
     kind: "dev-clients",

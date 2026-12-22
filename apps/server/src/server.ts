@@ -199,6 +199,7 @@ import * as GitGraph from "./gitGraph/GitGraph.ts";
 // Fork: the Server hub tab.
 import * as ServerHub from "./serverHub/ServerHub.ts";
 // Fork: the Cleanup panel.
+import * as GithubRuns from "./githubRuns/GithubRuns.ts";
 import * as RepoCleanup from "./repoCleanup/RepoCleanup.ts";
 // Fork: Nexus tools → Sign-in checks.
 import * as SignInChecks from "./signInChecks/SignInChecks.ts";
@@ -599,6 +600,12 @@ const layerGitGraph = GitGraph.layer.pipe(
   Layer.provideMerge(layerGit),
 );
 
+// Fork: the GitHub tab.
+const layerGithubRuns = GithubRuns.layer.pipe(
+  Layer.provide(layerKnownWorkspaces),
+  Layer.provide(layerSourceControlProviderRegistry),
+);
+
 const layerVcs = Layer.empty.pipe(
   // Fork: the Cleanup panel; first, so the layers below provide its git and workspace services.
   Layer.provideMerge(
@@ -612,6 +619,7 @@ const layerVcs = Layer.empty.pipe(
   Layer.provideMerge(layerGitWorkflow),
   Layer.provideMerge(layerReview),
   Layer.provideMerge(layerGitGraph),
+  Layer.provideMerge(layerGithubRuns),
   Layer.provideMerge(layerSourceControlRepositoryService),
   Layer.provideMerge(
     SourceControlSignIn.layer.pipe(Layer.provide(layerSourceControlProviderRegistry)),

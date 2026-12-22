@@ -30,6 +30,14 @@ The **Git graph** tab shows the history of the thread's checkout. Open it from t
 - Search commit messages with `Cmd+F` (`Ctrl+F`), then `Enter` and `Shift+Enter` to step through matches.
 - **Fetch all remotes** fetches and prunes every remote.
 
+## GitHub
+
+The **GitHub** tab (`I` in the new-tab menu) shows the repository's GitHub Actions runs. It starts with the ones that aren't on a pull request, such as deploys, releases and scheduled jobs; choose **All** to include the rest. **Latest per workflow** keeps a broken workflow in view however many runs came after it.
+
+Click a run to see its jobs and, if it failed, the log up to the error. **Fix in this thread** puts the failure in the message box for you to send, and **Re-run failed jobs** runs them again.
+
+Thread details shows a **GitHub Actions** section while a workflow outside pull requests is running or its last run failed within the past 30 days. Click one to open it in the tab. To hide the section, right-click the card and turn off **GitHub Actions**.
+
 ## Cleanup
 
 The **Cleanup** tab (`C` in the new-tab menu) lists a repository's worktrees, local branches and stale pull requests, with what each holds that exists nowhere else, what uses it and how much disk it takes. Nexus decides nothing for you: remove items one at a time, and it warns before you lose uncommitted files or commits that aren't on a remote. **Fetch remotes** prunes deleted remote branches first, so merged and deleted branches show as such.

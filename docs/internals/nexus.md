@@ -201,6 +201,27 @@ The hooks in upstream files (`rightPanelStore.ts`, `closedViewStore.ts`, `RightP
 `RightPanelSurfaceContent.tsx`, `ChatView.tsx`, `CommandPalette.tsx`) are marked `Fork:`; keep
 them when resolving merge conflicts there.
 
+## GitHub tab
+
+The GitHub tab lists a repository's Actions runs, leading with those no pull request shows, such as
+deploys and scheduled jobs. The GitHub Actions block in thread details reads the same state.
+
+What the code alone does not explain:
+
+- The runs come from the GitHub driver (`workflowRuns` in `packages/source-control-core`'s driver
+  interface), not from a client of their own: the driver holds the sign-in and quota reserve that
+  every GitHub read must share.
+- The server polls only while a client watches. It revalidates with ETags, since a 304 spends no
+  quota, so keep new reads on the polled path revalidated too.
+- GitHub links a run to any open pull request from its branch, including one opened from the
+  default branch. Runs on the default branch therefore count as outside pull requests.
+- GitHub's run list can be filled by pull request runs alone in a busy repository, so when there is
+  a second page, other events are also read on their own.
+- A job log ends with clean-up steps, so the excerpt ends at the last error, not at the end.
+
+Not built yet: releases, deployments and approving them, starting a workflow by hand, and agent
+tools for runs outside a pull request.
+
 ## Nexus RPCs
 
 Every RPC Nexus adds is declared in its feature's contract file, as the Git graph's are in
@@ -214,4 +235,5 @@ to requests by method alone, so that group needs none of the server group's midd
 
 To add an RPC, add it to those three in the feature's contract file, give its service a method,
 and add the handler to `NexusWsRpc.ts`. A new feature also adds its three exports to `forkRpc.ts`.
-No upstream file changes.
+A streaming RPC also joins `EnvironmentSubscriptionRpcTag` in `packages/client-runtime/src/rpc/client.ts`;
+otherwise no upstream file changes.

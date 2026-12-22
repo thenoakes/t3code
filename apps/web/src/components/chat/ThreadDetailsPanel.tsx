@@ -20,6 +20,7 @@ import { T } from "gt-react";
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { ThreadDetailsCard } from "./ThreadDetailsCard";
 import { OpenInPicker } from "./OpenInPicker";
+import { ThreadDetailsGithubRuns } from "./ThreadDetailsGithubRuns";
 import { ThreadDetailsMachineLoad } from "./ThreadDetailsMachineLoad";
 import { ThreadAutomationsPanel } from "./ThreadAutomationsPanel";
 import { ThreadRelationshipsPanel } from "./ThreadRelationshipsControl";
@@ -321,6 +322,15 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           servers:
             density === "full" && !props.draftId && visible.servers ? (
               <ThreadServersPanel environmentId={props.environmentId} threadId={props.threadId} />
+            ) : null,
+          // Fork: failed and running GitHub Actions workflows outside pull requests.
+          githubRuns:
+            offersGit && folderIsRepo && props.gitCwd !== null && visible.githubRuns ? (
+              <ThreadDetailsGithubRuns
+                environmentId={props.environmentId}
+                threadId={props.threadId}
+                cwd={props.gitCwd}
+              />
             ) : null,
           automations:
             density === "full" && !props.draftId && visible.automations ? (
