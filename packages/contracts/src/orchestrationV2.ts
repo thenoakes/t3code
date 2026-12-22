@@ -1250,7 +1250,7 @@ export const OrchestrationV2CheckpointScope = Schema.Struct({
   kind: Schema.Literals(["root_run", "subagent", "tool", "provider_thread", "manual"]),
   ordinalWithinParent: NonNegativeInt,
   advancesAppRunCount: Schema.Boolean,
-  cwd: TrimmedNonEmptyString,
+  cwd: NonBlankString,
   /** Repository scopes: the folder's display name. */
   label: Schema.optionalKey(TrimmedNonEmptyString),
   /**
@@ -1258,7 +1258,7 @@ export const OrchestrationV2CheckpointScope = Schema.Struct({
    * scope, holding the tracked path (it stays the same when `cwd` moves). Such a scope uses kind
    * `manual`, because clients already released reject a kind they do not know.
    */
-  repositoryPath: Schema.optionalKey(TrimmedNonEmptyString),
+  repositoryPath: Schema.optionalKey(NonBlankString),
   createdAt: Schema.DateTimeUtc,
 });
 export type OrchestrationV2CheckpointScope = typeof OrchestrationV2CheckpointScope.Type;
@@ -1637,7 +1637,10 @@ const SubagentNotificationSource = Schema.Struct({
   kind: Schema.Literal("subagent"),
   childThreadId: Schema.optional(ThreadId),
 });
-const CommandNotificationSource = Schema.Struct({ kind: Schema.Literal("command") });
+const CommandNotificationSource = Schema.Struct({
+  kind: Schema.Literal("command"),
+  commandCount: Schema.optional(PositiveInt),
+});
 const OrchestrationV2NotificationOutcome = Schema.Literals([
   "completed",
   "failed",
@@ -1687,7 +1690,10 @@ export const OrchestrationV2NotificationSource = kindUnionWithFallback(
         })),
       }),
     ),
-    Schema.Struct({ kind: Schema.Literal("background_command").transform("command") }),
+    Schema.Struct({
+      ...CommandNotificationSource.fields,
+      kind: Schema.Literal("background_command").transform("command"),
+    }),
     SubagentNotificationSource,
     CommandNotificationSource,
     Schema.Struct({

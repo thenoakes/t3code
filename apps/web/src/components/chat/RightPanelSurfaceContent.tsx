@@ -19,6 +19,7 @@ import { ThreadSubagentsPanel } from "./ThreadSubagentsPanel";
 import type { ComposerImageAttachment, DraftId } from "../../composerDraftStore";
 import type { ShortcutMatchContext } from "../../keybindings";
 import { trackRequiredChunkLoad } from "../../lib/chunkReloadGuard";
+import { lazyPanel } from "../../lib/lazyPanel";
 import type { SideChatParentPanel } from "../../lib/sideChatPane";
 import {
   type FileTabMode,
@@ -36,26 +37,24 @@ import { PullRequestDetailGhost } from "../pullRequest/PullRequestGhosts";
 import { PullRequestsUnavailableState } from "../pullRequest/PullRequestsUnavailableState";
 import { isOfficeDocumentSurface, keptDocumentSurfaceIds } from "./rightPanelKeptDocuments.logic";
 import {
-  loadIssueDetailPanel,
+  IssueDetailPanel,
   loadPullRequestDetailPanel,
-  loadThreadPullRequestsPanel,
+  ThreadPullRequestsPanel,
 } from "./rightPanelSurfacePreload";
 // Fork: Nexus's own right-panel tabs.
 import { isNexusPanelSurface } from "../../nexusPanelKinds";
 import { NexusPanelContent } from "../nexusPanels/registry";
 
 // Fork: a browser tab can show beside another one; see PreviewSplit.
-const PreviewSurfaceView = lazy(() =>
-  import("../preview/PreviewSplit").then((module) => ({ default: module.PreviewSurfaceView })),
-);
-const DiffPanel = lazy(() => import("../DiffPanel"));
-const DevicePanel = lazy(() =>
-  import("../device/DevicePanel").then((module) => ({ default: module.DevicePanel })),
-);
-const FilePreviewPanel = lazy(() => import("../files/FilePreviewPanel"));
+const PreviewSurfaceView = lazyPanel(async () => ({
+  default: (await import("../preview/PreviewSplit")).PreviewSurfaceView,
+}));
+const DiffPanel = lazyPanel(() => import("../DiffPanel"));
+const DevicePanel = lazyPanel(async () => ({
+  default: (await import("../device/DevicePanel")).DevicePanel,
+}));
+const FilePreviewPanel = lazyPanel(() => import("../files/FilePreviewPanel"));
 const PullRequestDetailPanel = lazy(() => trackRequiredChunkLoad(loadPullRequestDetailPanel));
-const IssueDetailPanel = lazy(() => trackRequiredChunkLoad(loadIssueDetailPanel));
-const ThreadPullRequestsPanel = lazy(() => trackRequiredChunkLoad(loadThreadPullRequestsPanel));
 
 type RightPanelTerminalProps = Omit<
   PersistentThreadTerminalPanelProps,

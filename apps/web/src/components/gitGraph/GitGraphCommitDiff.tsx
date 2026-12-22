@@ -47,6 +47,7 @@ export function GitGraphCommitDiff(props: {
     theme: resolvedTheme,
     previewInput: props.previewInput,
     preview: null,
+    startsFolded: true,
   });
   const stats = new Map(props.source.files?.map((file) => [file.path, file]));
 
