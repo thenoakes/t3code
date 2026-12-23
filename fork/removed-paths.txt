@@ -22,3 +22,5 @@ apps/web/scripts/verify-built-boot.ts
 apps/web/scripts/verify-eager-chunks.ts
 scripts/resolve-nightly-release.ts
 scripts/smoke-cli-archive.ts
+# Upstream eval that imports the mobile apps' search code.
+evals/thread-search
