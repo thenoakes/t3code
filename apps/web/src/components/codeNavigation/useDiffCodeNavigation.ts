@@ -1,7 +1,8 @@
 // Fork: Nexus code navigation in diffs. Symbols on removed lines are skipped: the workspace no
 // longer has them.
 import type { FileDiffContentsLoader, FileDiffMetadata } from "@pierre/diffs";
-import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useRef } from "react";
 
 import { resolveDiffPathForWorkspace } from "../../diffFileActions";

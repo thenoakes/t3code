@@ -1,5 +1,5 @@
 // Fork: the Sign-in checks optional feature.
-import { WS_METHODS } from "@t3tools/contracts";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import { createEnvironmentRpcQueryAtomFamily } from "@t3tools/client-runtime/state/runtime";
 
 import { connectionAtomRuntime } from "../connection/runtime";

@@ -5,7 +5,7 @@ import {
   type TabHeaderDefinition,
   tabHeaderMatchesHost,
   TabHeaderValue,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/tabHeaders";
 import * as Schema from "effect/Schema";
 import { T, useGT } from "gt-react";
 import { Tags, X } from "lucide-react";

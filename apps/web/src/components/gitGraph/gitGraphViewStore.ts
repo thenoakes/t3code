@@ -1,5 +1,5 @@
 // Fork: where each thread's Git graph was left, for this session only.
-import type { GitGraphLogResult, GitGraphScope } from "@t3tools/contracts";
+import type { GitGraphLogResult, GitGraphScope } from "@t3tools/contracts/gitGraph";
 import { create } from "zustand";
 
 export interface GitGraphView {

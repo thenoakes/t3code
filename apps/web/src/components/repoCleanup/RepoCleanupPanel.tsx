@@ -1,18 +1,18 @@
 // Fork: the Cleanup tab. It lays out the facts about a repository's worktrees and local branches
 // (what each holds that exists nowhere else, what uses it, how much disk it takes) so the user
 // can decide what to remove, one item at a time.
-import {
-  AuthSourceControlWriteScope,
-  type EnvironmentId,
-  type RepoCleanupBranch,
-  type RepoCleanupPullRequest,
-  type RepoCleanupThread,
-  type RepoCleanupWorktree,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import { AuthSourceControlWriteScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type {
+  RepoCleanupBranch,
+  RepoCleanupPullRequest,
+  RepoCleanupThread,
+  RepoCleanupWorktree,
+} from "@t3tools/contracts/repoCleanup";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useAtomValue } from "@effect/atom-react";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import type { PullRequestListEntry } from "@t3tools/contracts";
+import type { PullRequestListEntry } from "@t3tools/contracts/pullRequest";
 import { Link } from "@tanstack/react-router";
 import { mSource, T, useGT } from "gt-react";
 import {

@@ -1,6 +1,6 @@
 // Fork: lays the loaded history pages out as graph rows, caching per page so appending a page lays
 // out only that page.
-import type { GitGraphCommit, GitGraphLogResult, GitGraphStash } from "@t3tools/contracts";
+import type { GitGraphCommit, GitGraphLogResult, GitGraphStash } from "@t3tools/contracts/gitGraph";
 
 import {
   collapseMerges,

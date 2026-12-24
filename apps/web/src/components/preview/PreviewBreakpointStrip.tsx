@@ -1,5 +1,6 @@
 // Fork: the Breakpoints optional feature's strip of one-click viewport widths.
-import type { BrowserBreakpoint, PreviewViewportSetting } from "@t3tools/contracts";
+import type { BrowserBreakpoint } from "@t3tools/contracts/browserBreakpoints";
+import type { PreviewViewportSetting } from "@t3tools/contracts/preview";
 import { useGT } from "gt-react";
 import { Fragment } from "react";
 

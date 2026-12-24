@@ -1,6 +1,6 @@
 // Fork: the handlers for every Nexus RPC (packages/contracts/src/forkRpc.ts), registered as one
 // group beside upstream's, so a new Nexus RPC adds a line here and none to ws.ts.
-import { NEXUS_RPCS, NEXUS_WS_METHODS } from "@t3tools/contracts";
+import { NEXUS_RPCS, NEXUS_WS_METHODS } from "@t3tools/contracts/forkRpc";
 import * as Effect from "effect/Effect";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 

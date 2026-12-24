@@ -1,7 +1,7 @@
 // Fork: the Git graph's uncommitted changes, and committing or stashing them.
 import * as Effect from "effect/Effect";
 
-import type { ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 
 import type { GitGraph, GitGraphWriter } from "./GitGraph.ts";
 import { parseWorkingChanges } from "./parse.ts";

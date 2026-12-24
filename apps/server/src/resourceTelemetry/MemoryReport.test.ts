@@ -1,4 +1,5 @@
-import { type ResourceTelemetryProcess, ThreadId } from "@t3tools/contracts";
+import type { ResourceTelemetryProcess } from "@t3tools/contracts/resourceTelemetry";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 

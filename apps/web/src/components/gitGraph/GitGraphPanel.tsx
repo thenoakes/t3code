@@ -2,15 +2,11 @@
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import { scopedThreadKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { isThreadWorking } from "@t3tools/client-runtime/state/thread-inbox";
-import {
-  AuthSourceControlWriteScope,
-  type EnvironmentId,
-  type GitGraphLogResult,
-  type GitGraphScope,
-  type GitGraphStash,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+import { AuthSourceControlWriteScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { GitGraphLogResult, GitGraphScope, GitGraphStash } from "@t3tools/contracts/gitGraph";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { part, plural, T, useGT, useMessages } from "gt-react";
 import { ArchiveIcon, CloudDownloadIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent } from "react";

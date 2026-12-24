@@ -1,6 +1,6 @@
 // Fork: marks a thread whose checkout has dev servers running in a server hub.
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { part, plural, useGT } from "gt-react";
 import { MonitorPlayIcon } from "lucide-react";
 
@@ -8,7 +8,7 @@ import { cn } from "~/lib/utils";
 import { useEnvironmentQuerySelector } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
 import { serverHubEnvironment } from "~/state/serverHub";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 import { serverHubBadgeKey } from "../serverHub/serverHub.logic";
 

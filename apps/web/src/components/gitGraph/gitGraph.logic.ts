@@ -4,7 +4,7 @@ import type {
   GitGraphLogResult,
   GitGraphRef,
   GitGraphStash,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/gitGraph";
 
 export const GIT_GRAPH_COLOR_COUNT = 8;
 const GIT_GRAPH_MAX_LANES = 10;

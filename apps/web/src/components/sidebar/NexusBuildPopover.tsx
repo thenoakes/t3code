@@ -2,7 +2,7 @@
 // Fork: the Nexus wordmark opens this build's details: when it was built, how far it is behind
 // the checkout's nexus branch and origin/nexus, and an Update button that pulls and rebuilds,
 // showing each stage, then waits for Restart to reinstall the app.
-import type { NexusBuildPhase, NexusBuildStatus } from "@t3tools/contracts";
+import type { NexusBuildPhase, NexusBuildStatus } from "@t3tools/contracts/forkNexusBuild";
 import { useAtomValue } from "@effect/atom-react";
 import { CheckIcon } from "lucide-react";
 import { mSource } from "gt-react";

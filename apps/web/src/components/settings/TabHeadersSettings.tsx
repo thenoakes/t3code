@@ -1,6 +1,10 @@
 // Fork: the Tab headers optional feature. Request headers the user defines; each browser tab
 // can send its own value for them from the address bar.
-import { TAB_HEADER_ICONS, TabHeaderDefinition, TAB_HEADERS_MAX_COUNT } from "@t3tools/contracts";
+import {
+  TAB_HEADER_ICONS,
+  TabHeaderDefinition,
+  TAB_HEADERS_MAX_COUNT,
+} from "@t3tools/contracts/tabHeaders";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { T, useGT, Var } from "gt-react";

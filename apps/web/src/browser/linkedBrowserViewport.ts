@@ -1,5 +1,5 @@
 // Fork: a side-by-side split whose viewports are linked resizes both tabs together.
-import type { PreviewViewportSize } from "@t3tools/contracts";
+import type { PreviewViewportSize } from "@t3tools/contracts/preview";
 import { create } from "zustand";
 
 import { readThreadPreviewState } from "~/previewStateStore";

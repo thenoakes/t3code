@@ -1,6 +1,7 @@
 // Fork: the Sign-in checks optional feature's composer banners.
 import { useAtomValue } from "@effect/atom-react";
-import { AuthTerminalOperateScope, type EnvironmentId } from "@t3tools/contracts";
+import { AuthTerminalOperateScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { T, useGT } from "gt-react";
 import { KeyRoundIcon } from "lucide-react";
 import { useState } from "react";

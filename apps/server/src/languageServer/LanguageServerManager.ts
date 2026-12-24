@@ -14,7 +14,7 @@ import {
   type LanguageServerQueryInput,
   type LanguageServerError,
   type LanguageServerStartError,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/languageServer";
 import { resolveCommandPath, resolveCommandPaths } from "@t3tools/shared/shell";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";

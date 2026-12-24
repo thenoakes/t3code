@@ -1,4 +1,4 @@
-import type { GithubRun } from "@t3tools/contracts";
+import type { GithubRun } from "@t3tools/contracts/githubRuns";
 import { describe, expect, it } from "vite-plus/test";
 
 import { groupRuns, notableRuns } from "./githubRuns.logic";

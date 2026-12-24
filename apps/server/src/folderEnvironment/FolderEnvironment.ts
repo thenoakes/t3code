@@ -2,7 +2,7 @@
 // agents and language servers in that folder what the folder changes, such as the PATH a version
 // manager (mise, fnm, nvm) switches to there. The startup capture behind the server's own PATH runs
 // once, outside any project, so without this every folder gets the home folder's versions.
-import type { FolderEnvironmentState } from "@t3tools/contracts";
+import type { FolderEnvironmentState } from "@t3tools/contracts/folderEnvironment";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { listLoginShellCandidates } from "@t3tools/shared/shell";
 import * as Clock from "effect/Clock";

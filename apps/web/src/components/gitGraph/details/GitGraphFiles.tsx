@@ -1,8 +1,8 @@
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   ReviewDiffPreviewInput,
   ReviewDiffPreviewSourceKind,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/review";
 import { revisionedQuery } from "@t3tools/client-runtime/state/revisionedQuery";
 import { part, plural, useGT, useMessages } from "gt-react";
 

@@ -1,4 +1,4 @@
-import { type ResolvedTabHeader, tabHeadersForUrl } from "@t3tools/contracts";
+import { type ResolvedTabHeader, tabHeadersForUrl } from "@t3tools/contracts/tabHeaders";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import type { Certificate, Session, WebContents } from "electron";
 import { app, BrowserWindow, session, systemPreferences } from "electron";

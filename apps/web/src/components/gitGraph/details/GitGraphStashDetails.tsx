@@ -1,4 +1,6 @@
-import type { EnvironmentId, GitGraphStash, ReviewDiffPreviewInput } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { GitGraphStash } from "@t3tools/contracts/gitGraph";
+import type { ReviewDiffPreviewInput } from "@t3tools/contracts/review";
 import { useGT, useMessages } from "gt-react";
 import { ArchiveIcon, XIcon } from "lucide-react";
 import { useState } from "react";

@@ -10,7 +10,6 @@ import * as SqlClient from "effect/sql/SqlClient";
 
 import {
   RepoCleanupError,
-  ThreadId,
   type RepoCleanupBranch,
   type RepoCleanupCommit,
   type RepoCleanupDeleteBranchInput,
@@ -21,7 +20,8 @@ import {
   type RepoCleanupScanResult,
   type RepoCleanupThread,
   type RepoCleanupWorktree,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/repoCleanup";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 
 import * as ServerConfig from "../config.ts";

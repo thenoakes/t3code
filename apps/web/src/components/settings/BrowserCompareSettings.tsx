@@ -3,7 +3,7 @@ import {
   BROWSER_BREAKPOINTS_MAX_COUNT,
   type BrowserBreakpoint,
   BrowserBreakpointName,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/browserBreakpoints";
 import * as Schema from "effect/Schema";
 import { T, useGT } from "gt-react";
 import { PlusIcon, X } from "lucide-react";

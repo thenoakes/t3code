@@ -1,5 +1,5 @@
 // Fork: the Nexus wordmark popover.
-import { NexusBuildStatusSchema } from "@t3tools/contracts";
+import { NexusBuildStatusSchema } from "@t3tools/contracts/forkNexusBuild";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

@@ -1,10 +1,6 @@
 // Fork: GitHub's Actions answers as the GitHub tab shows them.
-import {
-  PositiveInt,
-  type GithubRun,
-  type GithubRunJob,
-  type GithubRunStatus,
-} from "@t3tools/contracts";
+import { PositiveInt } from "@t3tools/contracts/baseSchemas";
+import type { GithubRun, GithubRunJob, GithubRunStatus } from "@t3tools/contracts/githubRuns";
 import * as Schema from "effect/Schema";
 
 const NullableString = Schema.NullOr(Schema.String);

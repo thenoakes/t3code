@@ -1,9 +1,6 @@
 import type { CodeViewItem } from "@pierre/diffs";
-import type {
-  EnvironmentId,
-  ReviewDiffPreviewInput,
-  ReviewDiffPreviewSource,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ReviewDiffPreviewInput, ReviewDiffPreviewSource } from "@t3tools/contracts/review";
 import { useGT } from "gt-react";
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { useState } from "react";

@@ -1,11 +1,7 @@
 // Fork: the GitHub tab. A repository's Actions runs, led by the ones no pull request shows.
-import type {
-  EnvironmentId,
-  GithubRun,
-  GithubRunJob,
-  GithubRunsState,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { GithubRun, GithubRunJob, GithubRunsState } from "@t3tools/contracts/githubRuns";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useAtomValue } from "@effect/atom-react";
 import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";

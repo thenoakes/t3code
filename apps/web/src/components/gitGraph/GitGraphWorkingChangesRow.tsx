@@ -1,6 +1,7 @@
 // Fork: the uncommitted-changes row above the checked-out commit, and its staged and unstaged counts.
-import type { GitGraphWorkingChanges, VcsStatusResult } from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+import type { GitGraphWorkingChanges } from "@t3tools/contracts/gitGraph";
+import type { VcsStatusResult } from "@t3tools/contracts/git";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT } from "gt-react";
 import { CircleCheckIcon, CircleDashedIcon } from "lucide-react";
 import { memo } from "react";

@@ -1,8 +1,8 @@
 // Fork: the build behind the Nexus wordmark popover. Only Nexus's desktop app offers the bridge.
-import type { NexusBuildBridge, NexusBuildStatus } from "@t3tools/contracts";
+import type { NexusBuildBridge, NexusBuildStatus } from "@t3tools/contracts/forkNexusBuild";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { environmentCatalog } from "~/connection/catalog";
 import { appAtomRegistry } from "~/rpc/atomRegistry";

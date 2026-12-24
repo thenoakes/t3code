@@ -1,5 +1,5 @@
 // Fork: the Server hub tab's pure logic.
-import type { ServerHubServer, ServerHubState } from "@t3tools/contracts";
+import type { ServerHubServer, ServerHubState } from "@t3tools/contracts/serverHub";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

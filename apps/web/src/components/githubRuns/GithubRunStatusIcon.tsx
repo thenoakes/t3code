@@ -1,5 +1,5 @@
 // Fork: a GitHub Actions run's or job's status, in the pull request checks' colors.
-import type { GithubRunStatus } from "@t3tools/contracts";
+import type { GithubRunStatus } from "@t3tools/contracts/githubRuns";
 import { msg, useMessages } from "gt-react";
 import {
   CircleCheckIcon,

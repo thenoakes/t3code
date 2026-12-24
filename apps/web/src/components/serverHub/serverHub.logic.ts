@@ -6,7 +6,7 @@ import {
   type ServerHubMark,
   type ServerHubServer,
   type ServerHubState,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/serverHub";
 
 const trimSlashes = (path: string) => path.replace(/[\\/]+$/, "");
 

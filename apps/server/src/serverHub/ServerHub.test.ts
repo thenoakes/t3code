@@ -1,12 +1,12 @@
 // Fork: the Server hub feature, against a fake hub built from its API.
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import type { ServerHubState } from "@t3tools/contracts";
+import type { ServerHubState } from "@t3tools/contracts/serverHub";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
-import { FetchHttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import * as ServerSettings from "../serverSettings.ts";
 import * as ServerHub from "./ServerHub.ts";

@@ -1,4 +1,5 @@
-import { OrchestratorMcpFailure, type LanguageServerError } from "@t3tools/contracts";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import type { LanguageServerError } from "@t3tools/contracts/languageServer";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";

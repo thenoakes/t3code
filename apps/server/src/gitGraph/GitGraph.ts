@@ -39,7 +39,7 @@ import type {
   GitGraphDropStashInput,
   GitGraphDropStashResult,
   GitGraphRestoreStashInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/gitGraph";
 
 import * as GitManager from "../git/GitManager.ts";
 import { makeChanges } from "./changes.ts";

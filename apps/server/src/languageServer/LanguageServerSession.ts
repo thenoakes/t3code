@@ -4,7 +4,7 @@ import {
   type LanguageServerConfig,
   LanguageServerRequestError,
   LanguageServerStartError,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/languageServer";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

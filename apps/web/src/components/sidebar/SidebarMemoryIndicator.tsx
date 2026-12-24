@@ -1,14 +1,14 @@
 // Fork: what is using memory on this machine, by thread, terminal, tab and the app itself.
 import { useAtomValue } from "@effect/atom-react";
 import { parseScopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import {
-  AuthDiagnosticsReadScope,
-  type EnvironmentId,
-  type MemoryReport,
-  type MemoryUsageEntry,
-  type MemoryUsageProcess,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import { AuthDiagnosticsReadScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type {
+  MemoryReport,
+  MemoryUsageEntry,
+  MemoryUsageProcess,
+} from "@t3tools/contracts/forkMemoryReport";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { FORK_PRODUCT_NAME } from "@t3tools/shared/forkBrand";
 import { getTerminalLabel } from "@t3tools/shared/terminalLabelsCopy";
 import { useNavigate } from "@tanstack/react-router";

@@ -1,9 +1,5 @@
-import type {
-  ContextMenuItem,
-  ContextMenuSource,
-  GitGraphCommit,
-  GitGraphWorkingChanges,
-} from "@t3tools/contracts";
+import type { ContextMenuItem, ContextMenuSource } from "@t3tools/contracts/ipc";
+import type { GitGraphCommit, GitGraphWorkingChanges } from "@t3tools/contracts/gitGraph";
 import { type M, getMessages, msg } from "gt-react";
 import type { MouseEvent } from "react";
 

@@ -1,5 +1,5 @@
 // Fork: how the Cleanup panel orders and summarises what it shows.
-import type { RepoCleanupBranch, RepoCleanupWorktree } from "@t3tools/contracts";
+import type { RepoCleanupBranch, RepoCleanupWorktree } from "@t3tools/contracts/repoCleanup";
 
 /** What removing a checkout or branch would lose, beyond what a remote or the default holds. */
 export interface WorkAtRisk {

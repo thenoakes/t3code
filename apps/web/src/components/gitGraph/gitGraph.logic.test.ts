@@ -1,4 +1,4 @@
-import type { GitGraphCommit, GitGraphStash } from "@t3tools/contracts";
+import type { GitGraphCommit, GitGraphStash } from "@t3tools/contracts/gitGraph";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

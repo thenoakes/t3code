@@ -1,5 +1,6 @@
 // Fork: pull request and issue references in commit messages, as links.
-import type { IssueTrackerConnectionList, RepositoryIdentity } from "@t3tools/contracts";
+import type { IssueTrackerConnectionList } from "@t3tools/contracts/issue";
+import type { RepositoryIdentity } from "@t3tools/contracts/environment";
 
 export interface CommitReferenceContext {
   /** The repository's web page, when it is on GitHub; `#123` is a pull request there. */

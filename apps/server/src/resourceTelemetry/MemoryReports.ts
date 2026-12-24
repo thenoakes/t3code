@@ -1,5 +1,5 @@
 // Fork: the memory indicator's report, sampled only while a client is watching.
-import type { MemoryReport } from "@t3tools/contracts";
+import type { MemoryReport } from "@t3tools/contracts/forkMemoryReport";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

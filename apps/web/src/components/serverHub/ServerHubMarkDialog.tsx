@@ -1,5 +1,5 @@
 // Fork: chooses the letters and hue of one hub definition's tile.
-import { SERVER_HUB_MARK_LETTERS_MAX, type ServerHubMark } from "@t3tools/contracts";
+import { SERVER_HUB_MARK_LETTERS_MAX, type ServerHubMark } from "@t3tools/contracts/serverHub";
 import { T, useGT } from "gt-react";
 import { CheckIcon, HashIcon } from "lucide-react";
 import { useState } from "react";

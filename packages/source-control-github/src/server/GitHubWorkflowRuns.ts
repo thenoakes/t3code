@@ -1,5 +1,5 @@
 // Fork: a repository's Actions runs, for the GitHub tab.
-import { GithubRunsError } from "@t3tools/contracts";
+import { GithubRunsError } from "@t3tools/contracts/githubRuns";
 import { parseGitRemoteRepository } from "@t3tools/shared/git";
 import type { WorkflowRunsApi } from "@t3tools/source-control-core/server/WorkflowRuns";
 import * as Effect from "effect/Effect";

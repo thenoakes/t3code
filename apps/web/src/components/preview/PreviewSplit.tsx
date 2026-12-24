@@ -1,10 +1,8 @@
 // Fork: a maximized panel can show two browser tabs beside each other, optionally sharing one
 // viewport size.
-import {
-  PREVIEW_VIEWPORT_MIN_DIMENSION,
-  type PreviewAnnotationPayload,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import { PREVIEW_VIEWPORT_MIN_DIMENSION } from "@t3tools/contracts/preview";
+import type { PreviewAnnotationPayload } from "@t3tools/contracts/ipc";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { T, useGT } from "gt-react";
 import { ArrowLeftToLine, ArrowRightToLine, Columns2, Link2, X } from "lucide-react";
 import { type CSSProperties, useEffect, useEffectEvent, useState } from "react";

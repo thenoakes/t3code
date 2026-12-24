@@ -1,4 +1,5 @@
-import { ORCHESTRATION_PROTOCOL_HEADER } from "@t3tools/contracts";
+import { ORCHESTRATION_PROTOCOL_HEADER } from "@t3tools/contracts/environment";
+
 import { FORK_URL_SCHEME } from "@t3tools/shared/forkBrand";
 
 export const browserApiCorsAllowedMethods = ["GET", "POST", "OPTIONS"] as const;

@@ -1,6 +1,6 @@
 // Fork: which thread, terminal or agent server each spawned process belongs to, for the memory
 // indicator. Claims are synchronous so spawn callbacks can make them as the process starts.
-import type { MemoryOwner } from "@t3tools/contracts";
+import type { MemoryOwner } from "@t3tools/contracts/forkMemoryReport";
 import * as Context from "effect/Context";
 
 /** The owners a spawn site can claim; the report derives the rest. */

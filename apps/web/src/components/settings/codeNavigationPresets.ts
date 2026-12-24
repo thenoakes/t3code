@@ -1,6 +1,6 @@
 // Fork: Nexus code navigation. Language servers offered in Settings; each is copied into the list
 // when added, so it can be edited like any other.
-import type { LanguageServerConfig } from "@t3tools/contracts";
+import type { LanguageServerConfig } from "@t3tools/contracts/languageServer";
 
 export const LANGUAGE_SERVER_PRESETS: ReadonlyArray<LanguageServerConfig> = [
   {

@@ -1,5 +1,6 @@
 // Fork: Nexus code navigation.
-import type { ContextMenuItem, LanguageServerLocation } from "@t3tools/contracts";
+import type { ContextMenuItem } from "@t3tools/contracts/ipc";
+import type { LanguageServerLocation } from "@t3tools/contracts/languageServer";
 
 import { isMacPlatform } from "../../lib/utils";
 

@@ -1,6 +1,6 @@
 // Fork: the options for starting a hub server: environment overrides, the install step, and an
 // extra copy beside one already running.
-import type { ServerHubDefinition, ServerHubStartInput } from "@t3tools/contracts";
+import type { ServerHubDefinition, ServerHubStartInput } from "@t3tools/contracts/serverHub";
 import { T, useGT } from "gt-react";
 import { useState } from "react";
 

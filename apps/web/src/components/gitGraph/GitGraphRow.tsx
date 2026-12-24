@@ -1,4 +1,5 @@
-import type { EnvironmentId, GitGraphCommit } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { GitGraphCommit } from "@t3tools/contracts/gitGraph";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
 import { useGT } from "gt-react";
 import { CheckIcon, CopyIcon } from "lucide-react";

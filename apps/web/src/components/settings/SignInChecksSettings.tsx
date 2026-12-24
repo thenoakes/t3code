@@ -4,7 +4,7 @@ import {
   SIGN_IN_CHECKS_MAX_COUNT,
   SignInCheckDefinition,
   type SignInCheckDefinition as SignInCheck,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/signInChecks";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { T, useGT } from "gt-react";

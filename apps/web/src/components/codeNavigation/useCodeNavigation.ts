@@ -3,12 +3,12 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
   languageServerForPath,
-  type ContextMenuItem,
-  type EnvironmentId,
   type LanguageServerLocation,
   type LanguageServerLocations,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/languageServer";
+import type { ContextMenuItem } from "@t3tools/contracts/ipc";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,

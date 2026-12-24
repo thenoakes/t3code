@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { EnvironmentId, type PreviewViewportSetting, ThreadId } from "@t3tools/contracts";
+import type { PreviewViewportSetting } from "@t3tools/contracts/preview";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 
 const mocks = vi.hoisted(() => ({
   resize: Symbol("preview-resize"),

@@ -1,7 +1,9 @@
 // Fork: Nexus's own right-panel tabs. Upstream's panel code reaches them only through this
 // registry, so adding a tab touches this file and `nexusPanelKinds.ts`.
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, ScopedThreadRef, ServerSettings } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import { msg, T } from "gt-react";
 import {
   BrushCleaningIcon,

@@ -1,5 +1,5 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import type { LanguageServerConfig } from "@t3tools/contracts";
+import type { LanguageServerConfig } from "@t3tools/contracts/languageServer";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";

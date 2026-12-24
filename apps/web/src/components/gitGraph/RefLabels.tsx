@@ -1,5 +1,6 @@
 // Fork: a commit's branch and tag labels in the Git graph, with what each stands for on hover.
-import type { EnvironmentId, GitGraphCommit } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { GitGraphCommit } from "@t3tools/contracts/gitGraph";
 import { normalizeProjectPathForComparison } from "@t3tools/shared/path";
 import { Link } from "@tanstack/react-router";
 import { useGT } from "gt-react";

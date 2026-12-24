@@ -1,4 +1,4 @@
-import type { MemoryReport } from "@t3tools/contracts";
+import type { MemoryReport } from "@t3tools/contracts/forkMemoryReport";
 import { describe, expect, it } from "vite-plus/test";
 
 import { memoryHostSummary, memoryTone, threadKeyForPreviewTab } from "./memoryIndicator.logic";

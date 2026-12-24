@@ -1,6 +1,8 @@
 // Fork: popping, applying, moving and dropping stashes from the Git graph, and the dialog that
 // offers a way round uncommitted changes in the way.
-import type { EnvironmentId, GitGraphStash, ScopedProjectRef, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { GitGraphStash } from "@t3tools/contracts/gitGraph";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import { part, plural, T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 

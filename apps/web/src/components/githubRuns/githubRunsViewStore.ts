@@ -1,6 +1,6 @@
 // Fork: which run each thread's GitHub tab has open, so the thread details card can open one.
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { create } from "zustand";
 
 interface GithubRunsViewStore {

@@ -1,8 +1,9 @@
 // Fork: Nexus folder environments. A chip in the thread header, shown when the thread's folder
 // changes its agents' environment (such as the Node a version manager picks there) or when reading
 // that failed; its popover lists the changes.
-import { AuthTerminalOperateScope, type EnvironmentId } from "@t3tools/contracts";
-import type { FolderEnvironmentState } from "@t3tools/contracts";
+import { AuthTerminalOperateScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { FolderEnvironmentState } from "@t3tools/contracts/folderEnvironment";
 import { useAtomValue } from "@effect/atom-react";
 import { T, useGT, useMessages } from "gt-react";
 import { useState } from "react";

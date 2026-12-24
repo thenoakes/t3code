@@ -1,5 +1,5 @@
 // Fork: names a branch or tag to make at a commit from the Git graph, or a branch's new name.
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { T, useGT, useMessages } from "gt-react";
 import { useId, useState } from "react";
 

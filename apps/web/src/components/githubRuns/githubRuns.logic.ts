@@ -1,5 +1,5 @@
 // Fork: pure helpers for the GitHub tab and its rows in the thread details card.
-import type { GithubRun, GithubRunJob, GithubRunsState } from "@t3tools/contracts";
+import type { GithubRun, GithubRunJob, GithubRunsState } from "@t3tools/contracts/githubRuns";
 
 const UNFINISHED: ReadonlySet<GithubRun["status"]> = new Set(["queued", "waiting", "running"]);
 /** A failure nobody re-ran in this long, often a workflow since deleted, stops being news. */

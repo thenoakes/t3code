@@ -1,35 +1,33 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- FileSystem.copyFile cannot request an exclusive copy.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeZlib from "node:zlib";
+import { PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@t3tools/contracts/chatAttachment";
 import {
   DesktopPreviewAnnotationVoiceEventSchema,
   DesktopPreviewRecordingInputSchema,
   DESKTOP_PREVIEW_RECORDING_CAPTURE_TRIGGER,
-  PROVIDER_SEND_TURN_MAX_FILE_BYTES,
-  tabHeadersEqual,
-} from "@t3tools/contracts";
-import type {
-  DesktopRendererSurface,
-  DesktopPreviewAnnotationTheme,
-  DesktopPreviewAnnotationVoiceConfig,
-  DesktopPreviewAnnotationVoiceState,
-  DesktopPreviewColorScheme,
-  DesktopPreviewFavicon,
-  DesktopPreviewFindResultEvent,
-  DesktopPreviewOpenLinkEvent,
-  DesktopPreviewPointerEvent,
-  PreviewAnnotationPayload,
-  PreviewAnnotationRect,
-  PreviewAnnotationSubmissionResult,
-  DesktopPreviewRecordingArtifact,
-  DesktopPreviewRecordingFrame,
-  DesktopPreviewRecordingInputEvent,
-  DesktopPreviewScreenshotArtifact,
-  DesktopPreviewTabDefaults,
-  PreviewForwardedShortcut,
-  PreviewAutomationLoadError,
-  ResolvedTabHeader,
-} from "@t3tools/contracts";
+  type DesktopPreviewAnnotationTheme,
+  type DesktopPreviewAnnotationVoiceConfig,
+  type DesktopPreviewAnnotationVoiceState,
+  type DesktopPreviewColorScheme,
+  type DesktopPreviewFavicon,
+  type DesktopPreviewFindResultEvent,
+  type DesktopPreviewOpenLinkEvent,
+  type DesktopPreviewPointerEvent,
+  type PreviewAnnotationPayload,
+  type PreviewAnnotationRect,
+  type PreviewAnnotationSubmissionResult,
+  type DesktopPreviewRecordingArtifact,
+  type DesktopPreviewRecordingFrame,
+  type DesktopPreviewRecordingInputEvent,
+  type DesktopPreviewScreenshotArtifact,
+  type DesktopPreviewTabDefaults,
+} from "@t3tools/contracts/ipc";
+import type { PreviewForwardedShortcut } from "@t3tools/contracts/keybindings";
+import type { PreviewAutomationLoadError } from "@t3tools/contracts/previewAutomation";
+import { tabHeadersEqual } from "@t3tools/contracts/tabHeaders";
+import type { DesktopRendererSurface } from "@t3tools/contracts/resourceTelemetry";
+import type { ResolvedTabHeader } from "@t3tools/contracts/tabHeaders";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { matchesKeybindingShortcut, resolveEventKeys } from "@t3tools/shared/keybindings";
 import { normalizePreviewUrl } from "@t3tools/shared/preview";
@@ -460,6 +458,17 @@ const IN_PLACE_DENIED_PROTOCOLS = new Set([
   "javascript:",
   "view-source:",
 ]);
+
+/**
+ * A detached DevTools window has no menu bar off macOS, so menu shortcuts miss it, and Electron
+ * emits no `before-input-event` for it. Only its own page sees the key.
+ */
+const CLOSE_DEVTOOLS_ON_CTRL_W = `addEventListener("keydown", (event) => {
+  if (event.key.toLowerCase() !== "w" || !event.ctrlKey) return;
+  if (event.altKey || event.shiftKey || event.metaKey) return;
+  event.preventDefault();
+  window.close();
+}, true)`;
 
 /** Popups bypass will-attach-webview hardening, so they are isolated and sandboxed here. */
 const POPUP_WINDOW_OPTIONS = {
@@ -1698,6 +1707,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
             forwarded.command === "workspace.focusNext" ||
             forwarded.command === "workspace.focusPrevious" ||
             forwarded.command === "preview.focusUrl" ||
+            forwarded.command === "rightPanel.toggle" ||
             forwarded.command === "thread.copyReference"
           ) {
             // DOM focus in the renderer cannot by itself release the guest's native keyboard focus.
@@ -2190,7 +2200,15 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
               return [Option.none<PreviewTabState>(), tabs] as const;
             }
             const { favicon: _favicon, ...currentWithoutFavicon } = current;
-            const next: PreviewTabState = { ...currentWithoutFavicon, webContentsId: null };
+            const next: PreviewTabState = {
+              ...currentWithoutFavicon,
+              webContentsId: null,
+              // Nothing is left to finish the load, so the toolbar must offer refresh instead of stop.
+              navStatus:
+                current.navStatus.kind === "Loading"
+                  ? { ...current.navStatus, kind: "Success" }
+                  : current.navStatus,
+            };
             return [
               Option.some(next),
               replaceMap(tabs, (copy) => {
@@ -2388,6 +2406,14 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
       }),
     );
 
+  const closeDevTools = Effect.fn("PreviewManager.closeDevTools")(function* (tabId: string) {
+    const webContentsId = (yield* SynchronizedRef.get(tabsRef)).get(tabId)?.webContentsId;
+    if (webContentsId == null) return;
+    const wc = webContents.fromId(webContentsId);
+    if (!wc || wc.isDestroyed() || !wc.isDevToolsOpened()) return;
+    yield* attempt({ operation: "closeDevTools", tabId, webContentsId }, () => wc.closeDevTools());
+  });
+
   // DevTools and agent control share the guest's debugger, so control pauses while DevTools is open.
   const showGuestDevTools = Effect.fnUntraced(function* (
     wc: Electron.WebContents,
@@ -2402,6 +2428,13 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
             if (!wc.isDestroyed()) runFork(restoreControlSession(tabId, wc));
           });
         }
+        if (hostPlatform !== "darwin") {
+          wc.once("devtools-opened", () => {
+            void wc.devToolsWebContents
+              ?.executeJavaScript(CLOSE_DEVTOOLS_ON_CTRL_W)
+              .catch(() => undefined);
+          });
+        }
         wc.openDevTools({ mode: "detach" });
       });
     }
@@ -2412,7 +2445,12 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
   });
 
   const openDevTools = Effect.fn("PreviewManager.openDevTools")(function* (tabId: string) {
-    yield* showGuestDevTools(yield* requireWebContents(tabId));
+    const wc = yield* requireWebContents(tabId);
+    if (wc.isDevToolsOpened()) {
+      yield* closeDevTools(tabId);
+      return;
+    }
+    yield* showGuestDevTools(wc);
   });
 
   const toggleShownTabDevTools = Effect.fn("PreviewManager.toggleShownTabDevTools")(function* () {
@@ -4009,6 +4047,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
     openDevTools,
     inspectElement,
     toggleShownTabDevTools,
+    closeDevTools,
     pickElement,
     readArtifact,
     updateAnnotationVoice,
@@ -4294,6 +4333,7 @@ export class PreviewManager extends Context.Service<
     ) => Effect.Effect<void, PreviewManagerError>;
     readonly setShown: (tabId: string, shown: boolean) => Effect.Effect<void>;
     readonly setCaptureDrawn: (tabId: string, drawn: boolean) => Effect.Effect<void>;
+    /** Closes DevTools when they are already open. */
     readonly openDevTools: (tabId: string) => Effect.Effect<void, PreviewManagerError>;
     /** False when no browser tab is on screen. */
     readonly toggleShownTabDevTools: () => Effect.Effect<boolean, PreviewManagerError>;
@@ -4302,6 +4342,7 @@ export class PreviewManager extends Context.Service<
       x: number,
       y: number,
     ) => Effect.Effect<void, PreviewManagerError>;
+    readonly closeDevTools: (tabId: string) => Effect.Effect<void, PreviewManagerError>;
     readonly clearCookies: (
       partitions?: ReadonlyArray<string>,
     ) => Effect.Effect<void, PreviewManagerError>;
@@ -4471,6 +4512,7 @@ export const make = Effect.gen(function* PreviewManagerMake() {
     openDevTools: operations.openDevTools,
     inspectElement: operations.inspectElement,
     toggleShownTabDevTools: operations.toggleShownTabDevTools,
+    closeDevTools: operations.closeDevTools,
     clearCookies: Effect.fn("PreviewManager.clearCookies")(function* (partitions) {
       yield* browserSession
         .clearCookies(partitions)

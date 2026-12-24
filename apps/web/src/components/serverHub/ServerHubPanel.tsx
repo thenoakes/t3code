@@ -1,15 +1,14 @@
 // Fork: the Dev clients tab. It lists the dev servers a server hub runs, starts and stops them,
 // and opens them; the hub owns ports, sign-in and what runs.
 import { useAtomValue } from "@effect/atom-react";
-import {
-  AuthSettingsWriteScope,
-  AuthTerminalOperateScope,
-  type EnvironmentId,
-  type ScopedThreadRef,
-  type ServerHubDefinition,
-  type ServerHubIdentity,
-  type ServerHubState,
-} from "@t3tools/contracts";
+import { AuthSettingsWriteScope, AuthTerminalOperateScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type {
+  ServerHubDefinition,
+  ServerHubIdentity,
+  ServerHubState,
+} from "@t3tools/contracts/serverHub";
 import { T, useGT } from "gt-react";
 import {
   CheckIcon,

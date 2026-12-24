@@ -1,5 +1,5 @@
 // Fork: the Tab headers optional feature.
-import type { TabHeaderIcon as TabHeaderIconName } from "@t3tools/contracts";
+import type { TabHeaderIcon as TabHeaderIconName } from "@t3tools/contracts/tabHeaders";
 import {
   Bug,
   Flag,

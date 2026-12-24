@@ -1,9 +1,9 @@
-import {
-  type DesktopHostTelemetrySnapshot,
-  type ResourceTelemetryAggregate,
-  type ResourceTelemetryProcess,
-  type ResourceTelemetrySnapshot,
-} from "@t3tools/contracts";
+import type {
+  DesktopHostTelemetrySnapshot,
+  ResourceTelemetryAggregate,
+  ResourceTelemetryProcess,
+  ResourceTelemetrySnapshot,
+} from "@t3tools/contracts/resourceTelemetry";
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

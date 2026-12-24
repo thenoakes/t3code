@@ -1,6 +1,7 @@
 // Fork: GitHub Actions runs that need a look, in the thread details card. Shows nothing while
 // every workflow outside pull requests last passed and none is running.
-import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { useGT, useMessages } from "gt-react";
 import { memo } from "react";

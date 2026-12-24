@@ -1,16 +1,18 @@
 // Fork: groups the process table by who it belongs to, for the memory indicator.
 import {
   MEMORY_REPORT_PROCESS_LIMIT,
-  type DesktopRendererSurface,
-  type HostMemorySnapshot,
   type MemoryOwner,
   type MemoryProcessRole,
   type MemoryReport,
   type MemoryUsageEntry,
   type MemoryUsageProcess,
-  type ResourceTelemetryProcess,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/forkMemoryReport";
+import type {
+  DesktopRendererSurface,
+  HostMemorySnapshot,
+  ResourceTelemetryProcess,
+} from "@t3tools/contracts/resourceTelemetry";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 
 import type { ClaimedOwner } from "./ProcessOwners.ts";
 

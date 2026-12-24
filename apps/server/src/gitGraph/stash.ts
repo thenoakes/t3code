@@ -2,7 +2,7 @@
 // restored. Each is addressed by its commit, since stash@{n} shifts as others come and go.
 import * as Effect from "effect/Effect";
 
-import type { GitGraphStash } from "@t3tools/contracts";
+import type { GitGraphStash } from "@t3tools/contracts/gitGraph";
 
 import type { GitGraph, GitGraphWriter } from "./GitGraph.ts";
 import { LARGE_OUTPUT_BYTES, type Runner, SMALL_OUTPUT_BYTES, stdoutLines } from "./runner.ts";

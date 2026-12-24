@@ -1,5 +1,6 @@
 // Fork: resets the thread's checkout to a commit from the Git graph, soft, mixed or hard.
-import type { EnvironmentId, GitGraphResetMode } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { GitGraphResetMode } from "@t3tools/contracts/gitGraph";
 import { part, plural, T, useGT, useMessages, Var } from "gt-react";
 import { TriangleAlertIcon } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";

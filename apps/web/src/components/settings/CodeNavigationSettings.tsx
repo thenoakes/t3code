@@ -1,6 +1,6 @@
 // Fork: Nexus code navigation. The language servers that answer go-to-definition and
 // find-references in code views.
-import { LanguageServerConfig } from "@t3tools/contracts";
+import { LanguageServerConfig } from "@t3tools/contracts/languageServer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { T, useGT } from "gt-react";

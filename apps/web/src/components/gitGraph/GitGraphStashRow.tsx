@@ -1,5 +1,5 @@
 // Fork: a stash as a row hanging off the commit it was made on.
-import type { GitGraphStash } from "@t3tools/contracts";
+import type { GitGraphStash } from "@t3tools/contracts/gitGraph";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
 import { useGT } from "gt-react";
 import { ArchiveIcon } from "lucide-react";

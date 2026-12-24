@@ -4,7 +4,7 @@ import type {
   GithubRunJob,
   GithubRunsError,
   GithubRunsRepository,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/githubRuns";
 import type * as Effect from "effect/Effect";
 
 interface WorkflowRunsTarget {

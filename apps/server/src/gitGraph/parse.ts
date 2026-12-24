@@ -4,7 +4,7 @@ import type {
   GitGraphCommitDetails,
   GitGraphRef,
   GitGraphWorkingChanges,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/gitGraph";
 
 export const LOG_FIELDS = [
   "%H",

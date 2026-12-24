@@ -1,6 +1,7 @@
 // Fork: the Tab headers optional feature, as the web reads it from the thread's environment.
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, PreviewTabHeaders, TabHeaderDefinition } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { PreviewTabHeaders, TabHeaderDefinition } from "@t3tools/contracts/tabHeaders";
 
 import { serverEnvironment } from "~/state/server";
 

@@ -5,9 +5,9 @@ import {
   DEFAULT_SERVER_HUB_URL,
   normalizeServerHubUrl,
   serverHubSettingsPatch,
-  type EnvironmentId,
-  type UnifiedSettings,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/serverHub";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { UnifiedSettings } from "@t3tools/contracts/settings";
 import { T, useGT } from "gt-react";
 import { useState } from "react";
 

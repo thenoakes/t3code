@@ -1,7 +1,7 @@
 // Fork: the Git graph's history pages, commit details and message search.
 import * as Effect from "effect/Effect";
 
-import type { GitGraphScope } from "@t3tools/contracts";
+import type { GitGraphScope } from "@t3tools/contracts/gitGraph";
 
 import type { GitGraph } from "./GitGraph.ts";
 import {

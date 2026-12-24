@@ -1,5 +1,5 @@
 // Fork: pure helpers for the sidebar memory indicator.
-import type { MemoryReport, MemoryUsageEntry } from "@t3tools/contracts";
+import type { MemoryReport, MemoryUsageEntry } from "@t3tools/contracts/forkMemoryReport";
 
 export type MemoryTone = "normal" | "warning" | "critical" | "unknown";
 
