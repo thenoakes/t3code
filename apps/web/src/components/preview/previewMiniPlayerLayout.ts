@@ -23,6 +23,11 @@ export const PREVIEW_MINI_PLAYER_MIN_SIZE = { width: 240, height: 150 } as const
 
 export interface PreviewMiniPlayerFrame extends PreviewMiniPlayerPosition, PreviewMiniPlayerSize {}
 
+export interface PreviewMiniPlayerSourceSize extends PreviewMiniPlayerSize {
+  /** Height of the control bar the frame holds below the picture, in CSS pixels. */
+  readonly barHeight?: number;
+}
+
 export function resolvePreviewMiniPlayerSourceSize(
   viewport: PreviewViewportSetting,
   fittedSourceContent: BrowserSurfaceContentPresentation | null,
@@ -112,24 +117,39 @@ const availableArea = (
     PREVIEW_MINI_PLAYER_EDGE_GAP * 2,
 });
 
+// Fork: the Nexus title bar sits above the picture, so it counts with any control bar below it.
+const frameBarHeight = (source: PreviewMiniPlayerSourceSize) =>
+  (source.barHeight ?? 0) + PREVIEW_MINI_PLAYER_TITLE_BAR_HEIGHT;
+
+const widthForPictureHeight = (height: number, source: PreviewMiniPlayerSize) =>
+  (height * source.width) / source.height;
+
+// The minimum and default sizes are the picture's, so the control bar does not make a player narrower.
 const minimumPreviewMiniPlayerWidth = (source: PreviewMiniPlayerSize) =>
-  (PREVIEW_MINI_PLAYER_MIN_SIZE.height * source.width) / source.height;
+  widthForPictureHeight(PREVIEW_MINI_PLAYER_MIN_SIZE.height, source);
 
 function fitPreviewMiniPlayerWidth(
   desiredWidth: number,
-  source: PreviewMiniPlayerSize,
+  source: PreviewMiniPlayerSourceSize,
   max: PreviewMiniPlayerSize,
   minimumWidth = minimumPreviewMiniPlayerWidth(source),
 ): PreviewMiniPlayerSize {
-  const aspectRatio = source.width / source.height;
+  const barHeight = frameBarHeight(source);
+  // Short of height, the bar narrows the player only while its controls still fit. Below that the
+  // picture gives up height instead, with space beside it.
+  const maxWidthForHeight = Math.max(
+    widthForPictureHeight(max.height - barHeight, source),
+    Math.min(widthForPictureHeight(max.height, source), PREVIEW_MINI_PLAYER_MIN_SIZE.width),
+  );
   const width = Math.min(
     Math.max(desiredWidth, minimumWidth),
     Math.max(1, max.width),
-    Math.max(1, (max.height - PREVIEW_MINI_PLAYER_TITLE_BAR_HEIGHT) * aspectRatio),
+    Math.max(1, maxWidthForHeight),
   );
+  const pictureHeight = (width * source.height) / source.width;
   return {
     width: Math.round(width),
-    height: Math.round(width / aspectRatio) + PREVIEW_MINI_PLAYER_TITLE_BAR_HEIGHT,
+    height: Math.round(Math.min(pictureHeight + barHeight, Math.max(pictureHeight, max.height))),
   };
 }
 
@@ -235,7 +255,7 @@ export function clampPreviewMiniPlayerPosition(
 export function resolvePreviewMiniPlayerFrame(input: {
   readonly width: number | null;
   readonly position: PreviewMiniPlayerPosition | null;
-  readonly source: PreviewMiniPlayerSize;
+  readonly source: PreviewMiniPlayerSourceSize;
   readonly container: PreviewMiniPlayerSize;
   readonly obstacles?: PreviewMiniPlayerObstacles;
 }): PreviewMiniPlayerFrame {
@@ -284,7 +304,7 @@ export function resizePreviewMiniPlayer(input: {
   readonly start: PreviewMiniPlayerFrame;
   readonly direction: BrowserViewportResizeDirection;
   readonly delta: PreviewMiniPlayerPosition;
-  readonly source: PreviewMiniPlayerSize;
+  readonly source: PreviewMiniPlayerSourceSize;
   readonly container: PreviewMiniPlayerSize;
   readonly obstacles?: PreviewMiniPlayerObstacles;
 }): PreviewMiniPlayerFrame {
@@ -318,8 +338,13 @@ export function resizePreviewMiniPlayer(input: {
         : floor - ceiling - PREVIEW_MINI_PLAYER_EDGE_GAP * 2,
   };
   const desiredWidth = start.width + (east ? delta.x : west ? -delta.x : 0);
-  const desiredHeight =
-    start.height - PREVIEW_MINI_PLAYER_TITLE_BAR_HEIGHT + (south ? delta.y : north ? -delta.y : 0);
+  // The second width is that of a frame too short to hold the whole picture above its bar.
+  const startHeightWidth = Math.max(
+    widthForPictureHeight(start.height - frameBarHeight(source), source),
+    Math.min(start.width, widthForPictureHeight(start.height, source)),
+  );
+  const desiredHeightWidth =
+    startHeightWidth + widthForPictureHeight(south ? delta.y : north ? -delta.y : 0, source);
   const horizontal = east || west;
   const vertical = north || south;
   const aspectRatio = source.width / source.height;
@@ -327,10 +352,10 @@ export function resizePreviewMiniPlayer(input: {
   // directions.
   const desired =
     horizontal && vertical
-      ? (desiredWidth + desiredHeight / aspectRatio) / (1 + 1 / aspectRatio ** 2)
+      ? (desiredWidth + desiredHeightWidth / aspectRatio ** 2) / (1 + 1 / aspectRatio ** 2)
       : horizontal
         ? desiredWidth
-        : desiredHeight * aspectRatio;
+        : desiredHeightWidth;
   const size = fitPreviewMiniPlayerWidth(
     desired,
     source,
