@@ -24,3 +24,4 @@ scripts/resolve-nightly-release.ts
 scripts/smoke-cli-archive.ts
 # Upstream eval that imports the mobile apps' search code.
 evals/thread-search
+scripts/generate-mobile-wrapped.ts
