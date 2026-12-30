@@ -1,6 +1,6 @@
 # Nexus features
 
-Nexus is a fork of T3 Code. Everything in the rest of this guide applies, except that the mobile apps are not offered and only Claude and Codex are available as providers. This page covers what Nexus adds.
+Nexus is a fork of T3 Code. Everything in the rest of this guide applies, except that the mobile apps are not offered and only Claude and Codex are available as providers. This page covers what Nexus adds. The screenshots show a made-up project.
 
 ## Build details and updates
 
@@ -20,11 +20,21 @@ Run **Triage an issue** from the command palette, or `nexus triage` in a termina
 
 ## Memory
 
-The figure in the sidebar footer is how much memory Nexus and everything it started are using on this machine. The dot beside it follows macOS's memory pressure. Click it to see each thread's agent, terminal and browser tab, largest first, with **Stop** or **Close** to free memory.
+The figure in the sidebar footer is how much memory Nexus and everything it started are using on this machine. The dot beside it follows macOS's memory pressure. Click it to see each thread's agent, terminal and browser tab, largest first, with **Stop** or **Close** to free memory. Use it to find an agent or tab that is holding memory you need back.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./images/nexus/memory-dark.webp" />
+  <img src="./images/nexus/memory-light.webp" width="514" alt="The memory list above the sidebar footer: a total, macOS's memory pressure and swap, then Nexus, the processes it started and a thread's Claude agent with a Stop button" />
+</picture>
 
 ## Git graph
 
-The **Git graph** tab shows the history of the thread's checkout. Open it from the right panel's new-tab menu (`G`) or the command palette. It keeps itself up to date: commits, checkouts, fetches and branch changes appear as they happen, wherever they were made, including by agents in other worktrees and in your terminal.
+The **Git graph** tab shows the history of the thread's checkout. Open it from the right panel's new-tab menu (`G`) or the command palette. It keeps itself up to date: commits, checkouts, fetches and branch changes appear as they happen, wherever they were made, including by agents in other worktrees and in your terminal. Use it to see where each thread's branch stands when several are in progress.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./images/nexus/git-graph-dark.webp" />
+  <img src="./images/nexus/git-graph-light.webp" alt="A thread beside the Git graph tab, which shows uncommitted changes, a stash, local and remote branches, tags and merged pull requests" />
+</picture>
 
 - Click a commit to see its files as diffs. Cmd-click (Ctrl-click) a second commit to compare the two, and press `Enter` to open the comparison in the Diff panel.
 - Branches checked out in other worktrees are marked, with the threads using them.
@@ -40,7 +50,12 @@ The **Git graph** tab shows the history of the thread's checkout. Open it from t
 
 ## GitHub
 
-The **GitHub** tab (`I` in the new-tab menu) shows the repository's GitHub Actions runs. It starts with the ones that aren't on a pull request, such as deploys, releases and scheduled jobs; choose **All** to include the rest. **Latest per workflow** keeps a broken workflow in view however many runs came after it.
+The **GitHub** tab (`I` in the new-tab menu) shows the repository's GitHub Actions runs. It starts with the ones that aren't on a pull request, such as deploys, releases and scheduled jobs; choose **All** to include the rest. **Latest per workflow** keeps a broken workflow in view however many runs came after it. It needs a GitHub remote and a GitHub account connected to Nexus.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./images/nexus/github-actions-dark.webp" />
+  <img src="./images/nexus/github-actions-light.webp" width="539" alt="The GitHub tab with a failed nightly backup opened, showing its jobs, the end of the log and buttons to fix it in the thread or re-run it" />
+</picture>
 
 Click a run to see its jobs and, if it failed, the log up to the error. **Fix in this thread** puts the failure in the message box for you to send, and **Re-run failed jobs** runs them again.
 
@@ -50,11 +65,22 @@ Thread details shows a **GitHub Actions** section while a workflow outside pull 
 
 The **Cleanup** tab (`C` in the new-tab menu) lists a repository's worktrees, local branches and stale pull requests, with what each holds that exists nowhere else, what uses it and how much disk it takes. Nexus decides nothing for you: remove items one at a time, and it warns before you lose uncommitted files or commits that aren't on a remote. **Fetch remotes** prunes deleted remote branches first, so merged and deleted branches show as such.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./images/nexus/cleanup-dark.webp" />
+  <img src="./images/nexus/cleanup-light.webp" width="539" alt="The Cleanup tab listing four worktrees with their size, whether they are merged, and how many uncommitted files and unpushed commits each holds" />
+</picture>
+
 ## Nexus tools
 
 **Settings → Nexus tools** holds features that are only useful with a particular setup. Each has its own switch; while one is off, it does nothing and its parts of the app are hidden.
 
-- **Code navigation** (on by default): Cmd-click (Ctrl-click) a symbol in the Diff, pull request and file tabs to go to its definition, or right-click to find its references. Agents in a thread can make the same lookups. Add a language server from the presets (TypeScript and JavaScript, Go, Rust, Python, Swift) or your own.
+- **Code navigation** (on by default, but does nothing until you add a language server): Cmd-click (Ctrl-click) a symbol in the Diff, pull request and file tabs to go to its definition, or right-click to find its references. Agents in a thread can make the same lookups. Add a language server from the presets (TypeScript and JavaScript, Go, Rust, Python, Swift) or your own.
+
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./images/nexus/code-navigation-dark.webp" />
+    <img src="./images/nexus/code-navigation-light.webp" alt="A TypeScript file with a list of the six references to its Tide type, in two files" />
+  </picture>
+
 - **Folder environments** (on by default): agents and language servers get the tool versions your shell picks in their folder, so a project pinned to a Node version with mise, fnm or nvm gets that Node. Nexus runs your login shell once in the folder and once in your home folder, and applies what differs. When a folder changes anything, an **env** chip in the thread header lists the changes; it shows **env !** when reading the folder failed or took more than 10 seconds. Fish and POSIX shells on macOS and Linux are supported.
 - **Server hub**: connects to a local server hub, a separate program that runs a project's dev servers in any checkout. It adds a **Dev clients** tab for starting, stopping and opening them, shows on each thread how many are running, and gives agents the hub's tools.
 - **Tab headers**: send your own request headers from browser tabs, with a value per tab. See [Browser tab labels, headers and comparisons](./browser-tabs.md).

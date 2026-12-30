@@ -12,16 +12,34 @@ It stays close to upstream and takes its changes daily. On top it removes what t
 
 ## What Nexus adds
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/user/images/nexus/git-graph-dark.webp" />
+  <img src="./docs/user/images/nexus/git-graph-light.webp" alt="A thread beside the Git graph tab, which shows uncommitted changes, a stash, local and remote branches, tags and merged pull requests" />
+</picture>
+
 - **Git graph**: a history graph of each thread's checkout, with commit diffs, comparisons, push, search and the worktrees each branch is checked out in.
-- **Cleanup**: what each worktree, branch and stale pull request holds that exists nowhere else, and how much disk it takes, so you can remove them safely.
+- **Cleanup**: what each worktree, branch and stale pull request holds that exists nowhere else, and how much disk it takes, so you can decide what to remove.
+- **GitHub Actions**: a repository's workflow runs, including deploys, releases and scheduled jobs that no pull request shows, with the log of a failed run.
 - **Memory**: how much memory each thread's agent, terminal and browser tab uses, in the sidebar.
-- **Code navigation**: go to definition and find references in diffs and files through language servers, for you and for agents.
-- **Browser tools**: tab labels, per-tab request headers, two tabs side by side with linked sizes, and breakpoint widths.
+- **Code navigation**: go to definition and find references in diffs and files, for you and for agents. You add a language server for each language.
+- **Folder environments**: agents get the tool versions your shell picks in the project's folder, such as a Node version pinned with mise, fnm or nvm.
+- **Browser tools**: tab labels and two tabs side by side with linked sizes. Per-tab request headers and breakpoint widths are off by default.
 - **Update from the app**: rebuild from your checkout, see each stage, restart when you choose.
 - **Optional tools** for particular setups, off by default: a local dev-server hub and sign-in checks for the CLIs agents rely on.
 - **No usage data** is ever sent. Nexus has its own name, icon, theme and data folder (`~/.nexus`), so it runs beside an installed T3 Code.
 
-See [Nexus features](docs/user/nexus.md) for how to use them.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/user/images/nexus/cleanup-dark.webp" />
+    <img src="./docs/user/images/nexus/cleanup-light.webp" width="49%" alt="The Cleanup tab listing four worktrees with their size, whether they are merged, and how many uncommitted files and unpushed commits each holds" />
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/user/images/nexus/github-actions-dark.webp" />
+    <img src="./docs/user/images/nexus/github-actions-light.webp" width="49%" alt="The GitHub tab with a failed nightly backup opened, showing its jobs, the end of the log and buttons to fix it in the thread or re-run it" />
+  </picture>
+</p>
+
+See [Nexus features](docs/user/nexus.md) for how to use them. The screenshots show a made-up project.
 
 ## What it removes
 
