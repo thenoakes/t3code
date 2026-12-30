@@ -8,6 +8,7 @@ import { CheckIcon } from "lucide-react";
 import { mSource } from "gt-react";
 import { useEffect, useState } from "react";
 
+import { ensureLocalApi } from "~/localApi";
 import { cn } from "~/lib/utils";
 import {
   getNexusBuildBridge,
@@ -17,7 +18,7 @@ import {
 } from "~/state/nexusBuild";
 import { useEnvironmentQuery } from "~/state/query";
 import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
-import { UPSTREAM_PRODUCT_NAME } from "@t3tools/shared/forkBrand";
+import { FORK_DOWNLOAD_URL, UPSTREAM_PRODUCT_NAME } from "@t3tools/shared/forkBrand";
 import { NexusWordmark } from "../NexusWordmark";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
@@ -25,7 +26,7 @@ import { PreviewCard, PreviewCardPopup, PreviewCardTrigger } from "../ui/preview
 
 const UNAVAILABLE_REASONS: Record<NonNullable<NexusBuildStatus["updateUnavailable"]>, string> = {
   development: "This is a development build; it reloads as you edit.",
-  "no-source": "This build doesn't record which checkout it came from.",
+  "no-source": "To update, download the newest release and replace the app.",
   "not-on-nexus": "Update builds the checkout, which isn't on the nexus branch.",
   "uncommitted-changes": "Update builds the checkout, which has uncommitted changes.",
   "unsupported-platform":
@@ -244,7 +245,9 @@ function BuildDetails({ status }: { status: NexusBuildStatus }) {
       <div className="flex flex-col gap-1.5">
         <div>
           {behind === null
-            ? "Can't compare with the nexus branch."
+            ? status.updateUnavailable === "no-source"
+              ? "Downloaded build."
+              : "Can't compare with the nexus branch."
             : behind === 0
               ? "Up to date with the nexus branch."
               : `${plural(behind, "commit")} behind the nexus branch:`}
@@ -274,6 +277,16 @@ function BuildDetails({ status }: { status: NexusBuildStatus }) {
       ) : status.updateUnavailable ? (
         <div className="text-muted-foreground text-xs">
           {UNAVAILABLE_REASONS[status.updateUnavailable]}
+          {status.updateUnavailable === "no-source" ? (
+            <Button
+              size="sm"
+              variant="outline"
+              className="mt-2 w-full"
+              onClick={() => void ensureLocalApi().shell.openExternal(FORK_DOWNLOAD_URL)}
+            >
+              Open releases
+            </Button>
+          ) : null}
         </div>
       ) : (
         <Button

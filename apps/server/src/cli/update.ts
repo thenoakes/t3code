@@ -83,10 +83,10 @@ const decodeReleaseIndex = Schema.decodeUnknownEffect(Schema.fromJsonString(Rele
 const RELEASE_INDEX_TIMEOUT = Duration.seconds(30);
 const RELEASE_INDEX_MAX_PAGES = 10;
 
-// Fork: Nexus publishes no releases yet.
+// Fork: Nexus releases carry the Mac app only, not a command-line archive.
 const FORK_UPDATE_HINT = FORK_USES_UPSTREAM_IDENTITY
   ? ""
-  : " Nexus updates by rebuilding: use Update in the Mac app, or pull its checkout and rebuild.";
+  : " Update the Mac app instead, or pull this server's checkout and rebuild it.";
 
 const isPinnedRuntimeInstallError = Schema.is(PinnedRuntimeInstallError);
 

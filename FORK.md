@@ -159,11 +159,26 @@ version into a manifest.
 ## Links and updates
 
 `FORK_REPOSITORY` in `forkBrand.ts` is where releases and issues are looked for, so `nexus update`,
-background-service installs and triage never reach T3 Code's. Nexus publishes no releases yet, so
-the first two stop with an error instead of installing upstream over Nexus's data.
+background-service installs and triage never reach T3 Code's. Nexus releases carry only the
+Mac app, so the first two stop with an error instead of installing upstream over Nexus's data.
 `apps/server/src/fork/triagePlaybook.ts` rewrites upstream's triage playbook for Nexus. SSH
 environments still run upstream's `t3` release in `~/.t3` on the host, because Nexus has no archives
 to send there. Links to T3's documentation, privacy policy and services stay as they are.
+
+## Publishing a release
+
+`fork/release-mac.sh` builds a signed, notarized DMG in `release/public/<tag>`, checks that macOS
+accepts it and that it holds neither this Mac's home folder path nor a secret from `.env`. With
+`--draft` it also uploads the DMG to a draft GitHub release, which only becomes public, and only
+then gets its tag, when published on GitHub.
+
+- Tags are `nexus-<version>`, with `-2` and so on for later releases on one day. A `v` prefix would
+  make `nexus update` and triage take the tag for a command-line release.
+- `NEXUS_RELEASE=1` leaves the checkout's path out of the app, so its popover offers the releases
+  page instead of Update.
+- Apple silicon only: an Intel build needs the `x86_64-apple-darwin` Rust target, which Homebrew's
+  Rust does not include.
+- `fork/brand/dmg-background.svg` replaces upstream's installer artwork, which shows T3's logo.
 
 ## Building the Mac app
 

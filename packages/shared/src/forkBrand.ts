@@ -15,10 +15,10 @@ export const UPSTREAM_REPOSITORY = "pingdotgg/t3code";
 export const FORK_REPOSITORY = underTest ? UPSTREAM_REPOSITORY : "thenoakes/t3code";
 export const FORK_REPOSITORY_URL = `https://github.com/${FORK_REPOSITORY}`;
 export const FORK_DEFAULT_BRANCH = underTest ? "main" : "nexus";
-/** How to get the app: build instructions, until Nexus publishes installers. */
+/** Where to download the app. */
 export const FORK_DOWNLOAD_URL = underTest
   ? "https://t3.codes/download"
-  : `${FORK_REPOSITORY_URL}#build-and-install-macos`;
+  : `${FORK_REPOSITORY_URL}/releases`;
 
 // The server and desktop bundles have these filled in by scripts/lib/fork-brand-plugin.ts.
 const baked = (value: string) => (value.startsWith("__") ? undefined : value);

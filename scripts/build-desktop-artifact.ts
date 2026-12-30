@@ -2768,7 +2768,10 @@ export const stageDesktopDmgBackground = Effect.fn("stageDesktopDmgBackground")(
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const sourcePath = path.join(stageResourcesDir, "dmg", `dmg-background-${channel}.svg`);
+  // Fork: upstream's artwork carries T3's name and logo.
+  const sourcePath = FORK_USES_UPSTREAM_IDENTITY
+    ? path.join(stageResourcesDir, "dmg", `dmg-background-${channel}.svg`)
+    : path.join(yield* RepoRoot, "fork/brand/dmg-background.svg");
   if (!(yield* fs.exists(sourcePath))) {
     return yield* new DesktopDmgBackgroundSourceMissingError({ channel, sourcePath });
   }
@@ -3019,13 +3022,15 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
   arch?: typeof BuildArch.Type,
   officeUnpack: readonly string[] = [],
 ) {
+  // Fork: people see Nexus's version; Electron reads upstream's from package.json.
+  const forkBuild = FORK_USES_UPSTREAM_IDENTITY ? undefined : resolveForkBuild(yield* RepoRoot);
   const buildConfig: Record<string, unknown> = {
     afterPack: (yield* Path.Path).join(yield* RepoRoot, "scripts/prepare-server-compile-cache.cjs"),
     appId: DESKTOP_APP_ID,
     productName: resolveDesktopProductName(version),
     artifactName: FORK_USES_UPSTREAM_IDENTITY
       ? "T3-Code-${version}-${arch}.${ext}"
-      : `${FORK_PRODUCT_NAME}-\${version}-\${arch}.\${ext}`,
+      : `${FORK_PRODUCT_NAME}-${forkBuild?.version ?? "${version}"}-\${arch}.\${ext}`,
     electronLanguages: [...DESKTOP_ELECTRON_LANGUAGES],
     // runAsNode stays on: the app starts its server, helpers and the `t3` shim by running this
     // binary as Node, and that mode still accepts inspector flags.
@@ -3086,7 +3091,6 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
   if (platform === "mac") {
     const path = yield* Path.Path;
     const repoRoot = yield* RepoRoot;
-    const forkBuild = FORK_USES_UPSTREAM_IDENTITY ? undefined : resolveForkBuild(repoRoot);
     buildConfig.afterPack = path.join(repoRoot, "scripts/macos-after-pack.ts");
     buildConfig.mac = {
       target: target === "dmg" ? [target, "zip"] : [target],
@@ -3104,7 +3108,6 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
         },
       ],
       category: "public.app-category.developer-tools",
-      // Fork: Finder shows Nexus's version. Electron reads upstream's from package.json.
       ...(forkBuild === undefined ? {} : { bundleShortVersion: forkBuild.version }),
       extendInfo: {
         CFBundleIconName: "app-icon",
@@ -3165,7 +3168,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
   if (platform === "mac" && target === "dmg") {
     buildConfig.dmg = {
       // Finder caches DMG backgrounds by volume name; give each installer its own.
-      title: `${resolveDesktopProductName(version)} ${version} Installer`,
+      title: `${resolveDesktopProductName(version)} ${forkBuild?.version ?? version} Installer`,
       background: `dmg/dmg-background-${updateChannel}.png`,
       window: {
         width: 640,
@@ -4492,7 +4495,10 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     ...(FORK_USES_UPSTREAM_IDENTITY
       ? {}
       : {
-          nexusSourceRoot: repoRoot,
+          // A published build has no checkout to update from, and the path names the builder.
+          ...((yield* Config.Boolean("NEXUS_RELEASE").pipe(Config.withDefault(false)))
+            ? {}
+            : { nexusSourceRoot: repoRoot }),
           nexusBuiltAt: DateTime.formatIso(yield* DateTime.now),
         }),
     private: true,

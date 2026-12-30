@@ -27,6 +27,12 @@ See [Nexus features](docs/user/nexus.md) for how to use them.
 
 The mobile apps, the marketing site and translations other than English. Providers other than Claude and Codex are switched off. See [FORK.md](FORK.md) for the details.
 
+## Download (macOS)
+
+Get the newest DMG from [Releases](https://github.com/thenoakes/t3code/releases), open it and drag Nexus into Applications. It is signed and notarized, and needs a Mac with Apple silicon and Claude Code or Codex installed and signed in. To update, download a newer release and replace the app.
+
+If there is no release yet, or you have an Intel Mac, build it yourself.
+
 ## Build and install (macOS)
 
 You need [Vite+](https://viteplus.dev/guide/) (`vp`, which provides the pinned Node version), [Rust](https://rustup.rs) 1.95 or later, and Claude Code or Codex installed and signed in.
@@ -41,7 +47,7 @@ The script builds the app from your checkout and installs it as `/Applications/N
 
 To run from source instead, use `vp run dev` (web) or `vp run dev:desktop` (desktop app), as for upstream: see [docs/operations/00_development.md](docs/operations/00_development.md).
 
-There are no packaged downloads yet. A Nexus version is the date of the commit it was built from, such as `2026.12.30`.
+A Nexus version is the date of the commit it was built from, such as `2026.12.30`.
 
 ## Documentation
 

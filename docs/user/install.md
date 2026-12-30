@@ -1,6 +1,6 @@
 # Install T3 Code
 
-> **Nexus:** the commands and downloads on this page install T3 Code, not Nexus. To install Nexus, [build it from its checkout](../../README.md#build-and-install-macos).
+> **Nexus:** the commands and downloads on this page install T3 Code, not Nexus. To install Nexus, see [Download](../../README.md#download-macos).
 
 T3 Code runs coding agents on your computer (or server) and lets you control them from the desktop app, web app, or mobile app. Install T3 Code on the machine where your agents will run first.
 

@@ -8,11 +8,11 @@ Click the **Nexus** wordmark at the top of the sidebar to see your version, the 
 
 **Update** pulls the latest commits into that checkout, rebuilds the app and shows each stage as it goes. When the build is ready, choose **Restart now** to install it. If threads are running on this Mac, the button says **Restart anyway**, because restarting interrupts them. If a stage fails, the popover shows its output and offers **Retry**.
 
-Update is available in the Mac app when the checkout is on the `nexus` branch with no uncommitted changes. Otherwise the popover says why it can't update.
+Update is available in the Mac app when the checkout is on the `nexus` branch with no uncommitted changes. Otherwise the popover says why it can't update. An app you downloaded has no checkout: choose **Open releases** to get a newer one, then replace the app.
 
 A Nexus version is the date of its newest commit, such as `2026.12.30`. **Settings → About** and `nexus --version` show it too.
 
-A Nexus server on another machine is updated by rebuilding it from its own checkout. `nexus update` and background-service installs need published releases, which Nexus doesn't have yet.
+A Nexus server on another machine is updated by rebuilding it from its own checkout. `nexus update` and background-service installs don't work: Nexus releases contain only the Mac app.
 
 ## Report a problem
 
