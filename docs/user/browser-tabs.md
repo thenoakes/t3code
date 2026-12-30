@@ -34,6 +34,11 @@ A header is only sent once a tab has a value for it. To set one, click the tags 
 
 With two or more browser tabs open, maximize the panel and click the columns button beside a tab's address bar, then pick the tab to show beside it.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./images/nexus/browser-compare-dark.webp" />
+  <img src="./images/nexus/browser-compare-light.webp" alt="Two tabs labelled Current and Compact side by side at 640 pixels wide. Compact sends a header, and the site returns a different layout for it" />
+</picture>
+
 - Click either side to choose which one your keyboard shortcuts and the panel's tabs act on. Picking another browser tab from the panel's tabs while the right side is chosen replaces that side.
 - The arrow button opens the page from one side on the other.
 - The link button gives both sides the same viewport size. Every resize on one side, from the handles, the device toolbar or a breakpoint, then applies to both.
