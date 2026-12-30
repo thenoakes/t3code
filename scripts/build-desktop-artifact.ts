@@ -71,9 +71,12 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import {
   FORK_APP_ID,
   FORK_PRODUCT_NAME,
+  FORK_REPOSITORY_URL,
   FORK_URL_SCHEME,
   FORK_USES_UPSTREAM_IDENTITY,
 } from "@t3tools/shared/forkBrand";
+
+import { resolveForkBuild } from "./lib/fork-version.ts";
 
 const LINUX_ICON_SIZES = [16, 22, 24, 32, 48, 64, 128, 256, 512] as const;
 // Fork: packaged with the Nexus id, name and scheme.
@@ -3083,6 +3086,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
   if (platform === "mac") {
     const path = yield* Path.Path;
     const repoRoot = yield* RepoRoot;
+    const forkBuild = FORK_USES_UPSTREAM_IDENTITY ? undefined : resolveForkBuild(repoRoot);
     buildConfig.afterPack = path.join(repoRoot, "scripts/macos-after-pack.ts");
     buildConfig.mac = {
       target: target === "dmg" ? [target, "zip"] : [target],
@@ -3100,6 +3104,8 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
         },
       ],
       category: "public.app-category.developer-tools",
+      // Fork: Finder shows Nexus's version. Electron reads upstream's from package.json.
+      ...(forkBuild === undefined ? {} : { bundleShortVersion: forkBuild.version }),
       extendInfo: {
         CFBundleIconName: "app-icon",
         // macOS 26 offers Messages/Mail codes in every text field unless opted out.
@@ -4494,7 +4500,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     description:
       "T3 Code is an open-source desktop app for coding agents. Work with your existing agent subscriptions, review code changes, and run commands in your projects. Connect from desktop, web, or mobile to continue working remotely.",
     license: "MIT",
-    homepage: "https://t3.codes",
+    homepage: FORK_USES_UPSTREAM_IDENTITY ? "https://t3.codes" : FORK_REPOSITORY_URL,
     author: "T3 Tools",
     main: "apps/desktop/dist-electron/boot.cjs",
     build: yield* createBuildConfig(

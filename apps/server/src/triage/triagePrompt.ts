@@ -1,4 +1,11 @@
 import { serializeComposerFileLink } from "@t3tools/shared/composerTrigger";
+import {
+  FORK_DEFAULT_BRANCH,
+  FORK_REPOSITORY_URL,
+  FORK_USES_UPSTREAM_IDENTITY,
+} from "@t3tools/shared/forkBrand";
+
+import { forkBuildFacts, forkTriagePlaybook } from "../fork/triagePlaybook.ts";
 
 /** Keep TRIAGE_PLAYBOOK byte-identical to .github/triage/PLAYBOOK.md after unescaping backticks and backslashes. */
 
@@ -201,7 +208,7 @@ ${
 
 ---
 
-${TRIAGE_PLAYBOOK}`;
+${FORK_USES_UPSTREAM_IDENTITY ? TRIAGE_PLAYBOOK : forkTriagePlaybook(TRIAGE_PLAYBOOK)}`;
 
 /** A clone the server made before the session started, or why it could not. */
 export type TriageSourceClone =
@@ -262,8 +269,8 @@ Clone it as step 4 describes.
   }
   const verb = clone._tag === "cloned" ? "The server cloned" : "The server is cloning";
   const what =
-    clone.ref === "main"
-      ? `main, since its version (${clone.serverVersion}) has no release tag`
+    clone.ref === FORK_DEFAULT_BRANCH
+      ? `${FORK_DEFAULT_BRANCH}, since its version (${clone.serverVersion}) has no release tag`
       : `the source for its own version (${clone.serverVersion})`;
   const wait =
     clone._tag === "cloned"
@@ -304,8 +311,8 @@ ${entry.before}
 - OS: ${input.os}
 - Node: ${input.nodeVersion}
 ${entry.after === undefined ? "" : `${entry.after}\n`}- Server process: ${input.server}
-- Repo: https://github.com/pingdotgg/t3code
-${input.entry.kind === "app" ? IN_APP_SECTION : ""}${input.sourceClone === undefined ? "" : sourceSection(input.sourceClone)}
+- Repo: ${FORK_REPOSITORY_URL}
+${forkBuildFacts()}${input.entry.kind === "app" ? IN_APP_SECTION : ""}${input.sourceClone === undefined ? "" : sourceSection(input.sourceClone)}
 ## Paths
 
 - State dir: ${input.paths.stateDir}

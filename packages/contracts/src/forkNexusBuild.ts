@@ -24,7 +24,10 @@ export const NexusBuildPhase = Schema.Literals([
 export type NexusBuildPhase = typeof NexusBuildPhase.Type;
 
 export const NexusBuildStatusSchema = Schema.Struct({
+  /** The upstream version this build is based on. */
   version: Schema.String,
+  /** Nexus's own version; null when run from source. */
+  nexusVersion: Schema.NullOr(Schema.String),
   /** The commit this build came from; the checkout's HEAD in a development build. */
   commit: Schema.NullOr(Schema.String),
   builtAt: Schema.NullOr(Schema.String),

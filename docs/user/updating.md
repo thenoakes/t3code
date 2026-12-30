@@ -1,5 +1,7 @@
 # Updating T3 Code
 
+> **Nexus:** Nexus updates by rebuilding from its checkout, so the update commands and tracks on this page don't apply to it. See [Build details and updates](./nexus.md#build-details-and-updates).
+
 T3 Code clients and servers can run on different machines and must share a compatible orchestration protocol. When a server or provider is behind, the sidebar update button and **Settings → Environments** handle updates.
 
 ## Update everything at once

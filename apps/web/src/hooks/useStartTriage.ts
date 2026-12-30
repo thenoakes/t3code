@@ -6,6 +6,7 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { FORK_USES_UPSTREAM_IDENTITY } from "@t3tools/shared/forkBrand";
 import { useRouter } from "@tanstack/react-router";
 import { type M, useMessages, msg } from "gt-react";
 
@@ -18,7 +19,7 @@ import { writeTextToClipboard } from "./useCopyToClipboard";
 import { useNewThreadHandler } from "./useHandleNewThread";
 import { useScratchProject } from "./useScratchProject";
 
-export const TRIAGE_CLI_COMMAND = "npx t3 triage";
+export const TRIAGE_CLI_COMMAND = FORK_USES_UPSTREAM_IDENTITY ? "npx t3 triage" : "nexus triage";
 
 const copyTriageCliCommand = (m: M) =>
   writeTextToClipboard(TRIAGE_CLI_COMMAND, {

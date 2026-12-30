@@ -9,6 +9,7 @@ import {
   updateFeedFileName,
   type CliReleaseChannel,
 } from "@t3tools/shared/cliRelease";
+import { FORK_REPOSITORY, FORK_USES_UPSTREAM_IDENTITY } from "@t3tools/shared/forkBrand";
 import * as Cause from "effect/Cause";
 import * as Console from "effect/Console";
 import * as Duration from "effect/Duration";
@@ -81,6 +82,11 @@ const decodeReleaseIndex = Schema.decodeUnknownEffect(Schema.fromJsonString(Rele
 
 const RELEASE_INDEX_TIMEOUT = Duration.seconds(30);
 const RELEASE_INDEX_MAX_PAGES = 10;
+
+// Fork: Nexus publishes no releases yet.
+const FORK_UPDATE_HINT = FORK_USES_UPSTREAM_IDENTITY
+  ? ""
+  : " Nexus updates by rebuilding: use Update in the Mac app, or pull its checkout and rebuild.";
 
 const isPinnedRuntimeInstallError = Schema.is(PinnedRuntimeInstallError);
 
@@ -177,10 +183,12 @@ export const resolveNewestVersion = Effect.fn("cli.update.resolve_newest")(funct
       reason:
         githubToken === undefined
           ? `No published preview release was found. If it's behind auth, run \`${command}\`.`
-          : "No preview release was found. Make sure your GitHub token has access to pingdotgg/t3code.",
+          : `No preview release was found. Make sure your GitHub token has access to ${FORK_REPOSITORY}.`,
     });
   }
-  return yield* new CliUpdateError({ reason: `No published ${channel} release was found.` });
+  return yield* new CliUpdateError({
+    reason: `No published ${channel} release was found.${FORK_UPDATE_HINT}`,
+  });
 });
 
 /** The version an update mirror's feed file for this platform offers on `channel`. */
@@ -689,13 +697,15 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
       if (githubToken === undefined) {
         return Effect.fail(
           new CliUpdateError({
-            reason: `No release archive was found for t3@${targetVersion}. If it's behind auth, run \`${retryCommand}\`.`,
+            reason: FORK_USES_UPSTREAM_IDENTITY
+              ? `No release archive was found for t3@${targetVersion}. If it's behind auth, run \`${retryCommand}\`.`
+              : `No Nexus release ${targetVersion} was found.${FORK_UPDATE_HINT}`,
           }),
         );
       }
       return Effect.fail(
         new CliUpdateError({
-          reason: `No release archive was found for t3@${targetVersion}. Make sure the release exists and your GitHub token has access to pingdotgg/t3code.`,
+          reason: `No release archive was found for t3@${targetVersion}. Make sure the release exists and your GitHub token has access to ${FORK_REPOSITORY}.`,
         }),
       );
     }),

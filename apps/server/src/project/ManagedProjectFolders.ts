@@ -3,6 +3,7 @@ import { GitCommandError, type GitManagerServiceError } from "@t3tools/contracts
 import type { ProjectScript } from "@t3tools/contracts/project";
 import { VcsProcessSpawnError } from "@t3tools/contracts/vcs";
 import { foldLatinDiacritics, newProjectFolderName } from "@t3tools/shared/path";
+import { FORK_REPOSITORY_URL, FORK_USES_UPSTREAM_IDENTITY } from "@t3tools/shared/forkBrand";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -214,7 +215,7 @@ function namedProjectReadme(name: string): string {
     "",
     `# ${name}`,
     "",
-    "Created in [T3 Code](https://t3.codes).",
+    `Created in [T3 Code](${FORK_USES_UPSTREAM_IDENTITY ? "https://t3.codes" : FORK_REPOSITORY_URL}).`,
     "",
   ].join("\n");
 }

@@ -1,5 +1,7 @@
 # Product usage data and diagnostics
 
+> **Nexus:** Nexus never sends product analytics or relay traces, and nothing on this page turns them on.
+
 Choose **Off**, **Minimal** (the default), or **Full** for telemetry. Usage events do not include prompts, responses or file contents. You can include conversation text in an [agent feedback](#agent-feedback) report that you preview and approve.
 
 Change the level in **Settings → General → Privacy & telemetry** in the web and desktop apps. Settings lists a computer only when its level differs from this device. The mobile app has no level: the computer a phone is connected to sends the usage events, at that computer's level.

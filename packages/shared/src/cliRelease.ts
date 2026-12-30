@@ -1,9 +1,16 @@
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import {
+  FORK_DOWNLOAD_URL,
+  FORK_REPOSITORY,
+  FORK_USES_UPSTREAM_IDENTITY,
+  UPSTREAM_REPOSITORY,
+} from "./forkBrand.ts";
 import { compareSemverVersions } from "./semver.ts";
 
-const CLI_RELEASE_REPOSITORY = "pingdotgg/t3code";
+// Fork: Nexus updates come from its own releases. Upstream's would replace it with T3 Code.
+const CLI_RELEASE_REPOSITORY = FORK_REPOSITORY;
 export const CLI_RELEASES_PAGE_URL = `https://github.com/${CLI_RELEASE_REPOSITORY}/releases`;
 export const CLI_RELEASE_CHECKSUMS_FILE = "SHA256SUMS";
 export const CLI_RELEASE_BASE_URL_ENV = "T3CODE_RELEASE_BASE_URL";
@@ -44,11 +51,14 @@ export function cliArchiveFileName(version: string, platformKey: CliArchivePlatf
 
 const CLI_RELEASE_DEFAULT_BASE_URL = `https://github.com/${CLI_RELEASE_REPOSITORY}/releases/download`;
 
+// Fork: only SSH environments use this. They run upstream's `t3`, in its own ~/.t3, on the host.
+const SSH_RELEASE_BASE_URL = `https://github.com/${UPSTREAM_REPOSITORY}/releases/download`;
+
 export function cliReleaseDownloadBaseUrl(
   version: string,
-  baseUrl: string | undefined = CLI_RELEASE_DEFAULT_BASE_URL,
+  baseUrl: string | undefined = SSH_RELEASE_BASE_URL,
 ): string {
-  return `${(baseUrl?.trim() || CLI_RELEASE_DEFAULT_BASE_URL).replace(/\/+$/, "")}/v${version}`;
+  return `${(baseUrl?.trim() || SSH_RELEASE_BASE_URL).replace(/\/+$/, "")}/v${version}`;
 }
 
 /** `segments` added to `baseUrl`'s path, keeping its query, such as a signed mirror URL's token. */
@@ -110,6 +120,7 @@ export function desktopUpdateChannelOf(version: string): "latest" | "nightly" {
 }
 
 export function desktopDownloadPage(channel: "latest" | "nightly"): string {
+  if (!FORK_USES_UPSTREAM_IDENTITY) return FORK_DOWNLOAD_URL;
   return channel === "nightly"
     ? "https://t3.codes/download?channel=nightly"
     : "https://t3.codes/download";

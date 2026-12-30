@@ -4,6 +4,7 @@ import {
   type ServerPrepareTriageInput,
   type ServerPrepareTriageResult,
 } from "@t3tools/contracts/server";
+import { FORK_DEFAULT_BRANCH, FORK_REPOSITORY_URL } from "@t3tools/shared/forkBrand";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -18,7 +19,7 @@ import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import { buildTriageAppPrompt, type TriageSourceClone } from "./triagePrompt.ts";
 import { triageSourceCacheDir, writeTriageSession } from "./triageSession.ts";
 
-const T3CODE_REPOSITORY_URL = "https://github.com/pingdotgg/t3code";
+const T3CODE_REPOSITORY_URL = FORK_REPOSITORY_URL;
 
 // No tty: a credential prompt would hang until the timeout, so git must fail
 // instead. An empty GIT_ASKPASS also skips core.askPass and SSH_ASKPASS helpers.
@@ -65,8 +66,8 @@ export const pickSourceRef = (lsRemoteOutput: string, version: string) => {
   // Annotated tags list the tag object first and the commit as `^{}`.
   const tagCommit = commits.get(`refs/tags/${tag}^{}`) ?? commits.get(`refs/tags/${tag}`);
   if (tagCommit !== undefined) return { ref: tag, commit: tagCommit };
-  const mainCommit = commits.get("refs/heads/main");
-  return mainCommit === undefined ? undefined : { ref: "main", commit: mainCommit };
+  const mainCommit = commits.get(`refs/heads/${FORK_DEFAULT_BRANCH}`);
+  return mainCommit === undefined ? undefined : { ref: FORK_DEFAULT_BRANCH, commit: mainCommit };
 };
 
 const make = Effect.gen(function* () {
@@ -134,12 +135,12 @@ const make = Effect.gen(function* () {
     const listed = yield* runGit(
       "resolveSourceRef",
       sourceDir,
-      ["ls-remote", T3CODE_REPOSITORY_URL, tag, `${tag}^{}`, "refs/heads/main"],
+      ["ls-remote", T3CODE_REPOSITORY_URL, tag, `${tag}^{}`, `refs/heads/${FORK_DEFAULT_BRANCH}`],
       // Triage still starts without source; a dead network should not stall it.
       5_000,
     );
     const source = pickSourceRef(listed.stdout, serverVersion);
-    if (source?.ref !== "main") releaseSource = source;
+    if (source?.ref !== FORK_DEFAULT_BRANCH) releaseSource = source;
     return source;
   });
 

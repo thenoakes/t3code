@@ -1,5 +1,7 @@
 # Triage an issue
 
+> **Nexus:** use `nexus triage` instead of `npx t3 triage`. Issues are filed in the [Nexus repository](https://github.com/thenoakes/t3code/issues).
+
 Let your own coding agent investigate a T3 Code problem—reading local logs/state, inspecting the source for your installed version, checking known issues, and helping draft a GitHub issue. The agent always asks before applying fixes or posting anything.
 
 ## In the app

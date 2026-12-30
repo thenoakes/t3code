@@ -7,6 +7,7 @@ import {
 import { findVoiceDecoder } from "@t3tools/shared/m4a";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { MAX_SOCKET_ACK_WINDOW } from "@t3tools/shared/socketFrameParts";
+import { FORK_USES_UPSTREAM_IDENTITY, NEXUS_VERSION } from "@t3tools/shared/forkBrand";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Deferred from "effect/Deferred";
@@ -223,6 +224,7 @@ export const make = Effect.gen(function* () {
   const baseDescriptor: Omit<ExecutionEnvironmentDescriptor, "label" | "platform"> = {
     environmentId,
     serverVersion: packageJson.version,
+    ...(NEXUS_VERSION === undefined ? {} : { nexusVersion: NEXUS_VERSION }),
     orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION,
     ...(databaseMigration === undefined ? {} : { databaseMigration }),
     capabilities: {
@@ -310,7 +312,8 @@ export const make = Effect.gen(function* () {
       scheduledTaskThreadModes: true,
       scheduledTaskSendMode: true,
       scheduledTaskGateScripts: true,
-      npmReleaseLookup: true,
+      // Fork: npm's `t3` is T3 Code, not a Nexus update.
+      ...(FORK_USES_UPSTREAM_IDENTITY ? { npmReleaseLookup: true } : {}),
       voiceTranscription: isSpeechPlatformSupported(hostPlatform, hostArchitecture, hostLibc),
       cloudVoiceTranscription: true,
       voicePcm16: true,

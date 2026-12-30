@@ -33,6 +33,8 @@ export function forkBrandPlugin(): Plugin {
     apply: () => process.env.VITEST === undefined,
     transform(code, id) {
       if (id.includes("/node_modules/")) return null;
+      // Holds both names on purpose.
+      if (id.includes("/packages/shared/src/forkBrand.ts")) return null;
       if (!REPLACEMENTS.some(([upstream]) => code.includes(upstream))) return null;
       return { code: rebrand(code), map: null };
     },

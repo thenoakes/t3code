@@ -6,9 +6,9 @@
 
 <p align="center">Agent thread manager</p>
 
-Nexus is a personal fork of [T3 Code](https://github.com/pingdotgg/t3code), an open-source app for running coding agents. It drives the Claude Code and Codex CLIs you already have installed, so you bring your own subscription, and gives them one interface for threads, worktrees, diffs, pull requests and a built-in browser.
+Nexus is an unofficial personal fork of [T3 Code](https://github.com/pingdotgg/t3code), an open-source app for running coding agents. It drives the Claude Code and Codex CLIs you already have installed, so you bring your own subscription, and gives them one interface for threads, worktrees, diffs, pull requests and a built-in browser.
 
-It stays close to upstream and takes its changes daily. On top it removes what this fork doesn't use and adds tools for working on many branches at once. It is built and used on a Mac; it is shared in case it is useful to someone else, not as a supported product.
+It stays close to upstream and takes its changes daily. On top it removes what this fork doesn't use and adds tools for working on many branches at once. It is built and used on a Mac; it is shared in case it is useful to someone else, not as a supported product. It is not affiliated with, endorsed by or maintained by T3 Tools, Inc.
 
 ## What Nexus adds
 
@@ -19,7 +19,7 @@ It stays close to upstream and takes its changes daily. On top it removes what t
 - **Browser tools**: tab labels, per-tab request headers, two tabs side by side with linked sizes, and breakpoint widths.
 - **Update from the app**: rebuild from your checkout, see each stage, restart when you choose.
 - **Optional tools** for particular setups, off by default: a local dev-server hub and sign-in checks for the CLIs agents rely on.
-- **No usage data** sent by default, and its own name, icon, theme and data folder (`~/.nexus`), so it runs beside an installed T3 Code.
+- **No usage data** is ever sent. Nexus has its own name, icon, theme and data folder (`~/.nexus`), so it runs beside an installed T3 Code.
 
 See [Nexus features](docs/user/nexus.md) for how to use them.
 
@@ -32,7 +32,7 @@ The mobile apps, the marketing site and translations other than English. Provide
 You need [Vite+](https://viteplus.dev/guide/) (`vp`, which provides the pinned Node version), [Rust](https://rustup.rs) 1.95 or later, and Claude Code or Codex installed and signed in.
 
 ```bash
-git clone <this repository> nexus && cd nexus
+git clone https://github.com/thenoakes/t3code.git nexus && cd nexus
 vp i
 sh fork/install-mac.sh
 ```
@@ -40,6 +40,8 @@ sh fork/install-mac.sh
 The script builds the app from your checkout and installs it as `/Applications/Nexus.app`, quitting and reopening Nexus if it is running. It signs the app with your Developer ID if your keychain has one; without one the app is unsigned, which runs on your Mac but leaves out the in-app browser's passkeys. After that, the **Update** button in the Nexus wordmark's popover keeps it current from the `nexus` branch.
 
 To run from source instead, use `vp run dev` (web) or `vp run dev:desktop` (desktop app), as for upstream: see [docs/operations/00_development.md](docs/operations/00_development.md).
+
+There are no packaged downloads yet. A Nexus version is the date of the commit it was built from, such as `2026.12.30`.
 
 ## Documentation
 

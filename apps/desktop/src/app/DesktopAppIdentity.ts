@@ -1,4 +1,5 @@
 import * as Context from "effect/Context";
+import { NEXUS_VERSION, nexusVersionLabel } from "@t3tools/shared/forkBrand";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -97,7 +98,7 @@ export const make = Effect.gen(function* () {
     );
     yield* electronApp.setAboutPanelOptions({
       applicationName: environment.displayName,
-      applicationVersion: environment.appVersion,
+      applicationVersion: nexusVersionLabel(NEXUS_VERSION, environment.appVersion),
       version: Option.getOrElse(commitHash, () => "unknown"),
     });
 

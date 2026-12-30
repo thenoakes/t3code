@@ -40,6 +40,8 @@ import { useServerConfigs } from "~/state/entities";
 import { useManagedPolicy } from "~/state/managedPolicy";
 import { environmentPresentations } from "~/state/presentation";
 import { ManagedControl } from "./ManagedPolicy";
+import { FORK_USES_UPSTREAM_IDENTITY } from "@t3tools/shared/forkBrand";
+import { NexusCheckoutUpdateNote } from "./NexusCheckoutUpdateNote";
 import { manualServerUpdateCommand } from "~/versionSkew";
 import { crossesReleaseTrack } from "@t3tools/shared/cliRelease";
 import { Button } from "./ui/button";
@@ -437,6 +439,11 @@ export function ServerUpdateAction({
 
   if (refusedCrossing({ selfUpdate, targetVersion, channel }, serverVersion)) {
     return <CrossTrackNote />;
+  }
+
+  // Fork: a source checkout reports no installation, and `npx t3` would start T3 Code on its data.
+  if (!FORK_USES_UPSTREAM_IDENTITY && selfUpdate === null && installation === undefined) {
+    return <NexusCheckoutUpdateNote icon={appearance === "icon"} />;
   }
 
   const manualCommand =

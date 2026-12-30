@@ -6,6 +6,7 @@ import type {
   NexusBuildStatus,
   NexusBuildUpdateUnavailable,
 } from "@t3tools/contracts/forkNexusBuild";
+import { NEXUS_VERSION } from "@t3tools/shared/forkBrand";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -120,6 +121,7 @@ const make = Effect.gen(function* () {
     const current = yield* Ref.get(progress);
     const base = {
       version: environment.appVersion,
+      nexusVersion: NEXUS_VERSION ?? null,
       commit,
       builtAt,
       sourceRoot,

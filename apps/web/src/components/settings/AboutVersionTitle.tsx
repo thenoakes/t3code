@@ -1,8 +1,10 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { nexusVersionLabel } from "@t3tools/shared/forkBrand";
 import { msg, T, useGT, useMessages } from "gt-react";
 
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { useRunningAppVersion } from "../../state/desktopUpdate";
+import { usePrimaryEnvironment } from "../../state/environments";
 import { InlineButton } from "../ui/button";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -10,7 +12,11 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 export function AboutVersionTitle() {
   const gt = useGT();
   const messages = useMessages();
-  const version = useRunningAppVersion();
+  // Fork: Nexus's own version, from the local server, with the upstream version it is based on.
+  const version = nexusVersionLabel(
+    usePrimaryEnvironment()?.serverConfig?.environment.nexusVersion,
+    useRunningAppVersion(),
+  );
   const { copyToClipboard } = useCopyToClipboard<void>({
     target: {
       target: "version",

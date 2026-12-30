@@ -1,8 +1,14 @@
 import type { DesktopBridge, DesktopUpdateState } from "@t3tools/contracts/ipc";
+import {
+  FORK_CLI_NAME,
+  FORK_DOWNLOAD_URL,
+  FORK_REPOSITORY_URL,
+  FORK_USES_UPSTREAM_IDENTITY,
+} from "@t3tools/shared/forkBrand";
 
-const FALLBACK_TRIAGE_COMMAND = "npx t3 triage";
-const DOWNLOAD_URL = "https://t3.codes/download";
-const ISSUE_URL = "https://github.com/pingdotgg/t3code/issues/new";
+const FALLBACK_TRIAGE_COMMAND = FORK_USES_UPSTREAM_IDENTITY ? "npx t3 triage" : "nexus triage";
+const DOWNLOAD_URL = FORK_DOWNLOAD_URL;
+const ISSUE_URL = `${FORK_REPOSITORY_URL}/issues/new`;
 const LAST_FAILURE_KEY = "t3code:boot-failed-at";
 const REPEAT_FAILURE_MS = 5 * 60_000;
 const MAX_CAUSES = 3;
@@ -31,7 +37,7 @@ export async function resolveTriageCommand(bridge: DesktopBridge | undefined) {
     if (state?.launcherPath) {
       // In WSL-only mode onPath describes the distro, not the host shell this command is pasted into.
       return state.onPath && state.wslDistro === undefined
-        ? "t3 triage"
+        ? `${FORK_CLI_NAME} triage`
         : `${launcherCommand(state.launcherPath)} triage`;
     }
   } catch (error) {

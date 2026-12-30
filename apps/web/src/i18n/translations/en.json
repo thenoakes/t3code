@@ -2943,6 +2943,8 @@
   "a1c67239ce1621a9": [["count", "plural", { "one": ["Migrating ", ["total"], " thread from the previous version. You can keep working while this finishes."], "other": ["Migrating ", ["total"], " threads from the previous version. You can keep working while this finishes."] }]],
   "2a4f4579de5fe8cc": ["This environment is managed by ", { "i": 1, "v": "v" }, "."],
   "d71a78d5a0b8045d": "Get help",
+  "164b47523f8f0fb8": "Rebuild this server from its checkout to update it.",
+  "5e81892d0d25458a": "Rebuild this server from its checkout to update it.",
   "b9e49ec03efc8383": "No active thread",
   "fc7b51a6f2a86236": "Pick a thread to continue",
   "7543807a82fa9ccd": "Select an existing thread or create a new one to get started.",

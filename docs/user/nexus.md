@@ -4,11 +4,19 @@ Nexus is a fork of T3 Code. Everything in the rest of this guide applies, except
 
 ## Build details and updates
 
-Click the **Nexus** wordmark at the top of the sidebar to see when your app was built, which commit it came from, and how many commits it is behind the `nexus` branch of the checkout it was built from. Hover a commit to read its whole message.
+Click the **Nexus** wordmark at the top of the sidebar to see your version, the T3 Code version it is based on, when your app was built, which commit it came from, and how many commits it is behind the `nexus` branch of the checkout it was built from. Hover a commit to read its whole message.
 
 **Update** pulls the latest commits into that checkout, rebuilds the app and shows each stage as it goes. When the build is ready, choose **Restart now** to install it. If threads are running on this Mac, the button says **Restart anyway**, because restarting interrupts them. If a stage fails, the popover shows its output and offers **Retry**.
 
 Update is available in the Mac app when the checkout is on the `nexus` branch with no uncommitted changes. Otherwise the popover says why it can't update.
+
+A Nexus version is the date of its newest commit, such as `2026.12.30`. **Settings → About** and `nexus --version` show it too.
+
+A Nexus server on another machine is updated by rebuilding it from its own checkout. `nexus update` and background-service installs need published releases, which Nexus doesn't have yet.
+
+## Report a problem
+
+Run **Triage an issue** from the command palette, or `nexus triage` in a terminal. Your agent investigates on your machine and, if you approve, files the issue in the [Nexus repository](https://github.com/thenoakes/t3code/issues). Please don't report Nexus problems to T3 Code.
 
 ## Memory
 
@@ -58,5 +66,5 @@ The **Cleanup** tab (`C` in the new-tab menu) lists a repository's worktrees, lo
 - **Pull requests as drafts**: **Settings → Project defaults → Open pull requests as drafts** makes pull requests that Nexus or an agent opens start as drafts. Projects can override it.
 - **Predicted prompts**: with predict next prompt on, pressing `Tab` twice quickly sends the suggestion.
 - **Worktree folders** are named from the thread's first message.
-- **No usage data**: Nexus sends no product analytics or relay traces unless the server runs with `T3CODE_TELEMETRY_ENABLED=1`.
+- **No usage data**: Nexus never sends product analytics or relay traces.
 - **Nexus theme**: the default theme, with a light variant. T3 Code's own look is listed as **Classic** in **Settings → Appearance**.

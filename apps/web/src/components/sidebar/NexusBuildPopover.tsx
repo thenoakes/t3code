@@ -17,6 +17,7 @@ import {
 } from "~/state/nexusBuild";
 import { useEnvironmentQuery } from "~/state/query";
 import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
+import { UPSTREAM_PRODUCT_NAME } from "@t3tools/shared/forkBrand";
 import { NexusWordmark } from "../NexusWordmark";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
@@ -224,7 +225,7 @@ function BuildDetails({ status }: { status: NexusBuildStatus }) {
         <div className="font-medium">
           {status.updateUnavailable === "development"
             ? "Nexus (development)"
-            : `Nexus ${status.version}`}
+            : `Nexus ${status.nexusVersion ?? status.version}`}
         </div>
         <div className="text-muted-foreground text-xs">
           {built}
@@ -234,6 +235,9 @@ function BuildDetails({ status }: { status: NexusBuildStatus }) {
               <code className="font-mono">{status.commit.slice(0, 10)}</code>
             </>
           ) : null}
+        </div>
+        <div className="text-muted-foreground text-xs">
+          Based on {UPSTREAM_PRODUCT_NAME} {status.version}
         </div>
       </div>
 
