@@ -115,11 +115,8 @@ import * as ProviderInstanceRegistryHydration from "./provider/ProviderInstanceR
 import * as ProviderHostPathWatcher from "./provider/ProviderHostPathWatcher.ts";
 import * as ProjectSettingsOverrideSweep from "./provider/ProjectSettingsOverrideSweep.ts";
 import * as TerminalManager from "./terminal/Manager.ts";
-// Fork: Nexus code navigation.
-import * as MemoryReports from "./resourceTelemetry/MemoryReports.ts";
-import * as LanguageServerManager from "./languageServer/LanguageServerManager.ts";
-// Fork: Nexus folder environments.
-import * as FolderEnvironment from "./folderEnvironment/FolderEnvironment.ts";
+// Fork: Nexus's own services.
+import * as NexusLayers from "./fork/NexusLayers.ts";
 import * as LaunchNotices from "./mcp/LaunchNotices.ts";
 import * as McpHttpServer from "./mcp/McpHttpServer.ts";
 import * as PeerForwarding from "./peer/PeerForwarding.ts";
@@ -198,15 +195,6 @@ import * as VcsStatusBroadcaster from "./vcs/VcsStatusBroadcaster.ts";
 import * as ProjectCloneTracker from "./project/ProjectCloneTracker.ts";
 import * as GitWorkflowService from "./git/GitWorkflowService.ts";
 import * as ReviewService from "./review/ReviewService.ts";
-// Fork: the Git graph panel.
-import * as GitGraph from "./gitGraph/GitGraph.ts";
-// Fork: the Server hub tab.
-import * as ServerHub from "./serverHub/ServerHub.ts";
-// Fork: the Cleanup panel.
-import * as GithubRuns from "./githubRuns/GithubRuns.ts";
-import * as RepoCleanup from "./repoCleanup/RepoCleanup.ts";
-// Fork: Nexus tools → Sign-in checks.
-import * as SignInChecks from "./signInChecks/SignInChecks.ts";
 import * as SourceControlProviderRegistry from "./sourceControl/SourceControlProviderRegistry.ts";
 import * as PullRequestReadCache from "./pullRequest/PullRequestReadCache.ts";
 import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
@@ -394,8 +382,8 @@ const layerUsage = UsageService.layer.pipe(
   Layer.provide(layerServerSettings),
 );
 
-// Fork: one hub watcher, shared by the tab and by worktree creation.
-const layerServerHub = ServerHub.layer.pipe(Layer.provide(layerServerSettings));
+// Fork: Nexus's hub watcher, one instance shared by its tab and by worktree creation.
+const layerServerHub = NexusLayers.layerServerHub.pipe(Layer.provide(layerServerSettings));
 
 const layerResourceDiagnostics = Layer.mergeAll(
   HostResources.layer.pipe(Layer.provide(layerNativeTelemetry)),
@@ -403,12 +391,9 @@ const layerResourceDiagnostics = Layer.mergeAll(
   ProcessDiagnostics.layer.pipe(Layer.provide(layerResourceTelemetry)),
   ProcessResourceMonitor.layer.pipe(Layer.provide(layerResourceTelemetry)),
   ProcessGroupMetrics.layer.pipe(Layer.provide(layerResourceTelemetry)),
-  // Fork: the memory indicator's report.
-  MemoryReports.layer.pipe(Layer.provide(layerResourceTelemetry)),
-  // Fork: the Server hub tab.
+  // Fork: Nexus's own services.
   layerServerHub,
-  // Fork: Nexus tools → Sign-in checks.
-  SignInChecks.layer.pipe(Layer.provide(layerServerSettings)),
+  NexusLayers.layerDiagnostics.pipe(Layer.provide(layerResourceTelemetry)),
 );
 
 const layerRelayClient = Layer.unwrap(
@@ -577,6 +562,7 @@ const layerGit = Layer.empty.pipe(
 );
 
 const layerGitWorkflow = GitWorkflowService.layer.pipe(
+  // Fork: read optionally, so the types would not notice if this line went missing.
   Layer.provide(layerServerHub),
   Layer.provideMerge(layerVcsDriverRegistry),
   Layer.provideMerge(layerGit),
@@ -602,23 +588,10 @@ const layerReview = ReviewService.layer.pipe(
   Layer.provideMerge(layerVcsDriverRegistry),
 );
 
-// Fork: the Git graph panel.
-const layerGitGraph = GitGraph.layer.pipe(
-  Layer.provideMerge(layerKnownWorkspaces),
-  Layer.provide(GitGraph.layerWriter),
-  Layer.provideMerge(layerGit),
-);
-
-// Fork: the GitHub tab.
-const layerGithubRuns = GithubRuns.layer.pipe(
-  Layer.provide(layerKnownWorkspaces),
-  Layer.provide(layerSourceControlProviderRegistry),
-);
-
 const layerVcs = Layer.empty.pipe(
-  // Fork: the Cleanup panel; first, so the layers below provide its git and workspace services.
+  // Fork: Nexus's own services; first, so the layers below provide their git and workspaces.
   Layer.provideMerge(
-    RepoCleanup.layer.pipe(
+    NexusLayers.layerVcs.pipe(
       Layer.provide(layerPullRequestService.pipe(Layer.provide(RuntimeLayer.layerProjectService))),
     ),
   ),
@@ -627,8 +600,6 @@ const layerVcs = Layer.empty.pipe(
   Layer.provideMerge(VcsProvisioningService.layer.pipe(Layer.provide(layerVcsDriverRegistry))),
   Layer.provideMerge(layerGitWorkflow),
   Layer.provideMerge(layerReview),
-  Layer.provideMerge(layerGitGraph),
-  Layer.provideMerge(layerGithubRuns),
   Layer.provideMerge(layerSourceControlRepositoryService),
   Layer.provideMerge(
     SourceControlSignIn.layer.pipe(Layer.provide(layerSourceControlProviderRegistry)),
@@ -957,13 +928,10 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   ),
   Layer.provideMerge(SecretCheck.layer),
   Layer.provideMerge(SecretResolver.layer),
-  // Above the settings it writes when a theme is applied. Fork: Nexus code navigation reads the
-  // language servers listed in settings, so it sits here too, as do folder environments, which
-  // language servers and agents' runtime policy read.
+  // Above the settings it writes when a theme is applied. Fork: merged with Nexus's own services,
+  // since this pipe is at its argument limit.
   Layer.provideMerge(
-    Layer.mergeAll(EnvironmentTheme.layer, HomeWidgets.layer, LanguageServerManager.layer).pipe(
-      Layer.provideMerge(FolderEnvironment.layer.pipe(Layer.provide(ProcessRunner.layer))),
-    ),
+    Layer.mergeAll(EnvironmentTheme.layer, HomeWidgets.layer, NexusLayers.layerSettingsReaders),
   ),
   Layer.provideMerge(layerServerSettings),
   Layer.provideMerge(layerSourceControlProviderRegistry),

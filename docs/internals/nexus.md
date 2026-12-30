@@ -8,6 +8,18 @@ in [FORK.md](../../FORK.md); what each feature does for a user is in
 Edits to upstream files carry `Fork:` comments (`git grep "Fork:"`); keep them when resolving
 merge conflicts.
 
+## Adding a feature
+
+Upstream churn costs little where Nexus only adds lines, and a lot where it rewrites them. Put the
+logic in a Nexus file and reach it from one added line. Do not wrap upstream JSX: it re-indents the
+block, so every later upstream change inside conflicts. These places already have that one line:
+
+- Settings search rows: `apps/web/src/components/settings/nexusSettingsRows.ts`.
+- Server settings: `packages/contracts/src/forkSettings.ts`.
+- RPCs: `packages/contracts/src/forkRpc.ts`, handled in `apps/server/src/fork/NexusWsRpc.ts`.
+- Server services: `apps/server/src/fork/NexusLayers.ts`.
+- Right-panel tabs: [Right-panel tabs](#right-panel-tabs).
+
 ## Nexus tools
 
 Settings → Nexus tools (`/settings/features`) is the home for settings Nexus adds. It holds Nexus

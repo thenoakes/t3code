@@ -69,16 +69,16 @@ fork/sync-upstream.sh
 ```
 
 The script merges `upstream/main`, deletes the removed paths again, regenerates the lockfile and
-the desktop preview's annotation stylesheet, and lists any conflicts left. Resolve them, type-check, commit. Then merge `thin` into a temporary
-branch made from `nexus` in the same worktree, type-check it, and fast-forward `nexus` to it from
+the desktop preview's annotation stylesheet, and lists any conflicts left. Resolve them, type-check, commit. Then make a temporary branch from
+`nexus` in the same worktree, run `fork/merge-thin.sh` on it, type-check it, and fast-forward `nexus` to it from
 wherever `nexus` is checked out (`git merge --ff-only <branch>`). Push both `thin` and `nexus`
 straight away: the script refuses to start while either local branch is missing commits from
 origin, so a sync on another machine builds on the pushed one instead of beside it.
 
-Generated files conflict on most `nexus` merges. Take `thin`'s side, then regenerate: the
-translation catalogs with `vp run i18n:generate` in `apps/web` (only `en.json` is used), and
-`apps/server/src/provider/agentContextBudget.json` by setting it to what
-`AgentContextBudget.test.ts` measures.
+Generated files conflict on most `nexus` merges, so `fork/merge-thin.sh` takes `thin`'s side and
+regenerates them: the lockfile, the annotation stylesheet, `en.json` (the only catalog used) and
+`apps/server/src/provider/agentContextBudget.json`, which it sets to what
+`AgentContextBudget.test.ts` measures. If it lists other conflicts, resolve them and run it again.
 
 ## Node
 
