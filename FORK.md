@@ -28,7 +28,7 @@ Upstream is merged, never rebased, so each conflict is resolved once and `git re
 | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Mobile apps (React Native and Nitro), their scripts and skill         | Deleted (`fork/removed-paths.txt`)                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | Marketing site                                                        | Deleted                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| GitHub Actions workflows, composite actions and workflow-only scripts | Deleted. `.github/scripts/ci-changes.cjs` stays because `vp run check:changed` imports it.                                                                                                                                                                                                                                                                                                                                                                                                 |
+| GitHub Actions workflows, composite actions and workflow-only scripts | Deleted. `.github/scripts/ci-changes.cjs` stays because `vp run check:changed` imports it. Nexus has its own workflow, see [Continuous integration](#continuous-integration).                                                                                                                                                                                                                                                                                                              |
 | Providers other than Claude and Codex                                 | Unregistered: `FORK_ENABLED_DRIVERS` in `apps/server/src/provider/builtInDrivers.ts`, and `isManagedDriverAllowed` in `packages/contracts/src/managedPolicy.ts` hides them, and the ACP Registry, everywhere a provider is offered. Their usage readers stay registered; they only read local history.                                                                                                                                                                                     |
 | Translations into languages other than English                        | Switched off: `"locales": []` in `apps/web/gt.config.json` and `apps/desktop/gt.config.json`, so `i18n:generate` and `i18n:check` only touch `en.json` and the web app offers English only. The other catalogs stay in place, no longer updated. To turn translations back on, restore upstream's `locales` lists, run `vp run i18n:generate` in each app, then translate what `vp run i18n:untranslated` lists. `apps/web/src/i18n/locales.test.ts` skips itself while the list is empty. |
 
@@ -166,6 +166,15 @@ Mac app, so the first two stop with an error instead of installing upstream over
 `apps/server/src/fork/triagePlaybook.ts` rewrites upstream's triage playbook for Nexus. SSH
 environments still run upstream's `t3` release in `~/.t3` on the host, because Nexus has no archives
 to send there. Links to T3's documentation, privacy policy and services stay as they are.
+
+## Continuous integration
+
+`.github/workflows/nexus.yml` runs on pushes and pull requests to `nexus`: the workspace check, the
+unit tests that differ from `thin`, and an unsigned Apple silicon build. It holds no secrets and
+uses only standard runners, which are free while the repository is public. The
+daily upstream sync pushes its merge to `sync/nexus` first and moves `nexus` only once this passes
+there. Other pushes to `nexus` are not blocked, and signed releases are still built locally. The workflow exists on `nexus`
+only, because `fork/sync-upstream.sh` deletes `.github/workflows` from `thin`.
 
 ## Publishing a release
 

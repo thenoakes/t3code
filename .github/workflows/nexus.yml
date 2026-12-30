@@ -1,0 +1,98 @@
+# Fork: checks that Nexus still type-checks, passes its own tests and builds. Upstream's workflows
+# are deleted (fork/removed-paths.txt). Uses no secrets and only runners that are free for public
+# repositories; signed releases are built locally by fork/release-mac.sh.
+name: Nexus
+
+on:
+  push:
+    branches: [nexus, sync/nexus]
+  pull_request:
+    branches: [nexus]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nexus-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  VP_DOWNLOAD_TIMEOUT: "120"
+
+jobs:
+  check:
+    name: Types, lint and format
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      # The repository is public, so Git needs no credentials. actions/checkout's credential
+      # cleanup fails on the orphaned gitlinks in .repos.
+      - name: Checkout
+        run: &checkout |
+          export GIT_TERMINAL_PROMPT=0
+          git init -q .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          fetch() { git fetch -q --no-tags --depth=1 origin "$GITHUB_SHA"; }
+          fetch || { sleep 5 && fetch; } || { sleep 10 && fetch; }
+          git sparse-checkout set --no-cone '/*' '!/.repos/'
+          git checkout -q --detach FETCH_HEAD
+      - name: Install
+        uses: &setup_vp voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
+        with: &setup_vp_inputs
+          node-version-file: package.json
+          cache: true
+      - name: Check
+        run: vp run check
+      - name: Check translation catalog
+        if: ${{ !cancelled() }}
+        run: vp run i18n:check
+
+  test:
+    name: Nexus tests (${{ matrix.shard }}/3)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - name: Checkout
+        run: *checkout
+      - name: Install
+        uses: *setup_vp
+        with: *setup_vp_inputs
+      # Upstream tests its own code; this runs the test files Nexus adds or changes. Browser tests
+      # are left out because they need a Chromium download.
+      - name: Test
+        env:
+          SHARD: ${{ matrix.shard }}/3
+        run: |
+          git fetch -q --no-tags --depth=1 origin thin
+          git diff --name-only --diff-filter=AMR FETCH_HEAD HEAD -- '*.test.ts' '*.test.tsx' \
+            | grep -v '\.browser\.test\.' > "$RUNNER_TEMP/tests"
+          mapfile -t tests < "$RUNNER_TEMP/tests"
+          echo "${#tests[@]} test files"
+          vp test run --shard="$SHARD" "${tests[@]}"
+
+  mac:
+    name: Mac app
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        run: *checkout
+      - name: Install
+        uses: *setup_vp
+        with: *setup_vp_inputs
+      - name: Update Rust
+        run: rustup update stable --no-self-update && rustup default stable
+      - name: Build unsigned app
+        run: |
+          node scripts/build-desktop-artifact.ts --platform mac --target dir --arch arm64 \
+            --output-dir "$RUNNER_TEMP/app"
+          ls "$RUNNER_TEMP/app"

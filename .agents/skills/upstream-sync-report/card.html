@@ -174,20 +174,35 @@
         ],
         conflicts: [
           { file: "pnpm-lock.yaml", resolution: "Took upstream's, regenerated with vp i" },
-          { file: "scripts/generate-release-notes.test.ts", resolution: "Deleted (tests a removed script)" },
-          { file: "apps/desktop/src/main.ts", resolution: "Upstream's DesktopCliCommand pipe, NexusBuild.layer kept after it" },
-          { file: "agentContextBudget.json", resolution: "mcpToolListJsonBytes 65202 → 66396 (measured)" },
+          {
+            file: "scripts/generate-release-notes.test.ts",
+            resolution: "Deleted (tests a removed script)",
+          },
+          {
+            file: "apps/desktop/src/main.ts",
+            resolution: "Upstream's DesktopCliCommand pipe, NexusBuild.layer kept after it",
+          },
+          {
+            file: "agentContextBudget.json",
+            resolution: "mcpToolListJsonBytes 65202 → 66396 (measured)",
+          },
         ],
         rewritten: [],
         tests: [],
       };
 
       const esc = (text) =>
-        String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+        String(text).replace(
+          /[&<>"]/g,
+          (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
+        );
       const tone = (state) => `--tone: var(--${state})`;
       const list = (items, row) => items.map(row).join("");
       const branchMeta = report.branches
-        .map((b) => `${esc(b.name)} ${esc(b.from).slice(0, 9)} → ${b.to ? esc(b.to).slice(0, 9) : "not pushed"}`)
+        .map(
+          (b) =>
+            `${esc(b.name)} ${esc(b.from).slice(0, 9)} → ${b.to ? esc(b.to).slice(0, 9) : "not pushed"}`,
+        )
         .join(" · ");
       const detailRows = [
         ...report.conflicts.map((c) => [c.file, c.resolution]),
@@ -232,7 +247,8 @@
                 <summary>Conflicts, rewrites and tests (${detailRows.length})</summary>
                 <div class="scroll"><table>${list(
                   detailRows,
-                  ([what, how]) => `<tr><td><code>${esc(what)}</code></td><td>${esc(how)}</td></tr>`,
+                  ([what, how]) =>
+                    `<tr><td><code>${esc(what)}</code></td><td>${esc(how)}</td></tr>`,
                 )}</table></div>
               </details>`
         }`;

@@ -1411,7 +1411,7 @@ describe("PreviewManager", () => {
           once: events.once.bind(events),
           off: events.off.bind(events),
           isDevToolsOpened: () => state === "open",
-          devToolsWebContents: { executeJavaScript: async () => undefined },
+          devToolsWebContents: { executeJavaScript: async () => undefined, focus: vi.fn() },
           openDevTools: () => {
             state = "opening";
           },
