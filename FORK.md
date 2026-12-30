@@ -112,7 +112,9 @@ T3 Code's phone app is not offered (Settings, Welcome, settings search): it pair
 reads from `assets/` and `apps/web/public`, so no build code changes. Upstream's
 `vp run icons:export` and `icons:check` work from its Icon Composer projects and do not apply to
 this fork. After an upstream merge that touches those files, keep this fork's versions or re-run
-the script.
+the script. It also builds `Assets.car`, which macOS 26 and newer use instead of the `.icns` (needs
+Xcode 26). When upstream adds a new file of artwork it merges without a conflict and shows T3's
+logo, so check new files under `assets/` after a merge.
 
 `fork/brand/nexus-wordmark.svg` (DM Sans Medium, outlined, with the figure as the X) and
 `fork/brand/nexus-x.svg` (the figure alone, traced from `x-figure-source.webp`) are the vector
