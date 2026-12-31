@@ -83,7 +83,9 @@ jobs:
 
   mac:
     name: Mac app
-    runs-on: macos-15
+    # Builds the Apple silicon app on Intel: GitHub's free Apple silicon runners can stay queued for
+    # hours. The Apple Speech helper needs Xcode 26, which macos-15 does not select by default.
+    runs-on: macos-26-intel
     timeout-minutes: 40
     steps:
       - name: Checkout
@@ -92,7 +94,7 @@ jobs:
         uses: *setup_vp
         with: *setup_vp_inputs
       - name: Update Rust
-        run: rustup update stable --no-self-update && rustup default stable
+        run: rustup update stable --no-self-update && rustup default stable && rustup target add aarch64-apple-darwin
       - name: Build unsigned app
         run: |
           node scripts/build-desktop-artifact.ts --platform mac --target dir --arch arm64 \
