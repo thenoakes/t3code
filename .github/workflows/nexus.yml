@@ -66,8 +66,10 @@ jobs:
       - name: Install
         uses: *setup_vp
         with: *setup_vp_inputs
-      # Upstream tests its own code; this runs the test files Nexus adds or changes. Browser tests
-      # are left out because they need a Chromium download.
+      # Upstream tests its own code; this runs the test files Nexus adds or changes, apart from
+      # the *.browser.test files. Some server tests launch Chromium, so any shard may need it.
+      - name: Install Chromium
+        run: node apps/web/node_modules/playwright/cli.js install --with-deps --only-shell chromium
       - name: Test
         env:
           SHARD: ${{ matrix.shard }}/3
